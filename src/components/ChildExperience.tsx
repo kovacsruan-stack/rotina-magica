@@ -33,6 +33,8 @@ export function ChildExperience({
   onRedeemReward,
   onRequestParentExit
 }: ChildExperienceProps) {
+  const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
+  const isEnglish = language === 'en';
   const activeChildren = snapshot.children.filter((c) => c.status === 'active');
   const currentChild: ChildProfile | undefined =
     activeChildren.find((c) => c.id === selectedChildId) || activeChildren[0];
@@ -45,17 +47,18 @@ export function ChildExperience({
   if (!currentChild) {
     return (
       <div className="min-h-screen bg-amber-50/40 flex flex-col items-center justify-center p-4 sm:p-6 text-center">
+        <div className="absolute top-4 right-4"><label htmlFor="child-language" className="sr-only">Language / Idioma</label><select id="child-language" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select></div>
         <div className="max-w-md bg-white border border-slate-200 rounded-3xl p-8">
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Nenhum perfil infantil ativo</h1>
-          <p className="text-sm text-slate-600 mb-6">
-            Peça para um responsável ativar ou cadastrar um perfil infantil no Painel da Família.
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">{{isEnglish ? "No active child profile" : "Nenhum perfil infantil ativo"}</h1>
+          <p className="text-sm text-slate-600 mb-6">{
+            {isEnglish ? "Ask a parent or guardian to activate or create a child profile in the Family Dashboard." : "Peça para um responsável ativar ou cadastrar um perfil infantil no Painel da Família."}
           </p>
           <button
             type="button"
             onClick={onRequestParentExit}
             className="px-5 py-3 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 transition-colors"
-          >
-            Voltar ao Painel dos Responsáveis
+          >{
+            {isEnglish ? "Back to Parent Dashboard" : "Voltar ao Painel dos Responsáveis"}
           </button>
         </div>
       </div>
@@ -334,8 +337,8 @@ export function ChildExperience({
         {activeSubTab === 'missions' && (
           <section className="space-y-4" aria-label="Lista de Missões do Dia">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-              <h2 className="text-xl font-bold text-slate-900 font-display">
-                Missões de Hoje
+              <h2 className="text-xl font-bold text-slate-900 font-display">{
+                {isEnglish ? "Today’s Missions" : "Missões de Hoje"}
               </h2>
               <span className="text-xs text-slate-500">
                 Toque em &ldquo;Concluir Missão&rdquo; quando terminar cada tarefa
