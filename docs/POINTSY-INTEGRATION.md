@@ -113,3 +113,8 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - A loja infantil sinaliza recompensas esgotadas e impede nova solicitação no cliente; a API continua a validar o limite de forma autoritativa.
 - Perfis arquivados são bloqueados na regra de domínio de resgate, com teste unitário.
 - A API exige quantidades inteiras para estrelas de missões e custos de recompensa e sanitiza rótulos de ícones.
+
+- Checkout bloqueia duplicidade quando uma assinatura Stripe ainda está associada à família, mesmo se o status local ainda estiver em sincronização. Isso não substitui teste de concorrência de sessões de checkout no sandbox.
+- Ícones de recompensa agora são exibidos na loja infantil e na lista do responsável; nomes legados são mapeados com fallback seguro e cobertura unitária.
+- Testes de agenda incluem transições de horário de verão; ainda aguardam execução em ambiente com CI funcional.
+- Exportação LGPD inclui responsáveis ativos e desativados sem hashes de senha e adiciona `schemaVersion` para identificar o formato exportado.
