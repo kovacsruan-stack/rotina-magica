@@ -5,9 +5,9 @@
 ## Estado geral
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
-- Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso, mas não valida commits posteriores. As execuções recentes, incluindo #38896229735 (HEAD `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`, tentativa 2), falharam antes de iniciar etapas: o job `validate` veio com `runner_id: 0` e `steps: []`; os logs retornam `BlobNotFound`. O rerun foi solicitado e falhou da mesma forma. Isso indica um bloqueio de execução/runner no GitHub Actions; a causa operacional exata não está disponível e não deve ser confundida com um resultado de teste de código.
-- A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
+- Trabalho atual isolado na branch `feature/regional-pricing-language`; PR #2 está aberta em rascunho e não foi mesclada: https://github.com/kovacsruan-stack/rotina-magica/pull/2.
+- Existe histórico de CI bem-sucedida em um commit anterior, mas ele não valida o HEAD atual. A CI foi alterada para disparo manual (`workflow_dispatch`) para evitar consumo automático de minutos enquanto não há orçamento disponível. Não presumir que commits recentes passaram por testes, lint ou build.
+- Mesmo após uma CI verde, o produto não deve ser considerado homologado como SaaS nem pronto para produção sem os testes de integração, persistência gerenciada, isolamento entre famílias e critérios de liberação abaixo.
 
 ## Internacionalização
 
