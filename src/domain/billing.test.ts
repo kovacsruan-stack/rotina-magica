@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PREMIUM_PAST_DUE_GRACE_PERIOD_MS,
+  checkFamilyDeletionBillingState,
   isStripeEventStale,
   resolveStripeSubscriptionFamilyId,
   reconcilePastDueEntitlement
@@ -60,4 +61,25 @@ test('known Stripe subscription ownership takes precedence over event metadata',
   assert.equal(resolveStripeSubscriptionFamilyId('family-known', 'family-from-metadata'), 'family-known');
   assert.equal(resolveStripeSubscriptionFamilyId(undefined, 'family-from-metadata'), 'family-from-metadata');
   assert.equal(resolveStripeSubscriptionFamilyId(undefined, undefined), undefined);
+});
+
+
+test('family deletion billing guard requires a known subscription for active billing', () => {
+  assert.deepEqual(checkFamilyDeletionBillingState('active', undefined), {
+    allowed: false,
+    reason: 'Não foi possível identificar a assinatura vinculada a esta conta.'
+  });
+  assert.equal(checkFamilyDeletionBillingState('past_due', '').allowed, false);
+  assert.deepEqual(checkFamilyDeletionBillingState('active', 'sub_123'), {
+    allowed: true,
+    requiresCancellation: true
+  });
+  assert.deepEqual(checkFamilyDeletionBillingState('inactive', undefined), {
+    allowed: true,
+    requiresCancellation: false
+  });
+  assert.deepEqual(checkFamilyDeletionBillingState('canceled', 'sub_old'), {
+    allowed: true,
+    requiresCancellation: false
+  });
 });
