@@ -74,3 +74,19 @@ Produto: `Rotina Mágica` — `prod_VS5ClonrYxn5nM`.
 | EUA/Canadá | Anual — US$ 39,99 | `price_1URB32JKSqr8gbEaCWclddUO` |
 
 Os IDs acima são exclusivos do modo de teste. Copie-os para as variáveis de ambiente correspondentes apenas no ambiente de homologação. Ainda falta configurar credenciais de teste e webhook e executar os casos de teste da seção 4.
+
+
+## 7. Catálogo Live criado em 16/10/2026
+
+Produto live: `Rotina Mágica` — `prod_VS5FtibqdnWQzB`.
+
+| Região | Ciclo | Price ID live |
+|---|---|---|
+| Brasil | Mensal — R$ 14,90 | `price_1URB5SJKSqr8gbEaaFNn6Pgn` |
+| Brasil | Anual — R$ 119,90 | `price_1URB5XJKSqr8gbEa7xFqT2mM` |
+| Europa | Mensal — € 4,99 | `price_1URB5dJKSqr8gbEaeszdU74N` |
+| Europa | Anual — € 39,99 | `price_1URB5iJKSqr8gbEaYUi6VZ3R` |
+| EUA/Canadá | Mensal — US$ 4,99 | `price_1URB5oJKSqr8gbEaZPKpWwOy` |
+| EUA/Canadá | Anual — US$ 39,99 | `price_1URB5uJKSqr8gbEar5RVMOhG` |
+
+**Importante:** estes são Price IDs de produção, não de teste. Eles podem gerar cobranças reais se usados por uma integração live. O runtime atual rejeita chaves live; não remova essa proteção até concluir a revisão de segurança, configurar o webhook live e homologar todo o ciclo de assinatura. Mantenha os IDs de teste e live em variáveis de ambiente separadas.
