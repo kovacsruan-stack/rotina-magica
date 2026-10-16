@@ -2407,7 +2407,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             </div>
 
-            {snapshot.family.planTier === 'premium' ? (
+            {!snapshot.permissions.canEditFamilySettings ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                {lang === 'en-US'
+                  ? 'Only the family owner can invite or revoke additional guardians.'
+                  : 'Somente o titular da família pode convidar ou remover outros responsáveis.'}
+              </p>
+            ) : snapshot.family.planTier === 'premium' ? (
               <>
                 <div className="space-y-3">
                   <div>
