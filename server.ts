@@ -275,7 +275,7 @@ function isStripeConfigured(): boolean {
   return hasValidKey && hasWebhookSecret && hasCompletePriceSet;
 }
 
-function buildFamilySnapshot(familyId: string, isFamilyOwner = true): FamilySnapshot | null {
+function buildFamilySnapshot(familyId: string, isFamilyOwner: boolean): FamilySnapshot | null {
   return dbStore.read((db) => {
     const family = db.families.find((f) => f.id === familyId);
     if (!family) return null;
