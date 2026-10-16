@@ -147,7 +147,7 @@ export function AuthAndLanding({
           </a>
 
           <nav
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden xl:flex items-center gap-5 2xl:gap-6 text-sm font-medium text-slate-600"
             aria-label="Navegação Institucional"
           >
             <a
@@ -199,8 +199,8 @@ export function AuthAndLanding({
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-12 space-y-10 sm:space-y-16">
         {/* Hero Split */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-          <div className="lg:col-span-7 flex flex-col justify-between bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 md:p-10">
+        <section className="grid grid-cols-1 xl:grid-cols-12 gap-6 xl:gap-10 items-stretch">
+          <div className="order-2 xl:order-1 xl:col-span-7 flex flex-col justify-between bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 md:p-10">
             <div className="space-y-6">
               <p className="text-xs font-semibold text-amber-700">
                 Organização familiar lúdica, positiva e segura
@@ -261,7 +261,7 @@ export function AuthAndLanding({
           </div>
 
           {/* Card de Autenticação */}
-          <div className="lg:col-span-5 min-w-0 bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 flex flex-col justify-between">
+          <div className="order-1 xl:order-2 xl:col-span-5 min-w-0 bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 flex flex-col justify-between">
             <div className="space-y-6">
               <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl">
                 <button
