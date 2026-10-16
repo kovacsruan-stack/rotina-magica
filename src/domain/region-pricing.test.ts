@@ -57,6 +57,7 @@ test('Stripe price IDs are selected server-side by region and billing cycle', ()
   assert.equal(getRegionalStripePriceId('PT', 'monthly', {}), undefined);
   assert.equal(getRegionalStripePriceId('PT', 'monthly', { STRIPE_PRICE_EUR_MONTHLY_ID: 'price_' }), undefined);
   assert.equal(getRegionalStripePriceId('BR', 'monthly', { STRIPE_PRICE_MONTHLY_ID: 'not-a-price' }), undefined);
+  assert.equal(getRegionalStripePriceId('BR', 'unexpected' as any, { STRIPE_PRICE_MONTHLY_ID: 'price_monthly' }), undefined);
 });
 
 
