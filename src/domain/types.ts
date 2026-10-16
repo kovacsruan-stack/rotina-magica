@@ -149,7 +149,17 @@ export interface Family {
   createdAt: string;
 }
 
-export type SafeFamily = Omit<Family, 'passwordHash' | 'parentPinHash' | 'parentPinSalt'>;
+export type SafeFamily = Omit<
+  Family,
+  | 'passwordHash'
+  | 'parentPinHash'
+  | 'parentPinSalt'
+  | 'parentPinAttempts'
+  | 'parentPinLockedUntil'
+  | 'stripeCustomerId'
+  | 'stripeSubscriptionId'
+  | 'stripePastDueSince'
+>;
 
 export type SupportedCurrency = 'BRL' | 'USD' | 'EUR';
 
