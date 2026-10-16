@@ -98,6 +98,7 @@ export interface FamilyAccount {
   parentPinSalt?: string;
   parentPinAttempts?: number;
   parentPinLockedUntil?: string;
+  parentPinResetRequired?: boolean;
   planTier: PlanTier;
   stripeCustomerId?: string;
   stripeSubscriptionStatus?: 'inactive' | 'active' | 'past_due' | 'canceled';
