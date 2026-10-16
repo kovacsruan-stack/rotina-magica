@@ -115,6 +115,7 @@ interface ParentDashboardProps {
     name: string;
     birthDate?: string;
     avatarId: AvatarId;
+    photoDataUrl?: string;
   }) => Promise<void>;
   onUpdateChild: (childId: string, updates: Partial<ChildProfile>) => Promise<void>;
   onCreateMission: (data: {
@@ -1076,7 +1077,7 @@ export function ParentDashboard({
                             : 'border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        <MascotAvatar avatarId={opt.id} size="sm" photoDataUrl={childPhotoDataUrl || undefined} />
+                        <MascotAvatar avatarId={opt.id} size="sm" />
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{opt.label}</p>
                           <p className="text-[11px] text-slate-500 truncate">{opt.description}</p>
