@@ -130,6 +130,10 @@ export function validatePasswordStrength(password: string): { valid: boolean; re
   if (password.length < 8) {
     return { valid: false, reason: 'A senha deve conter no mínimo 8 caracteres.' };
   }
+  // Keep expensive password hashing bounded even when the HTTP body is valid JSON.
+  if (password.length > 256) {
+    return { valid: false, reason: 'A senha deve conter no máximo 256 caracteres.' };
+  }
   const hasDigitOrSpecial = /[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(password);
   if (!hasDigitOrSpecial) {
     return { valid: false, reason: 'A senha deve conter pelo menos um número ou símbolo especial.' };
