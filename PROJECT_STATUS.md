@@ -27,6 +27,7 @@
 - Checkout e webhook Stripe permanecem desativados até implementação real.
 - Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
+- Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade adicionada para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings.
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
 - Workflow CI cobre testes de domínio/segurança, TypeScript e build.
 
