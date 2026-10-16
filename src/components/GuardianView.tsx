@@ -21,7 +21,8 @@ import {
   X,
   CreditCard,
   DollarSign,
-  Pencil
+  Pencil,
+  Lock
 } from 'lucide-react';
 import type {
   AvatarId,
@@ -32,6 +33,7 @@ import type {
   SupportedCurrency
 } from '../domain/types.ts';
 import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
+import { MISSION_TEMPLATES, REWARD_TEMPLATES } from '../domain/templates.ts';
 import { api } from '../api.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -69,12 +71,19 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [missionDays, setMissionDays] = useState<DayOfWeek[]>([0, 1, 2, 3, 4, 5, 6]);
   const [missionRequiresApproval, setMissionRequiresApproval] = useState(true);
   const [missionChildId, setMissionChildId] = useState('all');
+  const [missionScheduledTime, setMissionScheduledTime] = useState('');
+  const [missionIcon, setMissionIcon] = useState('sparkles');
+  const [selectedMissionTemplate, setSelectedMissionTemplate] = useState('');
+
+
 
   // New Reward Form state
   const [showAddReward, setShowAddReward] = useState(false);
   const [rewardTitle, setRewardTitle] = useState('');
   const [rewardDescription, setRewardDescription] = useState('');
   const [rewardCost, setRewardCost] = useState(30);
+  const [rewardIcon, setRewardIcon] = useState('🎁');
+  const [selectedRewardTemplate, setSelectedRewardTemplate] = useState('');
 
   // Child Form state (Add / Edit)
   const [showAddChild, setShowAddChild] = useState(false);
@@ -207,9 +216,11 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         title: missionTitle,
         description: missionDescription,
         category: missionCategory,
-        icon: 'sparkles',
+        icon: missionIcon,
         starsReward: missionStars,
         daysOfWeek: missionDays,
+        scheduledTime: missionScheduledTime || undefined,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
         requiresApproval: missionRequiresApproval,
         childId: missionChildId
       });
@@ -217,6 +228,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       setShowAddMission(false);
       setMissionTitle('');
       setMissionDescription('');
+      setMissionScheduledTime('');
+      setMissionIcon('sparkles');
+      setSelectedMissionTemplate('');
       setSuccess('Nova missão adicionada com sucesso!');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -235,12 +249,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         title: rewardTitle,
         description: rewardDescription,
         costStars: rewardCost,
-        icon: 'gift'
+        icon: rewardIcon
       });
       onRefresh(res.snapshot);
       setShowAddReward(false);
       setRewardTitle('');
       setRewardDescription('');
+      setRewardIcon('🎁');
+      setSelectedRewardTemplate('');
       setSuccess('Recompensa cadastrada!');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -248,6 +264,35 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const applyMissionTemplate = (templateId: string) => {
+    setSelectedMissionTemplate(templateId);
+    const template = MISSION_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+
+    setMissionTitle(template.title);
+    setMissionDescription(template.description);
+    setMissionCategory(template.category);
+    setMissionStars(template.starsReward);
+    setMissionDays([...template.daysOfWeek]);
+    setMissionRequiresApproval(template.requiresApproval);
+    setMissionIcon(template.icon);
+    setMissionScheduledTime(template.scheduledTime || '');
+    setMissionChildId('all');
+    setShowAddMission(true);
+  };
+
+  const applyRewardTemplate = (templateId: string) => {
+    setSelectedRewardTemplate(templateId);
+    const template = REWARD_TEMPLATES.find((item) => item.id === templateId);
+    if (!template) return;
+
+    setRewardTitle(template.title);
+    setRewardDescription(template.description);
+    setRewardCost(template.costStars);
+    setRewardIcon(template.icon);
+    setShowAddReward(true);
   };
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
@@ -842,6 +887,36 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Criar Nova Missão
               </h4>
 
+              {snapshot.family.planTier === 'premium' ? (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Modelo pronto da biblioteca Premium
+                  </label>
+                  <select
+                    value={selectedMissionTemplate}
+                    onChange={(e) => applyMissionTemplate(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50 text-sm focus:border-amber-500 outline-hidden"
+                  >
+                    <option value="">Começar do zero</option>
+                    {MISSION_TEMPLATES.map((template) => (
+                      <option key={template.id} value={template.id}>
+                        {template.title}{template.scheduledTime ? ` • ${template.scheduledTime}` : ' • o dia todo'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                  <div className="flex items-start gap-2.5 text-xs text-amber-900">
+                    <Lock className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>Biblioteca de modelos prontos por rotina e categoria disponível no Família Premium.</span>
+                  </div>
+                  <button type="button" onClick={onOpenUpgrade} className="min-h-[40px] rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-600 shrink-0">
+                    Conhecer Premium
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -931,6 +1006,22 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Horário de liberação (opcional)
+                </label>
+                <input
+                  type="time"
+                  value={missionScheduledTime}
+                  onChange={(e) => setMissionScheduledTime(e.target.value)}
+                  aria-describedby="mission-schedule-help"
+                  className="w-full sm:max-w-xs min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                />
+                <p id="mission-schedule-help" className="mt-1 text-xs text-slate-500">
+                  Sem horário, a missão fica disponível o dia todo. Com horário, ela permanece bloqueada até chegar a hora escolhida.
+                </p>
+              </div>
+
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
@@ -1017,6 +1108,36 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               <h4 className="text-base font-bold text-slate-800 font-heading">
                 Cadastrar Recompensa
               </h4>
+
+              {snapshot.family.planTier === 'premium' ? (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Modelo de recompensa (Premium)
+                  </label>
+                  <select
+                    value={selectedRewardTemplate}
+                    onChange={(e) => applyRewardTemplate(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-orange-200 bg-orange-50 text-sm focus:border-orange-500 outline-hidden"
+                  >
+                    <option value="">Criar recompensa personalizada</option>
+                    {REWARD_TEMPLATES.map((template) => (
+                      <option key={template.id} value={template.id}>
+                        {template.icon} {template.title} • {template.costStars} estrelas
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+                  <div className="flex items-start gap-2.5 text-xs text-orange-900">
+                    <Lock className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>A biblioteca de recompensas prontas é um benefício do Família Premium.</span>
+                  </div>
+                  <button type="button" onClick={onOpenUpgrade} className="min-h-[40px] rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-orange-600 shrink-0">
+                    Conhecer Premium
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
