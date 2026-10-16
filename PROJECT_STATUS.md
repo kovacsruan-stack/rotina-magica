@@ -227,3 +227,10 @@
 - Recuperação de senha: quando o provedor de e-mail retorna falha HTTP ou a chamada de rede falha, o token recém-criado é invalidado por hash e família antes de responder erro, evitando deixar ativo um token que não foi entregue. A alteração ainda precisa de teste de integração com falhas HTTP e de rede simuladas.
 - Validação de senha agora limita o tamanho a 256 caracteres antes do hash scrypt, reduzindo custo computacional abusivo em entradas excessivamente grandes; foi adicionado teste de regressão para o limite. Execução dos testes ainda pendente.
 - Endurecimento de validação HTTP: criação/edição de perfis infantis agora rejeita avatar, tema, status e tipos de data inválidos em vez de confiar apenas nos tipos TypeScript. Criação/edição de missões rejeita categorias e frequências desconhecidas e horários fora de `HH:MM` válido; aprovação deve ser booleana. A validação por API precisa de testes de integração e verificação de build.
+
+
+## Auditoria de integridade dos utilitários de segurança — 16/10/2026
+
+- A revisão dos arquivos completos encontrou conteúdo duplicado e trechos truncados em `src/domain/security.ts` e `src/domain/security.test.ts`, que não eram visíveis em resumos parciais. Ambos foram reconstruídos com definições únicas e sintaxe coerente, preservando compatibilidade com hashes legados, formato scrypt canônico, reset de senha, validação de e-mail/senha, sanitização e rate limiting.
+- A suíte de segurança foi reescrita para cobrir hashes modernos e legados, rejeição de hashes malformados antes do KDF, limite de senha de 256 caracteres, token de recuperação, sanitização, e-mail e limite de tentativas.
+- **Importante:** esta é uma correção estática no repositório remoto. Não foram executados testes, lint ou build nesta sessão; a suíte precisa ser executada em ambiente Node/TypeScript antes de considerar a correção validada.
