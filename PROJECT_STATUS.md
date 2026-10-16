@@ -274,3 +274,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Agendamento: validação IANA de fuso horário centralizada e coberta por testes; edição não deixa uma missão nova cair implicitamente no fuso do servidor quando o campo é limpo.
 
 - Exclusão LGPD: a regra de segurança da assinatura foi extraída para a camada de domínio e ganhou testes. Status `active`/`past_due` sem ID Stripe bloqueia a exclusão; assinatura identificada precisa de cancelamento confirmado antes de apagar os dados.
+
+- Internacionalização: idioma inicial agora pode seguir país inferido por cabeçalhos de borda confiáveis (BR/PT → português; demais países conhecidos → inglês), sem sobrescrever escolha manual salva; se a região não estiver disponível, mantém o idioma do navegador. Testes cobrem o mapeamento regional.
