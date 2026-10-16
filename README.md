@@ -31,13 +31,13 @@ O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Es
 ## Planos
 
 - Gratuito: até 1 perfil infantil ativo e 10 missões ativas.
-- Família Premium: Brasil R$ 14,90/mês ou R$ 119,90/ano; Europa € 4,99/mês ou € 39,99/ano; EUA/Canadá US$ 4,99/mês ou US$ 39,99/ano. Os preços internacionais são propostas comerciais e só devem ser cobrados após configurar os Price IDs correspondentes no Stripe.
+- Família Premium: Brasil R$ 14,90/mês ou R$ 119,90/ano; Europa € 4,99/mês ou € 39,99/ano; EUA/Canadá US$ 4,99/mês ou US$ 39,99/ano. Os catálogos de teste e live foram criados e estão documentados em [docs/STRIPE_ENVIRONMENT_MATRIX.md](./docs/STRIPE_ENVIRONMENT_MATRIX.md). Os Price IDs live existem, mas o runtime ainda bloqueia chaves live; nenhuma cobrança real deve ser habilitada antes da revisão de produção.
 
-A cobrança Stripe e o webhook permanecem bloqueados até configurar e validar os Price IDs de cada moeda em sandbox. O passo a passo de homologação está em [docs/STRIPE_SANDBOX_CHECKLIST.md](./docs/STRIPE_SANDBOX_CHECKLIST.md). A página usa `/api/region` para ler o país informado por cabeçalhos confiáveis do provedor de hospedagem; sem geolocalização confiável, os preços usam o fallback BRL para manter a cobrança consistente e o idioma inicial segue o idioma do navegador. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
+A cobrança Stripe e o webhook permanecem pendentes até configurar os segredos de teste no ambiente de homologação e validar o fluxo ponta a ponta. O passo a passo de homologação está em [docs/STRIPE_SANDBOX_CHECKLIST.md](./docs/STRIPE_SANDBOX_CHECKLIST.md). A página usa `/api/region` para ler o país informado por cabeçalhos confiáveis do provedor de hospedagem; sem geolocalização confiável, os preços usam o fallback BRL para manter a cobrança consistente e o idioma inicial segue o idioma do navegador. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
 
 ## Status e liberação
 
-Consulte [PROJECT_STATUS.md](./PROJECT_STATUS.md) para evidências de CI, limitações conhecidas e bloqueios de produção, e [ROADMAP.md](./ROADMAP.md) para a sequência de entrega. A CI verde valida apenas os comandos automatizados definidos; não significa homologação para produção. O runtime ainda usa JSON local e o Stripe permanece desativado.
+Consulte [PROJECT_STATUS.md](./PROJECT_STATUS.md) para evidências de CI, limitações conhecidas e bloqueios de produção, e [ROADMAP.md](./ROADMAP.md) para a sequência de entrega. A CI verde valida apenas os comandos automatizados definidos; não significa homologação para produção. O runtime ainda usa JSON local e o Stripe permanece sem homologação ponta a ponta.
 
 ## Repositório
 
