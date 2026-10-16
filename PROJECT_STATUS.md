@@ -199,3 +199,28 @@ Não publicar cobrança real nem declarar conformidade de produção antes de re
 - Os cabeçalhos passaram a usar `Referrer-Policy: no-referrer` para evitar a propagação de URLs que possam ter contido dados sensíveis.
 - Corrigido o wildcard do fallback SPA para corresponder à versão Express 4 indicada no package.json.
 - **Pendência operacional:** configurar `RESEND_API_KEY`, `EMAIL_FROM` e `APP_URL` no deploy; configurar domínio remetente/verificação no provedor. Nenhum e-mail real foi enviado nesta sessão.
+
+
+## 10. Rebaseline após hardening de autenticação e operação
+
+Data: 16/10/2026. Esta é uma revisão de engenharia posterior à baseline de 69% descrita na seção 7. A estimativa considera a presença do novo fluxo de recuperação por e-mail, limites por IP, limites de memória dos limitadores, proteção de cabeçalhos, limpeza de tokens e a integração dos links com a SPA. Não atribui crédito por validação que não ocorreu.
+
+| Domínio | Peso | Implementação estimada | Contribuição |
+| :--- | ---: | ---: | ---: |
+| Regras de negócio e missões | 25% | 85% | 21,25 |
+| UX e telas | 15% | 72% | 10,80 |
+| Segurança e isolamento | 20% | 85% | 17,00 |
+| Pagamentos e assinaturas | 15% | 70% | 10,50 |
+| Persistência e migração | 10% | 55% | 5,50 |
+| Testes automatizados e E2E | 10% | 52% | 5,20 |
+| Observabilidade e operação | 5% | 32% | 1,60 |
+| **Implementação estimada revisada** | **100%** | | **71,85% ≈ 72%** |
+
+**Prontidão para lançamento mantida em aproximadamente 40%.** O novo código ainda não foi executado em ambiente de teste, o provedor de e-mail não foi configurado nem homologado, CI continua encerrando jobs com `runner_id=0` sem steps/logs, e Stripe/PostgreSQL/browser continuam sem validação end-to-end.
+
+Configuração antes de homologar recuperação de senha:
+- [ ] Definir `RESEND_API_KEY`, `EMAIL_FROM` e `APP_URL` no ambiente privado.
+- [ ] Verificar domínio/remetente e entrega de e-mail.
+- [ ] Testar token válido, expirado, reutilizado, envio recusado e login após redefinição.
+- [ ] Confirmar que o token não fica na barra de endereço/histórico e que sessões antigas são invalidadas.
+- [ ] Rodar lint, testes e build depois de recuperar runner/logs.
