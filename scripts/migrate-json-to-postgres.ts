@@ -28,6 +28,12 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     }
   }
 
+  for (const key of ['familyMembers', 'familyInviteTokens', 'processedStripeEventIds']) {
+    if (data[key] !== undefined && !Array.isArray(data[key])) {
+      throw new Error(`A coleção opcional "${key}" existe, mas não está em formato de lista. O arquivo foi preservado sem alterações.`);
+    }
+  }
+
   return {
     ...data,
     families: data.families as unknown[],
@@ -39,12 +45,12 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     transactions: data.transactions as unknown[],
     rewards: data.rewards as unknown[],
     redemptions: data.redemptions as unknown[],
-    familyMembers: Array.isArray(data.familyMembers) ? data.familyMembers : [],
-    familyInviteTokens: Array.isArray(data.familyInviteTokens) ? data.familyInviteTokens : [],
+    familyMembers: data.familyMembers === undefined ? [] : data.familyMembers as unknown[],
+    familyInviteTokens: data.familyInviteTokens === undefined ? [] : data.familyInviteTokens as unknown[],
     // Preserve malformed entries so validateSnapshotIntegrity rejects them instead of silently dropping ledger history.
-    processedStripeEventIds: Array.isArray(data.processedStripeEventIds)
-      ? data.processedStripeEventIds as string[]
-      : []
+    processedStripeEventIds: data.processedStripeEventIds === undefined
+      ? []
+      : data.processedStripeEventIds as string[]
   };
 }
 
