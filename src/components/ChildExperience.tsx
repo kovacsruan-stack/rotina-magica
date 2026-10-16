@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Gift, Sparkles, Star, Lock, Clock } from 'lucide-react';
+import { CheckCircle2, Gift, Sparkles, Star, Lock, Clock, Volume2 } from 'lucide-react';
 import {
   ChildProfile,
   FamilySnapshot,
@@ -46,6 +46,39 @@ export function ChildExperience({
   const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [speakingMissionId, setSpeakingMissionId] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  const speakMission = (mission: Mission) => {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      setFeedbackError(isEnglish
+        ? 'Audio reading is not supported by this browser. Try a recent version of Chrome, Edge or Safari.'
+        : 'A leitura em voz alta não está disponível neste navegador. Tente uma versão recente do Chrome, Edge ou Safari.');
+      return;
+    }
+    if (speakingMissionId === mission.id) {
+      window.speechSynthesis.cancel();
+      setSpeakingMissionId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const text = [mission.title, mission.description, isEnglish ? `Earn ${mission.starsReward} stars.` : `Vale ${mission.starsReward} estrelas.`]
+      .filter(Boolean).join('. ');
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = isEnglish ? 'en-US' : 'pt-BR';
+    utterance.rate = 0.86;
+    utterance.pitch = 1.08;
+    utterance.onstart = () => setSpeakingMissionId(mission.id);
+    utterance.onend = () => setSpeakingMissionId(null);
+    utterance.onerror = () => setSpeakingMissionId(null);
+    window.speechSynthesis.speak(utterance);
+    setFeedbackError(null);
+  };
 
   if (!currentChild) {
     return (
@@ -243,7 +276,7 @@ export function ChildExperience({
                     : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                 }`}
               >
-                <MascotAvatar avatarId={child.avatarId} size="sm" />
+                <MascotAvatar avatarId={child.avatarId} size="sm" photoDataUrl={child.photoDataUrl} />
                 <span>{child.name}</span>
               </button>
             ))}
@@ -254,7 +287,7 @@ export function ChildExperience({
         <section className="bg-white border border-amber-200/80 rounded-3xl p-5 sm:p-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-center gap-4 sm:gap-5">
-              <MascotAvatar avatarId={currentChild.avatarId} size="xl" />
+              <MascotAvatar avatarId={currentChild.avatarId} size="xl" photoDataUrl={currentChild.photoDataUrl} />
               <div>
                 <p className="text-xs font-semibold text-amber-700 mb-1">
                   Olá, explorador(a) das estrelas!
@@ -300,6 +333,16 @@ export function ChildExperience({
               />
             </div>
           </div>
+        </section>
+
+        {/* Mascote guia visível: não substitui o avatar escolhido para a criança. */}
+        <section className="mascot-guide flex items-center gap-4 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 sm:p-5">
+          <MascotAvatar avatarId="fox" size="xl" className="mascot-float shadow-sm" />
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-slate-900">{isEnglish ? 'Hi! I’m Lumi, your routine buddy!' : 'Oi! Eu sou a Lumi, sua amiga das rotinas!'}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{isEnglish ? 'Tap the speaker button to hear any mission read aloud.' : 'Toque no botão de alto-falante para ouvir qualquer missão em voz alta.'}</p>
+          </div>
+          <Volume2 className="ml-auto hidden sm:block h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
         </section>
 
         {/* Feedback de celebração ou aviso */}
@@ -415,6 +458,19 @@ export function ChildExperience({
                               {mission.description}
                             </p>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => speakMission(mission)}
+                            aria-label={speakingMissionId === mission.id
+                              ? (isEnglish ? `Stop reading mission ${mission.title}` : `Parar leitura da missão ${mission.title}`)
+                              : (isEnglish ? `Listen to mission ${mission.title}` : `Ouvir a tarefa ${mission.title}`)}
+                            className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                          >
+                            <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {speakingMissionId === mission.id
+                              ? (isEnglish ? 'Stop audio' : 'Parar áudio')
+                              : (isEnglish ? 'Listen to task' : 'Ouvir tarefa')}
+                          </button>
                         </div>
                       </div>
 
@@ -434,13 +490,14 @@ export function ChildExperience({
                             type="button"
                             disabled={submittingId === mission.id}
                             onClick={() => handleComplete(mission)}
+                            aria-label={isEnglish ? `Complete mission: ${mission.title}` : `Concluir missão: ${mission.title}`}
                             className="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 px-4 transition-all cursor-pointer disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-5 h-5 text-amber-400 shrink-0" />
                             <span>
                               {submittingId === mission.id
-                                ? 'Registrando...'
-                                : `${isEnglish ? "Complete mission" : "Concluir Missão"}: ${mission.title}`}
+                                ? (isEnglish ? 'Saving…' : 'Salvando…')
+                                : (isEnglish ? 'Complete mission' : 'Concluir missão')}
                             </span>
                           </button>
                         )}
