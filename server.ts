@@ -1346,6 +1346,11 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
   });
 });
 
+// Rotas API desconhecidas retornam JSON 404, nunca a página SPA com status 200.
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'Rota da API não encontrada.' });
+});
+
 // ============================================================================
 // INICIALIZAÇÃO DO SERVIDOR EXPRESS + VITE
 // ============================================================================
