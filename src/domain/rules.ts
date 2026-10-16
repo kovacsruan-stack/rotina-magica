@@ -4,7 +4,8 @@ import type {
   MissionCompletion,
   RedemptionStatus,
   Reward,
-  StarTransaction
+  StarTransaction,
+  SupportedCurrency
 } from './types.ts';
 import { PLAN_CONFIGS } from './types.ts';
 
@@ -170,5 +171,73 @@ export function evaluateRedemptionTransition(
 
     default:
       return { valid: false, reason: 'Status desconhecido.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// VALIDAÇÃO DE FOTO DO PERFIL INFANTIL (Segurança e LGPD)
+// ----------------------------------------------------------------------------
+
+export function validateProfilePhoto(photoDataUrl?: string): { valid: boolean; reason?: string } {
+  if (!photoDataUrl) {
+    return { valid: true };
+  }
+
+  if (typeof photoDataUrl !== 'string') {
+    return { valid: false, reason: 'Formato inválido de imagem.' };
+  }
+
+  // Apenas formatos raster seguros permitidos via data URL: JPEG, PNG, WebP
+  const isRasterDataUrl = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photoDataUrl);
+  if (!isRasterDataUrl) {
+    return {
+      valid: false,
+      reason: 'Apenas imagens raster válidas (JPEG, PNG ou WebP) são permitidas. Imagens SVG ou links externos não são aceitos por segurança.'
+    };
+  }
+
+  // Limite estrito de tamanho para evitar consumo excessivo de memória/JSON (~250 KB base64)
+  if (photoDataUrl.length > 350_000) {
+    return {
+      valid: false,
+      reason: 'A imagem é muito grande. O tamanho máximo permitido após compressão é de 250 KB.'
+    };
+  }
+
+  return { valid: true };
+}
+
+// ----------------------------------------------------------------------------
+// SÍNTESE DE FALA PARA CRIANÇAS (Web Speech API Text Builder)
+// ----------------------------------------------------------------------------
+
+export function buildMissionSpeechText(mission: Mission, lang: 'pt-BR' | 'en-US' = 'pt-BR'): string {
+  const starsLabel =
+    lang === 'en-US'
+      ? mission.starsReward === 1 ? '1 star' : `${mission.starsReward} stars`
+      : mission.starsReward === 1 ? '1 estrela' : `${mission.starsReward} estrelas`;
+
+  if (lang === 'en-US') {
+    const desc = mission.description ? `${mission.description}. ` : '';
+    return `Mission: ${mission.title}. ${desc}This mission is worth ${starsLabel}! Let's do it, you can make magic happen!`;
+  }
+
+  const desc = mission.description ? `${mission.description}. ` : '';
+  return `Missão: ${mission.title}. ${desc}Esta missão vale ${starsLabel}! Vamos lá, você consegue completar essa mágica!`;
+}
+
+// ----------------------------------------------------------------------------
+// FORMATAÇÃO REGIONAL DE PREÇOS (Multi-moeda: BRL, USD, EUR)
+// ----------------------------------------------------------------------------
+
+export function formatCurrencyPrice(amount: number, currency: SupportedCurrency = 'BRL'): string {
+  switch (currency) {
+    case 'USD':
+      return `$ ${amount.toFixed(2)}`;
+    case 'EUR':
+      return `€ ${amount.toFixed(2).replace('.', ',')}`;
+    case 'BRL':
+    default:
+      return `R$ ${amount.toFixed(2).replace('.', ',')}`;
   }
 }

@@ -27,6 +27,7 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  validateProfilePhoto,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
 import {
@@ -609,17 +610,26 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
 app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { name, birthDate, avatarId, themeColor } = req.body as {
+    const { name, birthDate, avatarId, themeColor, photoUrl } = req.body as {
       name?: string;
       birthDate?: string;
       avatarId?: AvatarId;
       themeColor?: ThemeColor;
+      photoUrl?: string;
     };
 
     const safeName = sanitizeText(name || '', 60);
     if (!safeName || safeName.length < 2) {
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
+    }
+
+    if (photoUrl) {
+      const photoCheck = validateProfilePhoto(photoUrl);
+      if (!photoCheck.valid) {
+        res.status(400).json({ error: photoCheck.reason });
+        return;
+      }
     }
 
     await dbStore.transact((db) => {
@@ -637,6 +647,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
         name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
         avatarId: avatarId || 'fox',
+        photoUrl: photoUrl || undefined,
         themeColor: themeColor || 'amber',
         status: 'active',
         createdAt: new Date().toISOString()
@@ -655,7 +666,15 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
   try {
     const familyId = req.familyId!;
     const { childId } = req.params;
-    const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    const { name, birthDate, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile>;
+
+    if (photoUrl !== undefined && photoUrl !== '') {
+      const photoCheck = validateProfilePhoto(photoUrl);
+      if (!photoCheck.valid) {
+        res.status(400).json({ error: photoCheck.reason });
+        return;
+      }
+    }
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -685,6 +704,9 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
       }
       if (avatarId) child.avatarId = avatarId;
       if (themeColor) child.themeColor = themeColor;
+      if (photoUrl !== undefined) {
+        child.photoUrl = photoUrl ? photoUrl : undefined;
+      }
       if (status === 'active' || status === 'archived') {
         child.status = status;
       }

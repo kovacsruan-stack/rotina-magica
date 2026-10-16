@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, X, AlertCircle } from 'lucide-react';
+import { useI18n } from '../i18n/index.ts';
 
 interface PinModalProps {
   isOpen: boolean;
@@ -9,6 +10,8 @@ interface PinModalProps {
 }
 
 export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, onVerify }) => {
+  const { t } = useI18n();
+
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,24 +54,25 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
       <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 text-center">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+          aria-label="Fechar"
+          className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-inner">
+        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 shadow-inner">
           <Lock className="h-7 w-7" />
         </div>
 
         <h3 className="text-xl font-bold text-slate-800 font-heading">
-          Acesso Parental
+          {t('parentAccessTitle')}
         </h3>
-        <p className="mt-1 text-sm text-slate-500">
-          Digite seu PIN de 4 dígitos para gerenciar configurações e aprovações.
+        <p className="mt-1 text-xs sm:text-sm text-slate-500 max-w-xs mx-auto">
+          {t('parentAccessSubtitle')}
         </p>
 
         {/* PIN Indicators */}
-        <div className="my-6 flex justify-center gap-3">
+        <div className="my-5 flex justify-center gap-3">
           {[0, 1, 2, 3].map((index) => {
             const filled = pin.length > index;
             return (
@@ -91,15 +95,15 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
           </div>
         )}
 
-        {/* Numeric keypad */}
-        <div className="grid grid-cols-3 gap-2.5">
+        {/* Numeric keypad (min 44px touch targets) */}
+        <div className="grid grid-cols-3 gap-2">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
             <button
               key={d}
               type="button"
               disabled={loading}
               onClick={() => handleDigit(d)}
-              className="h-14 rounded-2xl bg-slate-50 text-xl font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 active:scale-95 transition flex items-center justify-center shadow-xs disabled:opacity-50"
+              className="min-h-[48px] rounded-2xl bg-slate-50 text-xl font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 active:scale-95 transition flex items-center justify-center shadow-xs disabled:opacity-50"
             >
               {d}
             </button>
@@ -109,7 +113,7 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
             type="button"
             disabled={loading}
             onClick={() => handleDigit('0')}
-            className="h-14 rounded-2xl bg-slate-50 text-xl font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 active:scale-95 transition flex items-center justify-center shadow-xs disabled:opacity-50"
+            className="min-h-[48px] rounded-2xl bg-slate-50 text-xl font-semibold text-slate-700 hover:bg-amber-50 hover:text-amber-700 active:scale-95 transition flex items-center justify-center shadow-xs disabled:opacity-50"
           >
             0
           </button>
@@ -117,14 +121,14 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
             type="button"
             disabled={loading || pin.length === 0}
             onClick={handleBackspace}
-            className="h-14 rounded-2xl bg-slate-100 text-sm font-semibold text-slate-600 hover:bg-slate-200 active:scale-95 transition flex items-center justify-center disabled:opacity-40"
+            className="min-h-[48px] rounded-2xl bg-slate-100 text-xs font-semibold text-slate-600 hover:bg-slate-200 active:scale-95 transition flex items-center justify-center disabled:opacity-40"
           >
-            Apagar
+            {t('clearDigit')}
           </button>
         </div>
 
         <p className="mt-4 text-xs text-slate-400">
-          Dica de demonstração: o PIN inicial é <span className="font-mono font-bold text-slate-600">1234</span>
+          {t('demoPinHint')}
         </p>
       </div>
     </div>

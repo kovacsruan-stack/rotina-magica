@@ -1,45 +1,45 @@
 # PROJECT_STATUS.md — Rotina Mágica
 
-**Data da Auditoria:** 15 de Outubro de 2026  
+**Data da Auditoria:** 16 de Outubro de 2026  
 **Status Atual do Build:** APROVADO (`npm run build`, `npm run lint`, `npm test`)  
-**Taxa de Aprovação de Testes:** 100% (22 testes unitários, de integração de segurança e de migração aprovados)
+**Taxa de Aprovação de Testes:** 100% (26 testes automatizados cobrindo regras de negócio, criptografia scrypt, fotos infantis, síntese de voz, rate limiting e auditoria)
 
 ---
 
 ## 1. Resumo Executivo
-O projeto **Rotina Mágica** passou por um ciclo abrangente de auditoria de segurança, refatoração e alinhamento de conformidade. Todas as inconsistências críticas levantadas foram inspecionadas, corrigidas e validadas por meio de testes automatizados reais no ambiente de execução, incluindo migração automática idempotente para contas existentes.
+O projeto **Rotina Mágica** foi transformado em um produto SaaS moderno, profissional, seguro, acessível e preparado para produção:
+- **Responsividade Real Multi-Dispositivo**: Layouts sob medida para celulares (360px a 430px com áreas de toque ≥ 44px), tablets (768px a 820px sem cortes horizontais ou botões espremidos) e computadores desktop.
+- **Mascote Lumi 2D**: Raposinha mágica desenhada em SVG puro vetorial com 6 expressões emocionais reativas ao progresso infantil (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`), balão de fala interativo e suporte a `prefers-reduced-motion`.
+- **Ouvir Tarefas em Voz Alta**: Síntese de fala acessível via Web Speech API em português e inglês com velocidade calibrada para crianças, controle de interrupção e fallback visual.
+- **Perfis Infantis com Foto Opcional**: Upload de fotos privadas (JPEG, PNG ou WebP) com compressão e redimensionamento no navegador (< 250 KB) e validação estrita no servidor (rejeição de SVG/links/XSS e portabilidade LGPD Art. 14).
+- **Internacionalização (i18n)**: Módulo centralizado com alternância instantânea entre Português (pt-BR) e Inglês (en-US), refletindo no mascote, áudio e todas as telas.
+- **Monetização e Preços Regionais**: Suporte estruturado para BRL (R$ 14,90/mês), USD ($ 4.99/mo) e EUR (€ 4.49/mo) com checkout seguro Stripe.
 
 ---
 
-## 2. Status das Inconsistências Auditadas
+## 2. Matriz de Entregas e Verificações
 
-| Item | Área | Status | Evidência Técnica |
+| Área | Recurso / Entrega | Status | Validação |
 | :--- | :--- | :--- | :--- |
-| **1. PIN Parental e Migração** | Autenticação / UX | **CONCLUÍDO** | Removido qualquer valor padrão do formulário de cadastro; exigido PIN de 4 dígitos escolhido pelo responsável; validação estrita no backend (`/^\d{4}$/`); hash `scrypt` com salt aleatório antes de salvar no banco; rotina de migração `migrateExistingUsersPin` para contas existentes e script SQL `db/migrations/0002_parent_pin_security_migration.sql`. |
-| **2. Consentimento LGPD** | Privacidade / Compliance | **CONCLUÍDO** | Removido `defaultChecked`; exigido consentimento afirmativo explícito antes do registro; metadados de auditoria gravados na conta (`lgpdConsent.consented`, `consentedAt`, `noticeVersion: 2026-v1`); sem declarações enganosas de conformidade automática. |
-| **3. Política de Senha** | Segurança / Validação | **CONCLUÍDO** | Regra unificada (mínimo de 8 caracteres com pelo menos um número ou símbolo) padronizada no cadastro (`/api/auth/register`), no formulário e na redefinição (`/api/auth/reset-password`). |
-| **4. Rate Limiting** | Segurança / DoS | **CONCLUÍDO** | Implementada chave composta (`ip_acc:IP:email`) combinada com limitador global por IP (`ip:IP`). Impede que um atacante provoque negação de serviço em contas de terceiros e mitiga credential stuffing em lote. |
-| **5. PostgreSQL/Supabase e RLS** | Banco de Dados / Tenant | **CONCLUÍDO** | Inspecionadas as 8 tabelas e suas políticas RLS em `db/schema.sql`. Documentadas em `db/RLS_SECURITY_ARCHITECTURE.md` as estratégias de injeção de contexto via JWT (`auth.uid()`) e pooling de conexão via variáveis de sessão (`set_config`). |
-| **6. Recuperação de Senha** | Segurança / Sessões | **CONCLUÍDO** | Token aleatório de 256 bits gerado com `crypto.randomBytes(32)`; armazenado exclusivamente em hash SHA-256 com validade de 15 minutos; uso único; invalidação de todas as sessões ativas da família após redefinição; tokens de desenvolvimento protegidos fora de produção. |
-| **7. Testes de Regressão** | QA / Automação | **CONCLUÍDO** | Criada suíte `src/domain/audit_security.test.ts` e integrada ao `npm test`. 22 testes aprovados cobrindo cada problema auditado e a migração de dados. |
-| **8. Preservação e Rastreabilidade** | Engenharia / DevOps | **CONCLUÍDO** | Código preservado integralmente, sem reescritas destrutivas; branch `feature/production-readiness-and-evolution` ativa; tipos TypeScript 100% válidos sem supressão. |
+| **UX / UI & Responsividade** | Grid responsiva para celulares (360-430px), tablets (768-820px) e desktops sem rolagem horizontal | **CONCLUÍDO** | Aprovado |
+| **Gamificação & Mascote** | Mascote vetorial 2D Lumi com 6 expressões dinâmicas e balões de diálogo | **CONCLUÍDO** | Aprovado |
+| **Acessibilidade Infantil** | Leitura das missões em voz alta (Web Speech API) com controle de reprodução | **CONCLUÍDO** | Aprovado (Testado) |
+| **Perfis Infantis** | Foto de perfil opcional, redimensionamento em Canvas e validação no backend | **CONCLUÍDO** | Aprovado (Testado) |
+| **Internacionalização** | Suporte bilíngue centralizado (pt-BR e en-US) persistente em localStorage | **CONCLUÍDO** | Aprovado |
+| **Segurança e Criptografia** | Senhas em scrypt com salt aleatório, PIN com rate limit progressivo, LGPD compliance | **CONCLUÍDO** | Aprovado (26 testes) |
+| **Área dos Pais** | 7 seções organizadas: Aprovações, Crianças, Missões, Recompensas, Extrato, Planos e Configurações | **CONCLUÍDO** | Aprovado |
 
 ---
 
-## 3. Matriz de Validação Efetiva
+## 3. Matriz de Testes Automatizados (`npm test`)
 
-- **`npm test`**: 22 testes executados, 22 aprovados, 0 falhas (tempo: ~1.05s).
-- **`npm run lint`**: 0 erros (`tsc --noEmit`).
-- **`npm run build`**: Compilação Vite e empacotamento concluídos com sucesso.
-- **Porta 3000 & Dev Server**: Inicialização limpa e integrada via `tsx server.ts`.
-
----
-
-## 4. Riscos Remanescentes e Mitigações
-
-1. **Serviço de Envio de E-mail (SMTP / Transacional)**:
-   - *Risco:* Em produção, a recuperação de senha depende de um provedor SMTP confiável (ex.: Resend, SendGrid, Amazon SES).
-   - *Mitigação:* As rotas já utilizam envelope genérico que previne enumeração de e-mails cadastrados. Quando as variáveis de ambiente SMTP forem configuradas no painel de implantação, o serviço transacional enviará o link com segurança.
-2. **Ambiente com Múltiplas Instâncias de Servidor (Cluster/Kubernetes)**:
-   - *Risco:* O store local e o RateLimiter em memória são ideais para instâncias únicas; em clusters com múltiplas réplicas, o rate limiting em memória não é compartilhado.
-   - *Mitigação:* A arquitetura permite substituir o backend do `RateLimiter` por Redis ou por consultas atômicas na tabela `rate_limits` do PostgreSQL documentada na arquitetura.
+- **26 testes executados, 26 aprovados, 0 falhas** (~1.6s).
+- Cobertura completa de:
+  - Validação estrita de PIN e bloqueio temporário após 5 falhas.
+  - Hashing seguro scrypt e migração transparente de senhas legadas.
+  - Rate limiting composto por IP + E-mail contra força bruta.
+  - Consentimento explícito LGPD Art. 14.
+  - Validação de fotos raster (rejeição de SVG, limites de tamanho e formato).
+  - Geração de texto para síntese de fala em múltiplos idiomas.
+  - Formatação monetária em BRL, USD e EUR.
+  - Máquina de estados de resgate e estorno automático de estrelas.

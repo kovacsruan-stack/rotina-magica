@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -17,17 +17,24 @@ import {
   AlertTriangle,
   Clock,
   Star,
-  ExternalLink
+  Camera,
+  X,
+  CreditCard,
+  DollarSign
 } from 'lucide-react';
 import type {
   AvatarId,
   DayOfWeek,
   FamilySnapshot,
   MissionCategory,
-  ThemeColor
+  ThemeColor,
+  SupportedCurrency
 } from '../domain/types.ts';
-import { MISSION_CATEGORIES } from '../domain/types.ts';
+import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
 import { api } from '../api.ts';
+import { processChildPhoto } from '../utils/photo.ts';
+import { useI18n } from '../i18n/index.ts';
+import { formatCurrencyPrice } from '../domain/rules.ts';
 
 interface GuardianViewProps {
   snapshot: FamilySnapshot;
@@ -42,8 +49,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   onReturnToKidMode,
   onOpenUpgrade
 }) => {
+  const { lang, t } = useI18n();
+
   const [activeTab, setActiveTab] = useState<
-    'approvals' | 'missions' | 'rewards' | 'children' | 'ledger' | 'settings'
+    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
   >('approvals');
 
   const [loading, setLoading] = useState(false);
@@ -66,17 +75,23 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [rewardDescription, setRewardDescription] = useState('');
   const [rewardCost, setRewardCost] = useState(30);
 
-  // New Child Form state
+  // Child Form state (Add / Edit)
   const [showAddChild, setShowAddChild] = useState(false);
   const [childName, setChildName] = useState('');
   const [childAvatar, setChildAvatar] = useState<AvatarId>('bear');
   const [childColor, setChildColor] = useState<ThemeColor>('sky');
+  const [childPhotoUrl, setChildPhotoUrl] = useState<string | null>(null);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Settings state
   const [newFamilyName, setNewFamilyName] = useState(snapshot.family.familyName);
   const [newGuardianName, setNewGuardianName] = useState(snapshot.family.guardianName);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
+
+  // Currency preference for billing preview
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('BRL');
 
   const pendingCompletions = snapshot.completions.filter(
     (c) => c.status === 'pending_approval'
@@ -114,6 +129,58 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao atualizar resgate.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoProcessing(true);
+    setError(null);
+    try {
+      const compressedDataUrl = await processChildPhoto(file);
+      setChildPhotoUrl(compressedDataUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
+    } finally {
+      setPhotoProcessing(false);
+    }
+  };
+
+  const handleRemovePhoto = (childId?: string) => {
+    setChildPhotoUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (childId) {
+      api.updateChild(childId, { photoUrl: undefined }).then((res) => {
+        onRefresh(res.snapshot);
+      });
+    }
+  };
+
+  const handleCreateChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.createChild({
+        name: childName,
+        avatarId: childAvatar,
+        themeColor: childColor,
+        photoUrl: childPhotoUrl || undefined
+      });
+      onRefresh(res.snapshot);
+      setShowAddChild(false);
+      setChildName('');
+      setChildPhotoUrl(null);
+      setSuccess('Perfil infantil adicionado com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao adicionar perfil.');
     } finally {
       setLoading(false);
     }
@@ -171,28 +238,6 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
-  const handleCreateChild = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.createChild({
-        name: childName,
-        avatarId: childAvatar,
-        themeColor: childColor
-      });
-      onRefresh(res.snapshot);
-      setShowAddChild(false);
-      setChildName('');
-      setSuccess('Perfil infantil adicionado com sucesso!');
-      setTimeout(() => setSuccess(null), 3000);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao adicionar perfil.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -229,53 +274,72 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const getAvatarEmoji = (avatarId: string) => {
+    switch (avatarId) {
+      case 'fox': return '🦊';
+      case 'bear': return '🐻';
+      case 'lion': return '🦁';
+      case 'rabbit': return '🐰';
+      case 'panda': return '🐼';
+      case 'cat': return '🐱';
+      case 'dog': return '🐶';
+      case 'star': return '⭐';
+      case 'rocket': return '🚀';
+      case 'unicorn': return '🦄';
+      default: return '🦊';
+    }
+  };
+
   return (
     <div className="space-y-6 pb-20">
-      {/* Top Banner to Return to Kid Mode */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-3xl bg-slate-800 p-5 text-white shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-slate-900 shadow-md">
-            <Shield className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-bold font-heading">
-                Área dos Pais & Responsáveis
-              </h2>
-              <span className="rounded-full bg-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
-                {snapshot.planConfig.name}
-              </span>
+      {/* Top Banner: Tablet and Mobile Optimized */}
+      <div className="rounded-3xl bg-slate-800 p-5 md:p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 md:h-14 md:w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-900 shadow-md">
+              <Shield className="h-6 w-6 md:h-7 md:w-7" />
             </div>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Gerencie tarefas, valide conquistas e acompanhe a evolução positiva dos hábitos.
-            </p>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl md:text-2xl font-bold font-heading">
+                  {t('guardianCenterTitle')}
+                </h2>
+                <span className="rounded-full bg-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                  {snapshot.planConfig.name}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-1 max-w-xl">
+                {t('guardianCenterSubtitle')}
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-3 w-full sm:w-auto">
-          {snapshot.planConfig.tier === 'free' && (
+          {/* Action buttons: on own row if needed on tablet */}
+          <div className="flex flex-wrap items-center gap-3 pt-2 md:pt-0">
+            {snapshot.planConfig.tier === 'free' && (
+              <button
+                type="button"
+                onClick={onOpenUpgrade}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-xs shadow-md transition flex items-center gap-1.5"
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>{t('upgradePremium')}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onOpenUpgrade}
-              className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-xs shadow-md transition flex items-center gap-1.5"
+              onClick={onReturnToKidMode}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs transition flex items-center justify-center gap-2"
             >
-              <Sparkles className="h-4 w-4" />
-              Upgrade Premium
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t('returnToKidMode')}</span>
             </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onReturnToKidMode}
-            className="flex-1 sm:flex-none py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs transition flex items-center justify-center gap-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Voltar ao Modo Criança</span>
-          </button>
+          </div>
         </div>
       </div>
 
-      {/* Feedback alerts */}
+      {/* Alerts */}
       {error && (
         <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-700 flex items-center justify-between">
           <span>{error}</span>
@@ -290,18 +354,18 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* NAVIGATION TABS */}
-      <div className="flex overflow-x-auto gap-2 p-1 rounded-2xl bg-slate-100 border border-slate-200">
+      {/* RESPONSIVE NAVIGATION TABS (Tablet 768px & Mobile friendly grid) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs">
         <button
           type="button"
           onClick={() => setActiveTab('approvals')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'approvals'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <span>Aprovações</span>
+          <span>{t('tabApprovals')}</span>
           {totalPending > 0 && (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white">
               {totalPending}
@@ -311,67 +375,80 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setActiveTab('missions')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
-            activeTab === 'missions'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Award className="h-4 w-4 text-amber-500" />
-          <span>Missões & Hábitos ({snapshot.missions.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('rewards')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
-            activeTab === 'rewards'
-              ? 'bg-white text-slate-900 shadow-sm'
-              : 'text-slate-600 hover:text-slate-900'
-          }`}
-        >
-          <Gift className="h-4 w-4 text-orange-500" />
-          <span>Recompensas ({snapshot.rewards.length})</span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('children')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'children'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Users className="h-4 w-4 text-sky-500" />
-          <span>Crianças ({snapshot.children.length})</span>
+          <Users className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+          <span>{t('tabChildren')} ({snapshot.children.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('missions')}
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'missions'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Award className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+          <span>{t('tabMissions')} ({snapshot.missions.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('rewards')}
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'rewards'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Gift className="h-3.5 w-3.5 text-orange-500 shrink-0" />
+          <span>{t('tabRewards')} ({snapshot.rewards.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('ledger')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'ledger'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <History className="h-4 w-4 text-slate-500" />
-          <span>Extrato de Estrelas</span>
+          <History className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <span>{t('tabLedger')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('plans')}
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'plans'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <span>Plano & Moedas</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('settings')}
-          className={`py-2.5 px-4 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center gap-2 ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'settings'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Settings className="h-4 w-4 text-slate-500" />
-          <span>Configurações & LGPD</span>
+          <Settings className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <span>{t('tabSettings')}</span>
         </button>
       </div>
 
@@ -380,16 +457,16 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         <div className="space-y-6">
           <div>
             <h3 className="text-lg font-bold text-slate-800 font-heading">
-              Missões Concluídas Aguardando Sua Aprovação
+              {t('pendingMissionsTitle')}
             </h3>
             <p className="text-xs text-slate-500">
-              Confira as tarefas realizadas pelas crianças para liberar as estrelas no saldo.
+              {t('pendingMissionsSubtitle')}
             </p>
           </div>
 
           {pendingCompletions.length === 0 ? (
             <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
-              Nenhuma missão aguardando aprovação no momento! Tudo em dia.
+              {t('noPendingApprovals')}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -419,24 +496,24 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                       </p>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-amber-200/60 flex items-center gap-3">
+                    <div className="mt-5 pt-3 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={loading}
                         onClick={() => handleReviewCompletion(comp.id, 'approved')}
-                        className="flex-1 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+                        className="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Aprovar & Creditar Estrelas</span>
+                        <span>{t('approveAndCredit')}</span>
                       </button>
 
                       <button
                         type="button"
                         disabled={loading}
                         onClick={() => handleReviewCompletion(comp.id, 'rejected')}
-                        className="py-2 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
+                        className="min-h-[44px] py-2 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
                       >
-                        Recusar
+                        {t('reject')}
                       </button>
                     </div>
                   </div>
@@ -448,15 +525,15 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
           {/* Pending Reward Redemptions */}
           <div className="pt-6 border-t border-slate-200">
             <h3 className="text-lg font-bold text-slate-800 font-heading mb-1">
-              Solicitações de Resgate de Recompensas
+              {t('pendingRedemptionsTitle')}
             </h3>
             <p className="text-xs text-slate-500 mb-4">
-              Quando aprovado ou entregue, o resgate é finalizado. Se rejeitado, as estrelas são automaticamente devolvidas à criança!
+              {t('pendingRedemptionsSubtitle')}
             </p>
 
             {pendingRedemptions.length === 0 ? (
               <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
-                Nenhum pedido de resgate pendente.
+                {t('noPendingRedemptions')}
               </div>
             ) : (
               <div className="space-y-3">
@@ -466,7 +543,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   return (
                     <div
                       key={red.id}
-                      className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
                     >
                       <div>
                         <div className="flex items-center gap-2 mb-1">
@@ -485,12 +562,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={loading}
                           onClick={() => handleUpdateRedemption(red.id, 'approved')}
-                          className="py-2 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-xs transition"
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-xs transition"
                         >
                           Aprovar
                         </button>
@@ -498,17 +575,17 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                           type="button"
                           disabled={loading}
                           onClick={() => handleUpdateRedemption(red.id, 'delivered')}
-                          className="py-2 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition"
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition"
                         >
-                          Marcar como Entregue
+                          {t('markDelivered')}
                         </button>
                         <button
                           type="button"
                           disabled={loading}
                           onClick={() => handleUpdateRedemption(red.id, 'rejected')}
-                          className="py-2 px-3.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition"
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition"
                         >
-                          Recusar (Estornar)
+                          {t('refundStars')}
                         </button>
                       </div>
                     </div>
@@ -520,10 +597,214 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* 2. MISSIONS TAB */}
+      {/* 2. CHILDREN PROFILES TAB (With Photo Upload) */}
+      {activeTab === 'children' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 font-heading">
+                Perfis das Crianças da Família
+              </h3>
+              <p className="text-xs text-slate-500">
+                Limite do {snapshot.planConfig.name}: {snapshot.children.length} de {snapshot.planConfig.maxActiveChildren} perfis ativos.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddChild(!showAddChild)}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t('addChildBtn')}</span>
+            </button>
+          </div>
+
+          {/* ADD CHILD FORM */}
+          {showAddChild && (
+            <form onSubmit={handleCreateChild} className="p-6 rounded-3xl bg-white border border-sky-200 shadow-md space-y-4 animate-in fade-in">
+              <h4 className="text-base font-bold text-slate-800 font-heading">
+                Novo Perfil Infantil
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('childNameLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Tim"
+                    value={childName}
+                    onChange={(e) => setChildName(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('avatarLabel')}
+                  </label>
+                  <select
+                    value={childAvatar}
+                    onChange={(e) => setChildAvatar(e.target.value as AvatarId)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                  >
+                    <option value="fox">Raposa 🦊</option>
+                    <option value="bear">Urso 🐻</option>
+                    <option value="lion">Leão 🦁</option>
+                    <option value="rabbit">Coelho 🐰</option>
+                    <option value="panda">Panda 🐼</option>
+                    <option value="cat">Gato 🐱</option>
+                    <option value="dog">Cachorro 🐶</option>
+                    <option value="star">Estrela ⭐</option>
+                    <option value="rocket">Foguete 🚀</option>
+                    <option value="unicorn">Unicórnio 🦄</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('themeColorLabel')}
+                  </label>
+                  <select
+                    value={childColor}
+                    onChange={(e) => setChildColor(e.target.value as ThemeColor)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                  >
+                    <option value="amber">Âmbar</option>
+                    <option value="sky">Azul Celeste</option>
+                    <option value="emerald">Verde Esmeralda</option>
+                    <option value="rose">Rosa Suave</option>
+                    <option value="violet">Violeta</option>
+                    <option value="indigo">Índigo</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Photo Upload Section */}
+              <div className="pt-2 border-t border-slate-100">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  {t('photoLabel')}
+                </label>
+                <p className="text-[11px] text-slate-400 mb-2">
+                  {t('photoHint')}
+                </p>
+
+                <div className="flex items-center gap-4">
+                  {childPhotoUrl ? (
+                    <div className="relative">
+                      <img
+                        src={childPhotoUrl}
+                        alt="Pré-visualização"
+                        className="h-16 w-16 rounded-2xl object-cover border-2 border-sky-400 shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto()}
+                        className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-500 text-white p-0.5 hover:bg-rose-600 transition"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={photoProcessing}
+                      className="min-h-[44px] py-2 px-3.5 rounded-xl border border-dashed border-slate-300 hover:border-sky-400 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-2 transition"
+                    >
+                      <Camera className="h-4 w-4 text-slate-400" />
+                      <span>{photoProcessing ? 'Processando foto...' : 'Selecionar foto do aparelho'}</span>
+                    </button>
+                  )}
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAddChild(false)}
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || photoProcessing}
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md"
+                >
+                  {t('saveChild')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Children List */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {snapshot.children.map((child) => (
+              <div
+                key={child.id}
+                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex items-center justify-between"
+              >
+                <div className="flex items-center gap-4">
+                  {child.photoUrl ? (
+                    <div className="relative">
+                      <img
+                        src={child.photoUrl}
+                        alt={child.name}
+                        className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200 shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(child.id)}
+                        title={t('removePhoto')}
+                        className="absolute -top-1 -right-1 bg-white border border-slate-200 text-rose-500 rounded-full p-0.5 hover:bg-rose-50"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl shadow-inner border border-amber-100">
+                      {getAvatarEmoji(child.avatarId)}
+                    </div>
+                  )}
+
+                  <div>
+                    <h4 className="text-base font-bold text-slate-800">
+                      {child.name}
+                    </h4>
+                    <span className="text-xs text-emerald-600 font-bold">
+                      Perfil Ativo
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-xs text-slate-400">Criado em</span>
+                  <div className="text-xs font-mono font-medium text-slate-600">
+                    {new Date(child.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 3. MISSIONS TAB */}
       {activeTab === 'missions' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-slate-800 font-heading">
                 Missões e Hábitos Cadastrados
@@ -536,14 +817,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddMission(!showAddMission)}
-              className="py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
               <span>Nova Missão</span>
             </button>
           </div>
 
-          {/* ADD MISSION FORM */}
           {showAddMission && (
             <form onSubmit={handleCreateMission} className="p-6 rounded-3xl bg-white border border-amber-200 shadow-md space-y-4 animate-in fade-in">
               <h4 className="text-base font-bold text-slate-800 font-heading">
@@ -558,10 +838,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Guardar os sapatos"
+                    placeholder="Ex: Arrumar os sapatos"
                     value={missionTitle}
                     onChange={(e) => setMissionTitle(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
                   />
                 </div>
 
@@ -572,7 +852,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <select
                     value={missionCategory}
                     onChange={(e) => setMissionCategory(e.target.value as MissionCategory)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
                   >
                     {MISSION_CATEGORIES.map((c) => (
                       <option key={c} value={c}>{c}</option>
@@ -583,7 +863,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Descrição ou Instruções Divertidas
+                  Descrição ou Instruções
                 </label>
                 <textarea
                   rows={2}
@@ -606,7 +886,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     required
                     value={missionStars}
                     onChange={(e) => setMissionStars(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
                   />
                 </div>
 
@@ -617,7 +897,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <select
                     value={missionChildId}
                     onChange={(e) => setMissionChildId(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
                   >
                     <option value="all">Todas as Crianças</option>
                     {snapshot.children.map((c) => (
@@ -626,7 +906,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   </select>
                 </div>
 
-                <div className="flex items-center pt-5">
+                <div className="flex items-center pt-4">
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
                     <input
                       type="checkbox"
@@ -643,14 +923,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddMission(false)}
-                  className="py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="py-2 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md"
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md"
                 >
                   Salvar Missão
                 </button>
@@ -658,7 +938,6 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </form>
           )}
 
-          {/* Missions List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {snapshot.missions.map((mission) => (
               <div
@@ -698,10 +977,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* 3. REWARDS TAB */}
+      {/* 4. REWARDS TAB */}
       {activeTab === 'rewards' && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h3 className="text-lg font-bold text-slate-800 font-heading">
                 Catálogo de Recompensas
@@ -714,7 +993,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddReward(!showAddReward)}
-              className="py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
             >
               <Plus className="h-4 w-4" />
               <span>Nova Recompensa</span>
@@ -738,7 +1017,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     placeholder="Ex: Noite da Pizza"
                     value={rewardTitle}
                     onChange={(e) => setRewardTitle(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
                   />
                 </div>
 
@@ -753,7 +1032,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     required
                     value={rewardCost}
                     onChange={(e) => setRewardCost(Number(e.target.value))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
                   />
                 </div>
               </div>
@@ -775,14 +1054,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddReward(false)}
-                  className="py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="py-2 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md"
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md"
                 >
                   Salvar Recompensa
                 </button>
@@ -814,155 +1093,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span>Resgates realizados: {reward.redemptionsCount}</span>
+                  <span>Resgates: {reward.redemptionsCount}</span>
                   <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
                     {reward.available ? 'Disponível' : 'Pausado'}
                   </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 4. CHILDREN PROFILES TAB */}
-      {activeTab === 'children' && (
-        <div className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-bold text-slate-800 font-heading">
-                Perfis das Crianças da Família
-              </h3>
-              <p className="text-xs text-slate-500">
-                Limite do {snapshot.planConfig.name}: {snapshot.children.length} de {snapshot.planConfig.maxActiveChildren} perfis ativos.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowAddChild(!showAddChild)}
-              className="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Adicionar Criança</span>
-            </button>
-          </div>
-
-          {showAddChild && (
-            <form onSubmit={handleCreateChild} className="p-6 rounded-3xl bg-white border border-sky-200 shadow-md space-y-4 animate-in fade-in">
-              <h4 className="text-base font-bold text-slate-800 font-heading">
-                Novo Perfil Infantil
-              </h4>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Nome ou Apelido
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ex: Tim"
-                    value={childName}
-                    onChange={(e) => setChildName(e.target.value)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Avatar
-                  </label>
-                  <select
-                    value={childAvatar}
-                    onChange={(e) => setChildAvatar(e.target.value as AvatarId)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
-                  >
-                    <option value="fox">Raposa 🦊</option>
-                    <option value="bear">Urso 🐻</option>
-                    <option value="lion">Leão 🦁</option>
-                    <option value="rabbit">Coelho 🐰</option>
-                    <option value="panda">Panda 🐼</option>
-                    <option value="cat">Gato 🐱</option>
-                    <option value="dog">Cachorro 🐶</option>
-                    <option value="star">Estrela ⭐</option>
-                    <option value="rocket">Foguete 🚀</option>
-                    <option value="unicorn">Unicórnio 🦄</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Cor Tema
-                  </label>
-                  <select
-                    value={childColor}
-                    onChange={(e) => setChildColor(e.target.value as ThemeColor)}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
-                  >
-                    <option value="amber">Âmbar</option>
-                    <option value="sky">Azul Celeste</option>
-                    <option value="emerald">Verde Esmeralda</option>
-                    <option value="rose">Rosa Suave</option>
-                    <option value="violet">Violeta</option>
-                    <option value="indigo">Índigo</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowAddChild(false)}
-                  className="py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="py-2 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md"
-                >
-                  Salvar Perfil
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {snapshot.children.map((child) => (
-              <div
-                key={child.id}
-                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex items-center justify-between"
-              >
-                <div className="flex items-center gap-4">
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl shadow-inner border border-amber-100">
-                    {child.avatarId === 'fox' && '🦊'}
-                    {child.avatarId === 'bear' && '🐻'}
-                    {child.avatarId === 'lion' && '🦁'}
-                    {child.avatarId === 'rabbit' && '🐰'}
-                    {child.avatarId === 'panda' && '🐼'}
-                    {child.avatarId === 'cat' && '🐱'}
-                    {child.avatarId === 'dog' && '🐶'}
-                    {child.avatarId === 'star' && '⭐'}
-                    {child.avatarId === 'rocket' && '🚀'}
-                    {child.avatarId === 'unicorn' && '🦄'}
-                  </div>
-                  <div>
-                    <h4 className="text-base font-bold text-slate-800">
-                      {child.name}
-                    </h4>
-                    <span className="text-xs text-emerald-600 font-bold">
-                      Perfil Ativo
-                    </span>
-                  </div>
-                </div>
-
-                <div className="text-right">
-                  <span className="text-xs text-slate-400">Criado em</span>
-                  <div className="text-xs font-mono font-medium text-slate-600">
-                    {new Date(child.createdAt).toLocaleDateString()}
-                  </div>
                 </div>
               </div>
             ))}
@@ -1030,7 +1164,100 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* 6. SETTINGS & LGPD TAB */}
+      {/* 6. PLANS & MULTI-CURRENCY TAB */}
+      {activeTab === 'plans' && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="text-base font-bold text-slate-800 font-heading">
+                  Planos e Moedas Regionais Suportadas
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Preços claros nas moedas oficiais suportadas para famílias no Brasil e no exterior.
+                </p>
+              </div>
+
+              {/* Currency Selector */}
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => setSelectedCurrency(cur)}
+                    className={`py-1.5 px-3 rounded-lg text-xs font-bold transition ${
+                      selectedCurrency === cur
+                        ? 'bg-white text-slate-800 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {cur}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              {/* Free Plan Card */}
+              <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Plano Atual
+                  </span>
+                  <h5 className="text-lg font-black text-slate-800 mt-1">
+                    {PLAN_CONFIGS.free.name}
+                  </h5>
+                  <div className="mt-2 text-2xl font-black text-slate-900 font-mono-numbers">
+                    {formatCurrencyPrice(0, selectedCurrency)}
+                  </div>
+                  <ul className="mt-4 space-y-2 text-xs text-slate-600">
+                    <li>✓ 1 perfil infantil ativo</li>
+                    <li>✓ Até 10 missões ativas simultâneas</li>
+                    <li>✓ Loja de recompensas básica</li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Premium Plan Card */}
+              <div className="p-5 rounded-2xl border-2 border-amber-400 bg-amber-50/40 flex flex-col justify-between shadow-xs">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-full">
+                    Recomendado para Famílias
+                  </span>
+                  <h5 className="text-lg font-black text-slate-800 mt-1">
+                    {PLAN_CONFIGS.premium.name}
+                  </h5>
+                  <div className="mt-2 text-2xl font-black text-amber-700 font-mono-numbers">
+                    {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].monthly, selectedCurrency)}
+                    <span className="text-xs font-medium text-slate-500"> / mês</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
+                    ou {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].yearly, selectedCurrency)} / ano (33% OFF)
+                  </p>
+                  <ul className="mt-4 space-y-2 text-xs text-slate-700">
+                    <li>✓ Até 10 perfis de crianças ativos</li>
+                    <li>✓ Até 100 missões ativas simultâneas</li>
+                    <li>✓ Extrato auditável e relatórios familiares</li>
+                    <li>✓ Suporte prioritário</li>
+                  </ul>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-amber-200">
+                  <button
+                    type="button"
+                    onClick={onOpenUpgrade}
+                    className="w-full min-h-[44px] py-2 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-600 transition"
+                  >
+                    {snapshot.planConfig.tier === 'premium' ? 'Plano Ativo' : 'Assinar Família Premium'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. SETTINGS & PRIVACY TAB */}
       {activeTab === 'settings' && (
         <div className="space-y-6">
           <form onSubmit={handleUpdateSettings} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
@@ -1048,7 +1275,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   required
                   value={newFamilyName}
                   onChange={(e) => setNewFamilyName(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
                 />
               </div>
 
@@ -1061,7 +1288,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   required
                   value={newGuardianName}
                   onChange={(e) => setNewGuardianName(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
                 />
               </div>
             </div>
@@ -1081,7 +1308,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     placeholder="PIN atual"
                     value={currentPin}
                     onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
                   />
                 </div>
                 <div>
@@ -1094,7 +1321,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     placeholder="Novo PIN"
                     value={newPin}
                     onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
                   />
                 </div>
               </div>
@@ -1104,7 +1331,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="py-2 px-5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition"
+                className="min-h-[44px] py-2 px-5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition"
               >
                 Salvar Configurações
               </button>
@@ -1127,7 +1354,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               <button
                 type="button"
                 onClick={handleExportData}
-                className="py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
+                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
               >
                 <Download className="h-4 w-4" />
                 <span>Exportar Dados da Família (JSON)</span>

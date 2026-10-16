@@ -1,13 +1,30 @@
 import React, { useState } from 'react';
-import { Sparkles, ShieldCheck, Mail, Lock, KeyRound, AlertCircle, CheckCircle2, User, Users } from 'lucide-react';
+import {
+  Sparkles,
+  ShieldCheck,
+  Mail,
+  Lock,
+  KeyRound,
+  AlertCircle,
+  CheckCircle2,
+  User,
+  Users,
+  Eye,
+  EyeOff,
+  Globe
+} from 'lucide-react';
 import { api } from '../api.ts';
 import type { FamilySnapshot } from '../domain/types.ts';
+import { useI18n, Language } from '../i18n/index.ts';
+import { LumiMascot } from './LumiMascot.tsx';
 
 interface AuthModalProps {
   onSuccess: (snapshot: FamilySnapshot) => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
+  const { lang, changeLanguage, t } = useI18n();
+
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -16,17 +33,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
   // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [familyName, setFamilyName] = useState('');
   const [guardianName, setGuardianName] = useState('');
   const [parentPin, setParentPin] = useState('');
-  const [lgpdConsent, setLgpdConsent] = useState(false); // MUST be false initially per audit
+  const [lgpdConsent, setLgpdConsent] = useState(false); // MUST be false initially
 
   // Forgot password states
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
+  const toggleLanguage = () => {
+    const nextLang: Language = lang === 'pt-BR' ? 'en-US' : 'pt-BR';
+    changeLanguage(nextLang);
+  };
+
   const handleDemoLogin = async () => {
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -41,13 +65,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
       const res = await api.login(email, password);
       onSuccess(res.snapshot);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha na autenticação.');
+      setError(err instanceof Error ? err.message : 'E-mail ou senha incorretos.');
     } finally {
       setLoading(false);
     }
@@ -55,6 +80,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
 
@@ -90,6 +116,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -108,6 +135,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
   const handleConfirmReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
@@ -125,59 +153,77 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-amber-50 via-slate-50 to-sky-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-xl border border-slate-100">
-        {/* Brand Header */}
-        <div className="text-center mb-6">
-          <div className="inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-tr from-amber-400 to-orange-400 text-white shadow-lg shadow-amber-300/40 mb-3 animate-bounce">
-            <Sparkles className="h-8 w-8" />
+      <div className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-xl border border-slate-100">
+        {/* Top Header with Language Switcher */}
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <LumiMascot expression="happy" size="sm" />
+            <span className="font-extrabold text-slate-800 text-sm font-heading">
+              {t('appName')}
+            </span>
           </div>
+
+          <button
+            type="button"
+            onClick={toggleLanguage}
+            className="px-2.5 py-1 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 min-h-[36px]"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            <span>{lang === 'pt-BR' ? 'Português' : 'English'}</span>
+          </button>
+        </div>
+
+        {/* Brand & Purpose Title */}
+        <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-slate-800 tracking-tight font-heading">
-            Rotina Mágica
+            {t('loginTitle')}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Hábitos infantis com missões, estrelas auditáveis e recompensas!
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto">
+            {t('loginSubtitle')}
           </p>
         </div>
 
-        {/* Demo Fast Access Button */}
+        {/* Single Highlighted Demo Access Action */}
         <div className="mb-6">
           <button
             type="button"
             onClick={handleDemoLogin}
             disabled={loading}
-            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-sm shadow-md hover:from-amber-600 hover:to-orange-600 active:scale-98 transition flex items-center justify-center gap-2"
+            className="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs sm:text-sm shadow-md hover:from-amber-600 hover:to-orange-600 active:scale-98 transition flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <Sparkles className="h-4 w-4" />
-            <span>Entrar com Conta de Demonstração (Família Oliveira)</span>
+            <Sparkles className="h-4 w-4 shrink-0" />
+            <span>{t('demoBtn')}</span>
           </button>
+
+          {/* Clean Single-line Divider */}
           <div className="relative my-4 flex items-center justify-center">
             <div className="border-t border-slate-200 w-full" />
-            <span className="bg-white px-3 text-xs uppercase tracking-wider text-slate-400 font-medium">
-              ou use sua conta
+            <span className="bg-white px-3 text-[11px] uppercase tracking-wider text-slate-400 font-bold whitespace-nowrap">
+              {t('orUseAccount')}
             </span>
             <div className="border-t border-slate-200 w-full" />
           </div>
         </div>
 
         {/* Navigation tabs */}
-        <div className="flex rounded-xl bg-slate-100 p-1 mb-5">
+        <div className="flex rounded-2xl bg-slate-100 p-1 mb-5">
           <button
             type="button"
             onClick={() => { setMode('login'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
+            className={`flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl transition ${
               mode === 'login' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Entrar
+            {t('tabLogin')}
           </button>
           <button
             type="button"
             onClick={() => { setMode('register'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
+            className={`flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl transition ${
               mode === 'register' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            Cadastrar Família
+            {t('tabRegister')}
           </button>
         </div>
 
@@ -200,17 +246,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
-                E-mail
+                {t('emailLabel')}
               </label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="email"
                   required
-                  placeholder="exemplo@email.com"
+                  placeholder={t('emailPlaceholder')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
             </div>
@@ -218,35 +264,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Senha
+                  {t('passwordLabel')}
                 </label>
                 <button
                   type="button"
                   onClick={() => { setMode('forgot'); setError(null); setSuccessMsg(null); }}
                   className="text-xs text-amber-600 hover:underline font-medium"
                 >
-                  Esqueceu a senha?
+                  {t('forgotPassword')}
                 </button>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="••••••••"
+                  placeholder={t('passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-12 py-2.5 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('hidePassword') : t('showPassword')}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 p-1"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 rounded-xl bg-slate-800 text-white font-bold text-sm hover:bg-slate-900 active:scale-98 transition shadow-md disabled:opacity-50"
+              className="w-full min-h-[48px] py-3 rounded-xl bg-slate-800 text-white font-bold text-sm hover:bg-slate-900 active:scale-98 transition shadow-md disabled:opacity-50"
             >
-              {loading ? 'Entrando...' : 'Entrar na Conta Familiar'}
+              {loading ? '...' : t('loginSubmit')}
             </button>
           </form>
         )}
@@ -256,90 +310,98 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           <form onSubmit={handleRegister} className="space-y-3.5">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Sobrenome / Nome da Família
+                {t('familyNameLabel')}
               </label>
               <div className="relative">
-                <Users className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <Users className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   required
-                  placeholder="Família Silva"
+                  placeholder={t('familyNamePlaceholder')}
                   value={familyName}
                   onChange={(e) => setFamilyName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Nome do Responsável Legal
+                {t('guardianNameLabel')}
               </label>
               <div className="relative">
-                <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <User className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   required
-                  placeholder="Nome do Pai, Mãe ou Guardião"
+                  placeholder={t('guardianNamePlaceholder')}
                   value={guardianName}
                   onChange={(e) => setGuardianName(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                E-mail
+                {t('emailLabel')}
               </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="email"
                   required
-                  placeholder="seu@email.com"
+                  placeholder={t('emailPlaceholder')}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Senha (mínimo 8 caracteres, números e símbolos)
+                {t('passwordLabel')}
               </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
-                  placeholder="Pelo menos 8 dígitos com números/símbolos"
+                  placeholder={t('passwordPlaceholder')}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-12 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? t('hidePassword') : t('showPassword')}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600 p-1"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                PIN Parental (4 dígitos numéricos para a Área dos Pais)
+                {t('pinLabel')}
               </label>
               <div className="relative">
-                <KeyRound className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
+                <KeyRound className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="password"
                   maxLength={4}
                   required
-                  placeholder="Ex: 5821"
+                  placeholder={t('pinPlaceholder')}
                   value={parentPin}
                   onChange={(e) => setParentPin(e.target.value.replace(/\D/g, ''))}
-                  className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
-                Você usará este PIN para aprovar tarefas e gerenciar as crianças.
+                {t('pinHint')}
               </p>
             </div>
 
@@ -353,7 +415,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
                   className="mt-1 h-4 w-4 rounded-md border-slate-300 text-amber-500 focus:ring-amber-400"
                 />
                 <span className="text-xs text-slate-600 leading-relaxed">
-                  Declaro que sou o responsável legal e consinto expressamente com o tratamento dos dados infantis para fins de rotina e incentivo positivo (LGPD, Art. 14).
+                  {t('lgpdConsentLabel')}
                 </span>
               </label>
             </div>
@@ -361,9 +423,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-3 py-3 rounded-xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 active:scale-98 transition shadow-md disabled:opacity-50"
+              className="w-full mt-3 min-h-[48px] py-3 rounded-xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 active:scale-98 transition shadow-md disabled:opacity-50"
             >
-              {loading ? 'Criando Conta...' : 'Criar Conta Familiar Gratuita'}
+              {loading ? '...' : t('registerSubmit')}
             </button>
           </form>
         )}
@@ -372,23 +434,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
         {mode === 'forgot' && (
           <div className="space-y-4">
             <p className="text-xs text-slate-500">
-              Digite seu e-mail para receber as instruções de recuperação de senha com validade de 15 minutos.
+              {t('forgotSubtitle')}
             </p>
 
             <form onSubmit={handleRequestReset} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  E-mail cadastrado
+                  {t('emailLabel')}
                 </label>
                 <div className="relative">
                   <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                   <input
                     type="email"
                     required
-                    placeholder="seu@email.com"
+                    placeholder={t('emailPlaceholder')}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                    className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                   />
                 </div>
               </div>
@@ -396,9 +458,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-slate-800 text-white font-bold text-xs hover:bg-slate-900 transition"
+                className="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-800 text-white font-bold text-xs hover:bg-slate-900 transition"
               >
-                {loading ? 'Enviando...' : 'Solicitar Link de Recuperação'}
+                {loading ? '...' : t('forgotSubmit')}
               </button>
             </form>
 
@@ -413,31 +475,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
 
             <div className="pt-2 border-t border-slate-100">
               <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                Redefinir com o Token
+                {t('resetTitle')}
               </h4>
               <form onSubmit={handleConfirmReset} className="space-y-3">
                 <input
                   type="text"
                   required
-                  placeholder="Cole o token de recuperação"
+                  placeholder={t('tokenLabel')}
                   value={resetToken}
                   onChange={(e) => setResetToken(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:border-amber-500 outline-hidden"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono focus:border-amber-500 outline-hidden"
                 />
                 <input
                   type="password"
                   required
-                  placeholder="Nova senha (mínimo 8 caracteres)"
+                  placeholder={t('newPasswordLabel')}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-amber-500 outline-hidden"
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-amber-500 outline-hidden"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2 rounded-xl bg-amber-500 text-white font-bold text-xs hover:bg-amber-600 transition"
+                  className="w-full min-h-[44px] py-2 rounded-xl bg-amber-500 text-white font-bold text-xs hover:bg-amber-600 transition"
                 >
-                  Salvar Nova Senha
+                  {t('resetSubmit')}
                 </button>
               </form>
             </div>
@@ -445,17 +507,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
             <button
               type="button"
               onClick={() => { setMode('login'); setError(null); }}
-              className="w-full text-center text-xs text-slate-500 hover:text-slate-800 font-medium"
+              className="w-full min-h-[40px] text-center text-xs text-slate-500 hover:text-slate-800 font-medium"
             >
-              Voltar ao login
+              {t('backToLogin')}
             </button>
           </div>
         )}
 
-        {/* Security and compliance footnote */}
+        {/* Security footnote */}
         <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-center gap-2 text-[11px] text-slate-400">
           <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
-          <span>Protegido com criptografia scrypt, isolamento e conformidade com a LGPD</span>
+          <span>{t('securityBadge')}</span>
         </div>
       </div>
     </div>

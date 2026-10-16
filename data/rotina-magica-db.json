@@ -23,6 +23,11 @@
       "token": "ca973d26373a793b12ee4d2807f79ce53c596a2e70e6a1b8301d7e89e33994a9",
       "familyId": "fam-oliveira-01",
       "expiresAt": "2026-10-23T16:41:34.808Z"
+    },
+    {
+      "token": "ea637617e6c783db7dba207453ca2a27faaae16e783f6c7edcc7355745fba036",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-23T17:54:45.686Z"
     }
   ],
   "passwordResetTokens": [],
@@ -110,7 +115,30 @@
       "createdAt": "2026-10-16T16:41:31.657Z"
     }
   ],
-  "completions": [],
+  "completions": [
+    {
+      "id": "comp-4c3ae3ac",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-quarto-02",
+      "childId": "child-tim-01",
+      "dateKey": "2026-10-16",
+      "status": "approved",
+      "starsAwarded": 10,
+      "completedAt": "2026-10-16T16:46:40.439Z",
+      "reviewedAt": "2026-10-16T16:46:56.192Z"
+    },
+    {
+      "id": "comp-255b1775",
+      "familyId": "fam-oliveira-01",
+      "missionId": "mis-leitura-03",
+      "childId": "child-tim-01",
+      "dateKey": "2026-10-16",
+      "status": "approved",
+      "starsAwarded": 15,
+      "completedAt": "2026-10-16T16:46:44.664Z",
+      "reviewedAt": "2026-10-16T16:46:54.953Z"
+    }
+  ],
   "transactions": [
     {
       "id": "tx-welcome-01",
@@ -121,6 +149,26 @@
       "description": "Boas-vindas à Rotina Mágica!",
       "referenceId": "welcome-seed",
       "createdAt": "2026-10-16T16:41:31.657Z"
+    },
+    {
+      "id": "tx-290e9bde",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-tim-01",
+      "type": "mission_reward",
+      "amount": 15,
+      "description": "Missão aprovada: Hora da Leitura Mágica (15 min)",
+      "referenceId": "comp-255b1775",
+      "createdAt": "2026-10-16T16:46:54.953Z"
+    },
+    {
+      "id": "tx-3acadc52",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-tim-01",
+      "type": "mission_reward",
+      "amount": 10,
+      "description": "Missão aprovada: Arrumar a cama e guardar os brinquedos",
+      "referenceId": "comp-4c3ae3ac",
+      "createdAt": "2026-10-16T16:46:56.192Z"
     }
   ],
   "rewards": [

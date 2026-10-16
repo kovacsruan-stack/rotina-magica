@@ -154,6 +154,7 @@ export const api = {
     birthDate?: string;
     avatarId: AvatarId;
     themeColor: ThemeColor;
+    photoUrl?: string;
   }): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>('/api/children', {
       method: 'POST',

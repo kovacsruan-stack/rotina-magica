@@ -7,7 +7,10 @@ import {
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
   validateRewardRedemptionRequest,
-  evaluateRedemptionTransition
+  evaluateRedemptionTransition,
+  validateProfilePhoto,
+  buildMissionSpeechText,
+  formatCurrencyPrice
 } from './rules.ts';
 import type { ChildProfile, Mission, MissionCompletion, Reward, StarTransaction } from './types.ts';
 
@@ -194,4 +197,62 @@ test('hasStarRewardForCompletion prevents duplicate transactions for single comp
 
   assert.equal(hasStarRewardForCompletion(transactions, 'comp-100'), true);
   assert.equal(hasStarRewardForCompletion(transactions, 'comp-200'), false);
+});
+
+test('validateProfilePhoto enforces raster formats and rejects unsafe files or excessive size', () => {
+  // Empty / undefined photo is allowed (photo is optional)
+  assert.equal(validateProfilePhoto(undefined).valid, true);
+  assert.equal(validateProfilePhoto('').valid, true);
+
+  // Valid JPEG data URL
+  const validJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/';
+  assert.equal(validateProfilePhoto(validJpeg).valid, true);
+
+  // Valid PNG data URL
+  const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/';
+  assert.equal(validateProfilePhoto(validPng).valid, true);
+
+  // Rejection of SVG format (security risk)
+  const invalidSvg = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjwvc3ZnPg==';
+  assert.equal(validateProfilePhoto(invalidSvg).valid, false);
+
+  // Rejection of plain text or HTML
+  assert.equal(validateProfilePhoto('http://example.com/photo.jpg').valid, false);
+
+  // Rejection of oversized payload
+  const hugePhoto = 'data:image/jpeg;base64,' + 'A'.repeat(400_000);
+  assert.equal(validateProfilePhoto(hugePhoto).valid, false);
+});
+
+test('buildMissionSpeechText creates friendly, complete sentences for children in PT and EN', () => {
+  const mission: Mission = {
+    id: 'm1',
+    familyId: 'fam1',
+    childId: 'all',
+    title: 'Arrumar os brinquedos',
+    description: 'Guardar todos os blocos na caixa mágica',
+    category: 'Organização',
+    icon: 'home',
+    starsReward: 10,
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    frequency: 'daily',
+    requiresApproval: true,
+    status: 'active',
+    createdAt: '2026-10-15T00:00:00Z'
+  };
+
+  const ptSpeech = buildMissionSpeechText(mission, 'pt-BR');
+  assert.ok(ptSpeech.includes('Missão: Arrumar os brinquedos'));
+  assert.ok(ptSpeech.includes('Guardar todos os blocos na caixa mágica'));
+  assert.ok(ptSpeech.includes('10 estrelas'));
+
+  const enSpeech = buildMissionSpeechText(mission, 'en-US');
+  assert.ok(enSpeech.includes('Mission: Arrumar os brinquedos'));
+  assert.ok(enSpeech.includes('10 stars'));
+});
+
+test('formatCurrencyPrice formats amounts correctly for BRL, USD, and EUR', () => {
+  assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
+  assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
+  assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
 });

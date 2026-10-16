@@ -47,6 +47,7 @@ export interface ChildProfile {
   name: string;
   birthDate?: string;
   avatarId: AvatarId;
+  photoUrl?: string; // Optional child profile photo (sanitized compressed raster data URL)
   themeColor: ThemeColor;
   status: 'active' | 'archived';
   createdAt: string;
@@ -144,6 +145,8 @@ export interface Family {
 
 export type SafeFamily = Omit<Family, 'passwordHash' | 'parentPinHash' | 'parentPinSalt'>;
 
+export type SupportedCurrency = 'BRL' | 'USD' | 'EUR';
+
 export interface PlanConfig {
   name: string;
   tier: 'free' | 'premium';
@@ -151,6 +154,14 @@ export interface PlanConfig {
   maxActiveMissions: number;
   monthlyPriceBrl: number;
   yearlyPriceBrl: number;
+  prices: Record<
+    SupportedCurrency,
+    {
+      monthly: number;
+      yearly: number;
+      symbol: string;
+    }
+  >;
 }
 
 export const PLAN_CONFIGS: Record<'free' | 'premium', PlanConfig> = {
@@ -160,15 +171,25 @@ export const PLAN_CONFIGS: Record<'free' | 'premium', PlanConfig> = {
     maxActiveChildren: 1,
     maxActiveMissions: 10,
     monthlyPriceBrl: 0,
-    yearlyPriceBrl: 0
+    yearlyPriceBrl: 0,
+    prices: {
+      BRL: { monthly: 0, yearly: 0, symbol: 'R$' },
+      USD: { monthly: 0, yearly: 0, symbol: '$' },
+      EUR: { monthly: 0, yearly: 0, symbol: '€' }
+    }
   },
   premium: {
     name: 'Família Premium',
     tier: 'premium',
     maxActiveChildren: 10,
     maxActiveMissions: 100,
-    monthlyPriceBrl: 14.90,
-    yearlyPriceBrl: 119.90
+    monthlyPriceBrl: 14.9,
+    yearlyPriceBrl: 119.9,
+    prices: {
+      BRL: { monthly: 14.9, yearly: 119.9, symbol: 'R$' },
+      USD: { monthly: 4.99, yearly: 39.99, symbol: '$' },
+      EUR: { monthly: 4.49, yearly: 35.99, symbol: '€' }
+    }
   }
 };
 
