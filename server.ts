@@ -1373,11 +1373,15 @@ function getStripeClient(): Stripe | null {
 }
 
 function isStripeConfigured(): boolean {
+  const hasAnyRegionalPrice = ['BR', 'PT', 'US'].some((country) =>
+    (['monthly', 'yearly'] as const).some((cycle) =>
+      Boolean(getRegionalStripePriceId(country, cycle, process.env))
+    )
+  );
   return Boolean(
     getStripeClient() &&
     process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_') &&
-    process.env.STRIPE_PRICE_MONTHLY_ID?.trim().startsWith('price_') &&
-    process.env.STRIPE_PRICE_YEARLY_ID?.trim().startsWith('price_')
+    hasAnyRegionalPrice
   );
 }
 
