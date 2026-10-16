@@ -58,6 +58,10 @@ function optimizeChildPhoto(file: File): Promise<string> {
     const image = new Image();
     image.onload = () => {
       URL.revokeObjectURL(objectUrl);
+      if (image.naturalWidth < 1 || image.naturalHeight < 1) {
+        reject(new Error('A imagem escolhida não tem dimensões válidas.'));
+        return;
+      }
       const maxDimension = 360;
       const ratio = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement('canvas');
@@ -68,7 +72,12 @@ function optimizeChildPhoto(file: File): Promise<string> {
         reject(new Error('Não foi possível processar a foto neste dispositivo.'));
         return;
       }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      try {
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      } catch {
+        reject(new Error('Não foi possível processar a foto neste dispositivo.'));
+        return;
+      }
       canvas.toBlob((blob) => {
         if (!blob) {
           reject(new Error('Não foi possível otimizar a foto.'));
