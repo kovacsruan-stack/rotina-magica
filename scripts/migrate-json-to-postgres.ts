@@ -12,6 +12,8 @@ interface PersistedSnapshot {
   transactions: unknown[];
   rewards: unknown[];
   redemptions: unknown[];
+  familyMembers: unknown[];
+  familyInviteTokens: unknown[];
   processedStripeEventIds: string[];
   [key: string]: unknown;
 }
@@ -51,6 +53,8 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     transactions: data.transactions as unknown[],
     rewards: data.rewards as unknown[],
     redemptions: data.redemptions as unknown[],
+    familyMembers: Array.isArray(data.familyMembers) ? data.familyMembers : [],
+    familyInviteTokens: Array.isArray(data.familyInviteTokens) ? data.familyInviteTokens : [],
     processedStripeEventIds: Array.isArray(data.processedStripeEventIds)
       ? data.processedStripeEventIds.filter((id): id is string => typeof id === 'string')
       : []
