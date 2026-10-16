@@ -128,7 +128,9 @@ export class RateLimiter {
     this.maxAttempts = maxAttempts;
     this.windowMs = windowMs;
     this.lockoutMs = lockoutMs;
-    this.maxEntries = Math.max(1, Math.floor(maxEntries));
+    this.maxEntries = Number.isFinite(maxEntries)
+      ? Math.max(1, Math.min(100_000, Math.floor(maxEntries)))
+      : 10_000;
   }
 
   private pruneExpired(now: number, force = false): void {
