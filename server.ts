@@ -2234,9 +2234,26 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
         if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-          throw new Error('O custo em estrelas deve ser maior que zero.');
+          throw new Error('O custo da recompensa deve ser entre 1 e 1000 estrelas.');
         }
         reward.costStars = Math.round(cost);
+      }
+      const redemptionLimit = (updates as Record<string, unknown>).redemptionLimit;
+      if (redemptionLimit !== undefined) {
+        if (redemptionLimit === null || redemptionLimit === 0) {
+          reward.redemptionLimit = undefined;
+        } else if (
+          typeof redemptionLimit !== 'number' ||
+          !Number.isInteger(redemptionLimit) ||
+          redemptionLimit < 1 ||
+          redemptionLimit > 1000
+        ) {
+          throw new Error('O limite de resgates deve ser um número inteiro entre 1 e 1000, ou zero para remover o limite.');
+        } else if (redemptionLimit < reward.redemptionsCount) {
+          throw new Error('O limite não pode ser inferior à quantidade de resgates já realizados.');
+        } else {
+          reward.redemptionLimit = redemptionLimit;
+        }
       }
       if (typeof updates.available === 'boolean') {
         reward.available = updates.available;
