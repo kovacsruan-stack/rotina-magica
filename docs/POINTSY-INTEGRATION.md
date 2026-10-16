@@ -104,3 +104,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - `sanitizeText` preserva letras e nomes em scripts Unicode (por exemplo, chinês, cirílico e árabe) e remove caracteres de controle/formatação; testes cobrem limites inválidos e texto internacional.
 
 - Validação de fuso horário IANA foi centralizada no domínio e testada para São Paulo, Lisboa, UTC e valores inválidos. Ao limpar o fuso no endpoint de edição, a API grava o fuso local resolvido em vez de depender silenciosamente do fuso do servidor.
+
+- Exclusão de conta agora usa uma regra de domínio testável: se o estado de cobrança indica assinatura ativa/em atraso sem ID Stripe, a exclusão falha de forma segura; se existe assinatura não terminal, o servidor exige cancelamento confirmado antes de remover os dados.
