@@ -183,8 +183,7 @@ export const App: React.FC = () => {
   if (!snapshot) {
     return (
       <>
-        <>
-          {billingNotice && (
+        {billingNotice && (
             <div
               role="status"
               aria-live="polite"
@@ -214,8 +213,7 @@ export const App: React.FC = () => {
               setAuthModalMode(targetMode);
               setIsAuthModalOpen(true);
             }}
-          />
-        </>
+        />
         <AuthModal
           isOpen={isAuthModalOpen}
           initialMode={authModalMode}
