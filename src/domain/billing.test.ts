@@ -44,3 +44,12 @@ test('already downgraded overdue families stay on Free after the grace period', 
   assert.equal(result.planTier, 'free');
   assert.equal(result.changed, false);
 });
+
+
+test('older Stripe events are ignored while the latest or same-second event remains eligible', async () => {
+  const { isStripeEventStale } = await import('./billing.ts');
+  assert.equal(isStripeEventStale(1_800_000_002, 1_800_000_001), true);
+  assert.equal(isStripeEventStale(1_800_000_002, 1_800_000_002), false);
+  assert.equal(isStripeEventStale(undefined, 1_800_000_002), false);
+  assert.equal(isStripeEventStale(1_800_000_002, undefined), false);
+});
