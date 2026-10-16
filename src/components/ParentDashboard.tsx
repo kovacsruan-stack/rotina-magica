@@ -41,7 +41,7 @@ import {
 import { AVATAR_OPTIONS, MascotAvatar } from './MascotAvatar';
 import { DynamicIcon, MISSION_ICON_OPTIONS, REWARD_ICON_OPTIONS } from './MissionIcon';
 
-const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 180_000;
+const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 174_000;
 
 function optimizeChildPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
