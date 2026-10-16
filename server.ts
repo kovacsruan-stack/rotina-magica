@@ -1666,6 +1666,10 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       res.status(400).json({ error: 'Frequência da missão inválida.' });
       return;
     }
+    if (requiresApproval !== undefined && typeof requiresApproval !== 'boolean') {
+      res.status(400).json({ error: 'A aprovação parental deve ser ativada ou desativada.' });
+      return;
+    }
 
     const validCategory: MissionCategory =
       category && MISSION_CATEGORIES.includes(category) ? category : 'Personalizadas';
@@ -1796,17 +1800,11 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
         }
 
         if (override.daysOfWeek !== undefined) {
-          if (
-            !Array.isArray(override.daysOfWeek) ||
-            override.daysOfWeek.length < 1 ||
-            override.daysOfWeek.length > 7 ||
-            !override.daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
-            new Set(override.daysOfWeek).size !== override.daysOfWeek.length
-          ) {
-            res.status(400).json({ error: 'Selecione entre 1 e 7 dias válidos para cada missão.' });
+          if (!isValidDaysOfWeek(override.daysOfWeek)) {
+            res.status(400).json({ error: 'Selecione entre 1 e 7 dias únicos e válidos para cada missão.' });
             return;
           }
-          normalized.daysOfWeek = override.daysOfWeek as DayOfWeek[];
+          normalized.daysOfWeek = override.daysOfWeek;
         }
 
         if (override.requiresApproval !== undefined) {
@@ -1821,9 +1819,7 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
       }
     }
 
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone });
-    } catch {
+    if (!isValidTimeZone(timeZone)) {
       res.status(400).json({ error: 'Fuso horário inválido.' });
       return;
     }
@@ -1991,7 +1987,10 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         }
         mission.frequency = updates.frequency;
       }
-      if (typeof updates.requiresApproval === 'boolean') {
+      if (updates.requiresApproval !== undefined) {
+        if (typeof updates.requiresApproval !== 'boolean') {
+          throw new Error('A aprovação parental deve ser ativada ou desativada.');
+        }
         mission.requiresApproval = updates.requiresApproval;
       }
       if (updates.childId !== undefined) {
