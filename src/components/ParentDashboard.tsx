@@ -1022,7 +1022,7 @@ export function ParentDashboard({
                           Foto da criança (opcional)
                         </label>
                         <p className="text-xs text-slate-600 mt-1">
-                          A foto aparece no perfil e no modo criança. A imagem é reduzida antes de salvar.
+                          A foto aparece no perfil e no modo criança. Apenas o responsável deve enviar uma foto autorizada; ela é opcional, fica nos dados da família e pode ser removida a qualquer momento.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
