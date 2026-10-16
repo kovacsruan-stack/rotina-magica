@@ -81,7 +81,7 @@ app.use((_req, res, next) => {
 app.get('/api/region', (req: Request, res: Response) => {
   const country = getTrustedCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
   res.setHeader('Cache-Control', 'private, no-store');
-  // Null tells the browser to retain its locale-based fallback when the host has no geo headers.
+  // Null keeps the browser on the same BRL fallback used by checkout when geo headers are absent.
   res.json({ country, pricing: country ? getRegionalPricing(country) : null });
 });
 
