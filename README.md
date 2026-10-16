@@ -109,3 +109,12 @@ O checkout, o PostgreSQL, as notificações, a PWA e a voz neural precisam de co
 ### Testes unitários de recuperação de senha
 
 A suíte inclui testes para o formato do token, link HTTPS em produção, fragmento em vez de query string e URL HTTP para desenvolvimento local. Esses testes precisam ser executados junto com a suíte completa em `npm test`; sua inclusão no script não significa que passaram.
+
+
+## Saúde do serviço e logs
+
+- `GET /health/live` confirma que o processo HTTP está respondendo.
+- `GET /health/ready` valida que o estado persistido pode ser lido; retorna `503` se a verificação falhar.
+- Cada resposta inclui `X-Request-ID`. Logs JSON registram método, caminho sem query string, status e duração, mas não gravam corpos, e-mails, tokens nem dados das crianças.
+
+Esses endpoints não substituem alertas de disponibilidade, métricas de banco, rastreamento de erros ou verificações de restauração de backup.
