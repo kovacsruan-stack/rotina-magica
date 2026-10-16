@@ -8,7 +8,8 @@ import {
   Award,
   Flame,
   Volume2,
-  VolumeX
+  VolumeX,
+  Lock
 } from 'lucide-react';
 import type {
   ChildProfile,
@@ -16,7 +17,13 @@ import type {
   Mission,
   Reward
 } from '../domain/types.ts';
-import { calculateChildStarBalance, hasDuplicateCompletionForDate } from '../domain/rules.ts';
+import {
+  calculateChildStarBalance,
+  getMissionDateKey,
+  hasDuplicateCompletionForDate,
+  isMissionScheduledForToday,
+  isMissionUnlockedAt
+} from '../domain/rules.ts';
 import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
@@ -43,6 +50,7 @@ export const KidView: React.FC<KidViewProps> = ({
   const [loadingMissionId, setLoadingMissionId] = useState<string | null>(null);
   const [redeemingRewardId, setRedeemingRewardId] = useState<string | null>(null);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const [clockNow, setClockNow] = useState<Date>(() => new Date());
 
   // Stop any active speech on unmount or child switch
   useEffect(() => {
@@ -53,24 +61,41 @@ export const KidView: React.FC<KidViewProps> = ({
     };
   }, [activeChild.id]);
 
+  // Keep scheduled missions unlocking without requiring a page refresh.
+  useEffect(() => {
+    const hasTimedMissions = snapshot.missions.some(
+      (mission) =>
+        mission.status === 'active' &&
+        Boolean(mission.scheduledTime) &&
+        (mission.childId === 'all' || mission.childId === activeChild.id)
+    );
+    if (!hasTimedMissions) return;
+
+    const intervalId = window.setInterval(() => setClockNow(new Date()), 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [snapshot.missions, activeChild.id]);
+
   const starBalance = calculateChildStarBalance(
     snapshot.transactions,
     activeChild.id,
     snapshot.family.id
   );
 
-  const today = new Date();
-  const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
-    today.getDate()
-  ).padStart(2, '0')}`;
-  const currentDayOfWeek = today.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  const today = clockNow;
+  const primaryMission = snapshot.missions.find(
+    (mission) => mission.status === 'active' &&
+      (mission.childId === 'all' || mission.childId === activeChild.id)
+  );
+  const dateKey = primaryMission
+    ? getMissionDateKey(primaryMission, today)
+    : `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-  // Filter missions applicable to this child and today
+  // Keep tasks visible before their scheduled time, but mark them as locked.
+  // Missions without a time are available throughout the entire day.
   const childMissions = snapshot.missions.filter((m) => {
     if (m.status !== 'active') return false;
     const matchesChild = m.childId === 'all' || m.childId === activeChild.id;
-    const matchesDay = Array.isArray(m.daysOfWeek) && m.daysOfWeek.includes(currentDayOfWeek);
-    return matchesChild && matchesDay;
+    return matchesChild && isMissionScheduledForToday(m, today);
   });
 
   const categoryOptions = [
@@ -99,14 +124,20 @@ export const KidView: React.FC<KidViewProps> = ({
   const isAllDone = totalCount > 0 && completedCount >= totalCount;
 
   // Primeira missão pendente do dia para a Lumi anunciar
-  const nextPendingMission = childMissions.find((m) => {
-    return !hasDuplicateCompletionForDate(
+  const pendingMissions = childMissions.filter((mission) =>
+    !hasDuplicateCompletionForDate(
       snapshot.completions,
-      m.id,
+      mission.id,
       activeChild.id,
       dateKey
-    );
-  });
+    )
+  );
+  const nextPendingMission =
+    pendingMissions.find((mission) => isMissionUnlockedAt(mission, today)) ||
+    pendingMissions[0];
+  const nextMissionIsUnlocked = nextPendingMission
+    ? isMissionUnlockedAt(nextPendingMission, today)
+    : false;
 
   // Determine Lumi mascot expression and dialogue
   let lumiExpression: LumiExpression = 'happy';
@@ -121,10 +152,16 @@ export const KidView: React.FC<KidViewProps> = ({
   } else if (nextPendingMission) {
     lumiExpression = completedCount > 0 ? 'encouraging' : 'happy';
     const localizedNext = getLocalizedMission(nextPendingMission, lang);
-    lumiDialogue =
-      lang === 'en-US'
-        ? `Next: "${localizedNext.title}"! Tap button to hear me!`
-        : `Próxima: "${localizedNext.title}"! Toque no botão para me ouvir!`;
+    if (!nextMissionIsUnlocked && nextPendingMission.scheduledTime) {
+      lumiDialogue = lang === 'en-US'
+        ? `Our next mission unlocks at ${nextPendingMission.scheduledTime}. You can get ready!`
+        : `Nossa próxima missão será liberada às ${nextPendingMission.scheduledTime}. Vamos nos preparar!`;
+    } else {
+      lumiDialogue =
+        lang === 'en-US'
+          ? `Next: "${localizedNext.title}"! Tap button to hear me!`
+          : `Próxima: "${localizedNext.title}"! Toque no botão para me ouvir!`;
+    }
   }
 
   const isPlayingNextTask = nextPendingMission ? playingAudioId === `lumi-next-${nextPendingMission.id}` : playingAudioId === 'lumi-cheer';
@@ -464,6 +501,7 @@ export const KidView: React.FC<KidViewProps> = ({
               );
               const isPending = completionRecord?.status === 'pending_approval';
               const isSpeaking = playingAudioId === mission.id;
+              const isUnlocked = isMissionUnlockedAt(mission, clockNow);
               const localized = getLocalizedMission(mission, lang);
 
               return (
@@ -476,6 +514,8 @@ export const KidView: React.FC<KidViewProps> = ({
                       ? 'bg-emerald-50/70 border-emerald-200'
                       : isPending
                       ? 'bg-amber-50/70 border-amber-200'
+                      : !isUnlocked
+                      ? 'bg-slate-50 border-slate-200'
                       : 'bg-white border-slate-200 hover:border-amber-300 hover:shadow-md'
                   }`}
                 >
@@ -548,6 +588,20 @@ export const KidView: React.FC<KidViewProps> = ({
                         <Clock className="h-3.5 w-3.5 shrink-0" />
                         <span>{t('awaitingApproval')}</span>
                       </div>
+                    ) : !isUnlocked ? (
+                      <button
+                        type="button"
+                        disabled
+                        aria-label={lang === 'en-US'
+                          ? `Available at ${mission.scheduledTime}`
+                          : `Disponível às ${mission.scheduledTime}`}
+                        className="min-h-[44px] py-2 px-3 rounded-xl bg-slate-100 text-slate-500 font-bold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-not-allowed"
+                      >
+                        <Lock className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {lang === 'en-US' ? 'Available at' : 'Disponível às'} {mission.scheduledTime}
+                        </span>
+                      </button>
                     ) : (
                       <button
                         type="button"
