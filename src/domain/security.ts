@@ -82,11 +82,14 @@ export function hashResetToken(token: string): string {
  */
 export function sanitizeText(text: string, maxLength = 500): string {
   if (typeof text !== 'string') return '';
+  // Não deixe limites inválidos (NaN, infinito ou negativos) contornarem a intenção
+  // de limitar o tamanho de texto fornecido pelo usuário.
+  const limit = Number.isFinite(maxLength) ? Math.max(0, Math.floor(maxLength)) : 500;
   return text
     .replace(/[<>]/g, '') // Remove delimitadores HTML
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '') // Remove caracteres de controle ASCII
     .trim()
-    .slice(0, maxLength);
+    .slice(0, limit);
 }
 
 /**
