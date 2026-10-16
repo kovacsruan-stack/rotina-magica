@@ -25,6 +25,7 @@ import {
 } from './src/domain/types.ts';
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
+import { buildPasswordResetUrl, isValidPasswordResetToken } from './src/domain/password-reset.ts';
 import {
   calculateChildStarBalance,
   isValidBirthDate,
@@ -771,15 +772,8 @@ async function sendPasswordResetEmail(to: string, token: string): Promise<boolea
   const appUrl = process.env.APP_URL?.trim();
   if (!apiKey || !sender || !appUrl) return false;
 
-  let resetUrl: URL;
-  try {
-    resetUrl = new URL('/', appUrl);
-    if (process.env.NODE_ENV === 'production' && resetUrl.protocol !== 'https:') return false;
-    // Keep the one-time secret in the URL fragment so it is not sent in HTTP requests or Referer headers.
-    resetUrl.hash = new URLSearchParams({ resetToken: token }).toString();
-  } catch {
-    return false;
-  }
+  const resetUrl = buildPasswordResetUrl(appUrl, token, process.env.NODE_ENV === 'production');
+  if (!resetUrl) return false;
 
   const plainText = [
     'Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.',
@@ -936,7 +930,7 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
 
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
 
-    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
+    if (!isValidPasswordResetToken(token)) {
       res.status(400).json({ error: 'Token de recuperação inválido ou ausente.' });
       return;
     }
