@@ -77,3 +77,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - As solicitações de recuperação, confirmações e cadastros possuem limites por IP. A limitação é local ao processo; para deploy com múltiplas instâncias, migrar para um rate limiter distribuído.
 - Sem configuração de e-mail em produção, a rota conserva a resposta neutra para impedir enumeração de contas, não cria um token inutilizável e registra apenas um aviso operacional sem dados do usuário.
 - A rota de fallback da SPA foi ajustada para a sintaxe de wildcard do Express 4, que é a versão declarada nas dependências.
+
+- Expurgados tokens de recuperação consumidos/expirados ao iniciar novas solicitações para evitar crescimento histórico da coleção. Ao concluir redefinição, a interface remove o token da memória local e volta ao modo de login.
