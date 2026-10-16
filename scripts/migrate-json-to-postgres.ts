@@ -122,6 +122,31 @@ function validateSnapshotIntegrity(snapshot: PersistedSnapshot): void {
     }
   }
 
+  const resetHashes = new Set<string>();
+  for (const [index, token] of snapshot.passwordResetTokens.entries()) {
+    if (!token || typeof token !== 'object' || Array.isArray(token)) {
+      throw new Error(`Token de recuperação inválido na posição ${index}.`);
+    }
+    const record = token as Record<string, unknown>;
+    if (typeof record.tokenHash !== 'string' || !record.tokenHash || resetHashes.has(record.tokenHash)) {
+      throw new Error(`Hash de recuperação ausente ou duplicado na posição ${index}.`);
+    }
+    if (typeof record.familyId !== 'string' || !familyIds.has(record.familyId)) {
+      throw new Error(`Token de recuperação vinculado a uma família inexistente na posição ${index}.`);
+    }
+    if (record.familyMemberId !== undefined) {
+      const member = snapshot.familyMembers.find((item) =>
+        item && typeof item === 'object' &&
+        (item as Record<string, unknown>).id === record.familyMemberId &&
+        (item as Record<string, unknown>).familyId === record.familyId
+      );
+      if (!member) {
+        throw new Error(`Token de recuperação aponta para um responsável inexistente na posição ${index}.`);
+      }
+    }
+    resetHashes.add(record.tokenHash);
+  }
+
   const inviteHashes = new Set<string>();
   for (const [index, invite] of snapshot.familyInviteTokens.entries()) {
     if (!invite || typeof invite !== 'object' || Array.isArray(invite)) {
