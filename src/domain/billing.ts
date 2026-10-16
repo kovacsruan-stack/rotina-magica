@@ -43,3 +43,23 @@ export function reconcilePastDueEntitlement(
     changed: nextTier !== input.planTier || normalizedDate !== input.stripePastDueSince
   };
 }
+
+
+/**
+ * Stripe may deliver signed webhook events out of order. Ignore state updates
+ * older than the most recent event applied to this family.
+ */
+export function isStripeEventStale(
+  lastAppliedCreatedAt?: number,
+  eventCreatedAt?: number
+): boolean {
+  if (
+    typeof lastAppliedCreatedAt !== 'number' ||
+    !Number.isFinite(lastAppliedCreatedAt) ||
+    typeof eventCreatedAt !== 'number' ||
+    !Number.isFinite(eventCreatedAt)
+  ) {
+    return false;
+  }
+  return eventCreatedAt < lastAppliedCreatedAt;
+}
