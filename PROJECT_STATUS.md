@@ -29,12 +29,12 @@
 
 ## Validação automatizada
 
-- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit `ea4c50462dd0747a94d11b3077d3322bec688efe` (execução #61).
+- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit atual auditado `b3044631e36620ace0cfc48672dc4dc459f4bc6f` (execução #62). Resultado consultado diretamente no job `validate`; todas as etapas terminaram com sucesso.
 - A CI cobre testes de domínio/segurança, tipagem e build, mas não substitui testes de API ponta a ponta, isolamento multi-tenant em runtime, testes visuais em navegador, recuperação por e-mail com credenciais reais ou restauração de backup.
 
 ## Pendências bloqueadoras para produção
 
-1. Confirmar CI verde para o commit final e corrigir qualquer regressão.
+1. Reexecutar CI após cada nova alteração e confirmar resultado verde no commit candidato final.
 2. Migrar a persistência JSON para PostgreSQL/Supabase de verdade, com migrações, transações e estratégia de autenticação alinhada às políticas RLS.
 3. Testar isolamento entre famílias e autorização em todos os endpoints.
 4. Implementar checkout e webhook Stripe reais antes de cobrar clientes.
