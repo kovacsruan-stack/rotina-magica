@@ -88,3 +88,20 @@ test('RateLimiter bloqueia após exceder maxAttempts e permite reset após janel
   assert.equal(limiter.check(key).allowed, true);
 });
 
+
+
+test('RateLimiter limita o número de chaves para evitar crescimento ilimitado de memória', () => {
+  const limiter = new RateLimiter(5, 60_000, 60_000);
+  for (let i = 0; i < 10_500; i += 1) {
+    limiter.recordFailure(`identificador-unico-${i}`);
+  }
+
+  // A propriedade é inspecionada apenas no teste; não faz parte da API pública.
+  assert.equal((limiter as any).attempts.size <= 10_000, true);
+});
+
+test('verifySecret rejeita valores vazios e hashes scrypt malformados', () => {
+  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+});
