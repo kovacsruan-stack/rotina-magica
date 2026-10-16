@@ -2795,7 +2795,9 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       const persistedSubscriptionFamilyId = isSubscriptionEvent && eventSubscriptionId
         ? db.families.find((item) => item.stripeSubscriptionId === eventSubscriptionId)?.id
         : undefined;
-      const subscriptionFamilyId = metadataFamilyId || persistedSubscriptionFamilyId;
+      // When the subscription ID is already known, the persisted ownership mapping wins over metadata.
+      // Metadata is only the fallback for the first event of a newly created subscription.
+      const subscriptionFamilyId = persistedSubscriptionFamilyId || metadataFamilyId;
       const affectedFamilyId = isSubscriptionEvent
         ? subscriptionFamilyId
         : isCheckoutEvent
