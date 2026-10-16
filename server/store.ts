@@ -16,7 +16,8 @@ function createInitialDatabase(): DatabaseSchema {
     completions: [],
     transactions: [],
     rewards: [],
-    redemptions: []
+    redemptions: [],
+    processedStripeEventIds: []
   };
 }
 
@@ -34,7 +35,14 @@ class JsonDbStore {
         const raw = fs.readFileSync(DB_FILE, 'utf-8');
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.families)) {
-          return parsed;
+          // Add new fields safely when reading JSON files written by an older version.
+          return {
+            ...createInitialDatabase(),
+            ...parsed,
+            processedStripeEventIds: Array.isArray(parsed.processedStripeEventIds)
+              ? parsed.processedStripeEventIds
+              : []
+          };
         }
       }
     } catch (err) {
