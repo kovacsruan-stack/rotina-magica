@@ -326,8 +326,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         return { error: 'E-mail ou senha incorretos.' };
       }
 
-      // Sucesso: reseta tentativas da chave composta
+      // Sucesso: limpa as falhas por conta e por IP para não penalizar
+      // usuários legítimos em redes compartilhadas após autenticação válida.
       loginRateLimiter.recordSuccess(compositeKey);
+      ipRateLimiter.recordSuccess(ipKey);
 
       // Migração automática transparente para scrypt com salt aleatório se hash era legado
       if (needsSecretRehash(family.passwordHash)) {
