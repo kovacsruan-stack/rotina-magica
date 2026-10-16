@@ -63,6 +63,11 @@ test('calculateChildStarBalance calcula saldo exato por criança e família sem 
     { ...transactions[0], id: 'tx-infinity', amount: Number.POSITIVE_INFINITY }
   ] as StarTransaction[];
   assert.equal(calculateChildStarBalance(malformedTransactions, 'child-1', 'fam-1'), 10);
+  assert.equal(calculateChildStarBalance([...transactions, { ...transactions[0], id: 'tx-fraction', amount: 0.5 }], 'child-1', 'fam-1'), 10);
+  assert.equal(calculateChildStarBalance([
+    { ...transactions[0], id: 'tx-huge-a', amount: Number.MAX_SAFE_INTEGER },
+    { ...transactions[0], id: 'tx-huge-b', amount: Number.MAX_SAFE_INTEGER }
+  ], 'child-1', 'fam-1'), 0);
 });
 
 test('hasDuplicateCompletionForDate impede estrelas duplicadas na mesma data e permite reenvio após rejeição', () => {
