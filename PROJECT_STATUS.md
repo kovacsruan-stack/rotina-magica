@@ -296,3 +296,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Reestimativa após UX de recompensas, bloqueio de perfis arquivados e prevenção de checkout duplicado: implementação aproximada de **75%**; prontidão de lançamento permanece em **40%** até CI executável e homologação end-to-end. A diferença é intencional e não representa teste aprovado.
 
 - Exclusão LGPD ponta a ponta: a área de privacidade agora oferece exclusão permanente apenas ao titular, exigindo senha atual e digitação exata do nome da família. O endpoint aplica a mesma validação no servidor e limita tentativas; o token local só é removido após confirmação de sucesso. Falha no cancelamento Stripe preserva os dados.
+
+- Billing guard adicional: o status local `inactive` não é mais tratado como prova de que a assinatura Stripe terminou quando ainda existe um ID associado. A exclusão exige cancelamento confirmado para esse caso; há teste unitário, ainda não executado.
