@@ -433,6 +433,23 @@ export function App() {
             }
             return data;
           }}
+          onOpenBillingPortal={async () => {
+            const response = await fetch('/api/billing/customer-portal', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`
+              }
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              return {
+                configured: false,
+                error: typeof data.error === 'string' ? data.error : 'Não foi possível abrir o portal de cobrança.'
+              };
+            }
+            return data;
+          }}
         />
       )}
 
