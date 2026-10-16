@@ -813,21 +813,22 @@ app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, r
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
   try {
-    await dbStore.transact((db) => {
+    const result = await dbStore.transact((db) => {
       const family = db.families.find((item) => item.id === req.familyId);
-      if (!family) throw new Error('Família não encontrada.');
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
       if (family.planTier !== 'premium') {
-        throw new Error('O compartilhamento de acesso está disponível no Família Premium.');
+        return { ok: false as const, error: 'O compartilhamento de acesso está disponível no Família Premium.' };
       }
-      if (!verifySecret(parentPin.trim(), family.parentPinHash)) {
-        throw new Error('PIN parental incorreto.');
-      }
+
+      // Commit PIN failure counters so repeated guesses cannot bypass the lockout.
+      const pinError = verifyFamilyParentPin(family, parentPin.trim());
+      if (pinError) return { ok: false as const, error: pinError };
 
       const activeMembers = db.familyMembers.filter(
         (member) => member.familyId === family.id && member.status === 'active'
       );
       if (activeMembers.length >= 2) {
-        throw new Error('O plano permite até dois responsáveis convidados além do titular.');
+        return { ok: false as const, error: 'O plano permite até dois responsáveis convidados além do titular.' };
       }
 
       db.familyInviteTokens = db.familyInviteTokens.filter(
@@ -840,7 +841,7 @@ app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, r
           new Date(invite.expiresAt).getTime() > now.getTime()
       );
       if (pendingInvites.length >= 2) {
-        throw new Error('Já existem dois convites pendentes. Aguarde ou revogue um convite antes de criar outro.');
+        return { ok: false as const, error: 'Já existem dois convites pendentes. Aguarde um deles expirar antes de criar outro.' };
       }
 
       db.familyInviteTokens.push({
@@ -849,13 +850,19 @@ app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, r
         createdAt: now.toISOString(),
         expiresAt
       });
+      return { ok: true as const };
     });
+
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
 
     const inviteUrl = new URL('/', appUrl);
     inviteUrl.searchParams.set('invite', rawToken);
     res.status(201).json({ inviteUrl: inviteUrl.toString(), expiresAt });
-  } catch (error) {
-    res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível criar o convite.' });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível criar o convite agora. Tente novamente.' });
   }
 });
 
