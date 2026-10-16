@@ -327,7 +327,7 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >{
+            >
               {isEnglish ? "Overview" : "Visão Geral"}
             </button>
             <button
@@ -338,7 +338,7 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >{
+            >
               {isEnglish ? "Child Profiles" : "Perfis Infantis"}
             </button>
             <button
@@ -349,7 +349,7 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >{
+            >
               {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
             </button>
             <button
@@ -360,7 +360,7 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >{
+            >
               {isEnglish ? "Rewards" : "Recompensas"}
             </button>
             <button
@@ -455,7 +455,7 @@ export function ParentDashboard({
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4" />{
+                  <Users className="w-4 h-4" />
                   {isEnglish ? "Child Profiles" : "Perfis Infantis"}
                 </span>
                 <span className="tabular-nums">{snapshot.children.length}</span>
@@ -471,7 +471,7 @@ export function ParentDashboard({
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <ListChecks className="w-4 h-4" />{
+                  <ListChecks className="w-4 h-4" />
                   {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
                 </span>
                 <span className="tabular-nums">{activeMissions.length}</span>
@@ -797,7 +797,7 @@ export function ParentDashboard({
           {activeTab === 'children' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900 font-display">{
+                <h1 className="text-2xl font-bold text-slate-900 font-display">
                   {isEnglish ? "Child Profiles" : "Perfis Infantis"}
                 </h1>
                 <p className="text-sm text-slate-600">
@@ -1009,7 +1009,7 @@ export function ParentDashboard({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-slate-900 font-display">{
+                  <h1 className="text-2xl font-bold text-slate-900 font-display">
                     {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
                   </h1>
                   <p className="text-sm text-slate-600">
@@ -1054,7 +1054,7 @@ export function ParentDashboard({
                     <label
                       htmlFor="mission-category"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
-                    >{
+                    >
                       {isEnglish ? "Category" : "Categoria"}
                     </label>
                     <select
@@ -1344,7 +1344,7 @@ export function ParentDashboard({
                                   type="button"
                                   onClick={() => onUpdateRedemptionStatus(red.id, 'approved')}
                                   className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500"
-                                >{
+                                >
                                   {isEnglish ? "Approve" : "Aprovar"}
                                 </button>
                                 <button
@@ -1504,7 +1504,7 @@ export function ParentDashboard({
                   <label
                     htmlFor="reward-desc"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >{
+                  >
                     {isEnglish ? "Description" : "Descrição"}
                   </label>
                   <input
