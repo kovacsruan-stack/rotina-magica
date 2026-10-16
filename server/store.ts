@@ -504,6 +504,26 @@ class PersistentStore {
           'O arquivo de dados do Rotina Mágica está inválido. Inicialização interrompida para preservar os dados; restaure um backup válido.'
         );
       }
+
+      // Remover famílias-semente conhecidas se um arquivo de desenvolvimento
+      // antigo for reutilizado em produção; IDs de contas novas são aleatórios.
+      if (process.env.NODE_ENV === 'production') {
+        const demoFamilyIds = new Set(['fam-oliveira-01', 'fam-santos-02']);
+        const hasDemoSeeds = this.state.families.some((family) => demoFamilyIds.has(family.id));
+        if (hasDemoSeeds) {
+          this.state.families = this.state.families.filter((family) => !demoFamilyIds.has(family.id));
+          this.state.children = this.state.children.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.missions = this.state.missions.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.completions = this.state.completions.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.transactions = this.state.transactions.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.rewards = this.state.rewards.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.redemptions = this.state.redemptions.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.sessions = this.state.sessions.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.state.passwordResetTokens = this.state.passwordResetTokens.filter((item) => !demoFamilyIds.has(item.familyId));
+          this.flushToDisk();
+        }
+      }
+
       const migration = migrateExistingUsersPin(this.state);
       if (migration.migratedCount > 0) {
         this.flushToDisk();
