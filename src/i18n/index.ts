@@ -372,15 +372,23 @@ const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
 
 export function getStoredLanguage(): Language {
   if (typeof window === 'undefined') return 'pt-BR';
-  const saved = localStorage.getItem(LANG_KEY);
-  if (saved === 'en-US' || saved === 'pt-BR') return saved;
+  try {
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (saved === 'en-US' || saved === 'pt-BR') return saved;
+  } catch {
+    // Browser language remains a safe fallback when storage is disabled.
+  }
   const browserLang = navigator.language || '';
   if (browserLang.startsWith('en')) return 'en-US';
   return 'pt-BR';
 }
 
 export function setStoredLanguage(lang: Language): void {
-  localStorage.setItem(LANG_KEY, lang);
+  try {
+    window.localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // Keep the language change in React state even when it cannot be persisted.
+  }
 }
 
 export function useI18n() {
@@ -392,8 +400,12 @@ export function useI18n() {
     // Respect an explicit user choice. Otherwise, use trusted edge country metadata when
     // configured, and retain browser-language detection as the fallback.
     const hasExplicitLanguage = () => {
-      const saved = localStorage.getItem(LANG_KEY);
-      return saved === 'en-US' || saved === 'pt-BR';
+      try {
+        const saved = window.localStorage.getItem(LANG_KEY);
+        return saved === 'en-US' || saved === 'pt-BR';
+      } catch {
+        return false;
+      }
     };
     if (!hasExplicitLanguage()) {
       fetch('/api/geo-currency', { headers: { Accept: 'application/json' } })
