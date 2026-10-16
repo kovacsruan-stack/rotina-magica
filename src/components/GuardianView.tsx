@@ -20,7 +20,8 @@ import {
   Camera,
   X,
   CreditCard,
-  DollarSign
+  DollarSign,
+  Pencil
 } from 'lucide-react';
 import type {
   AvatarId,
@@ -78,11 +79,22 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   // Child Form state (Add / Edit)
   const [showAddChild, setShowAddChild] = useState(false);
   const [childName, setChildName] = useState('');
+  const [childAge, setChildAge] = useState('');
   const [childAvatar, setChildAvatar] = useState<AvatarId>('bear');
   const [childColor, setChildColor] = useState<ThemeColor>('sky');
   const [childPhotoUrl, setChildPhotoUrl] = useState<string | null>(null);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Edit Child Profile Modal state
+  const [editingChild, setEditingChild] = useState<any | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState('');
+  const [editAvatar, setEditAvatar] = useState<AvatarId>('bear');
+  const [editColor, setEditColor] = useState<ThemeColor>('sky');
+  const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
+  const [editPhotoProcessing, setEditPhotoProcessing] = useState(false);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
 
   // Settings state
   const [newFamilyName, setNewFamilyName] = useState(snapshot.family.familyName);

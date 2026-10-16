@@ -7,19 +7,17 @@ import {
   Gift,
   Award,
   Flame,
-  PartyPopper,
   Volume2,
-  VolumeX,
-  Smile
+  VolumeX
 } from 'lucide-react';
 import type {
   ChildProfile,
   FamilySnapshot,
   Mission,
-  MissionCategory,
   Reward
 } from '../domain/types.ts';
 import { calculateChildStarBalance, hasDuplicateCompletionForDate } from '../domain/rules.ts';
+import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
 import { speechManager } from '../utils/speech.ts';
@@ -35,8 +33,7 @@ interface KidViewProps {
 export const KidView: React.FC<KidViewProps> = ({
   snapshot,
   activeChild,
-  onRefresh,
-  onRequestParentArea
+  onRefresh
 }) => {
   const { lang, t } = useI18n();
 
@@ -45,12 +42,12 @@ export const KidView: React.FC<KidViewProps> = ({
   const [actionError, setActionError] = useState<string | null>(null);
   const [loadingMissionId, setLoadingMissionId] = useState<string | null>(null);
   const [redeemingRewardId, setRedeemingRewardId] = useState<string | null>(null);
-  const [playingMissionId, setPlayingMissionId] = useState<string | null>(null);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
 
   // Stop any active speech on unmount or child switch
   useEffect(() => {
     speechManager.stop();
-    setPlayingMissionId(null);
+    setPlayingAudioId(null);
     return () => {
       speechManager.stop();
     };
@@ -101,6 +98,16 @@ export const KidView: React.FC<KidViewProps> = ({
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const isAllDone = totalCount > 0 && completedCount >= totalCount;
 
+  // Primeira missão pendente do dia para a Lumi anunciar
+  const nextPendingMission = childMissions.find((m) => {
+    return !hasDuplicateCompletionForDate(
+      snapshot.completions,
+      m.id,
+      activeChild.id,
+      dateKey
+    );
+  });
+
   // Determine Lumi mascot expression and dialogue
   let lumiExpression: LumiExpression = 'happy';
   let lumiDialogue = `${t('hello')}, ${activeChild.name}! ${t('readyForMissions')}`;
@@ -110,26 +117,29 @@ export const KidView: React.FC<KidViewProps> = ({
     lumiDialogue = t('noMissionsScheduledToday');
   } else if (isAllDone) {
     lumiExpression = 'all-done';
-    lumiDialogue = t('allMissionsCompleted');
-  } else if (completedCount > 0) {
-    lumiExpression = 'encouraging';
-    const remaining = totalCount - completedCount;
+    lumiDialogue = t('allMissionsDoneCheer');
+  } else if (nextPendingMission) {
+    lumiExpression = completedCount > 0 ? 'encouraging' : 'happy';
+    const localizedNext = getLocalizedMission(nextPendingMission, lang);
     lumiDialogue =
       lang === 'en-US'
-        ? `Great job! Only ${remaining} ${remaining === 1 ? 'mission' : 'missions'} left for today!`
-        : `Muito bem! Faltam apenas ${remaining} ${remaining === 1 ? 'missão' : 'missões'} para completar o dia!`;
+        ? `Next: "${localizedNext.title}"! Tap button to hear me!`
+        : `Próxima: "${localizedNext.title}"! Toque no botão para me ouvir!`;
   }
+
+  const isPlayingNextTask = nextPendingMission ? playingAudioId === `lumi-next-${nextPendingMission.id}` : playingAudioId === 'lumi-cheer';
 
   const handleComplete = async (mission: Mission) => {
     speechManager.stop();
-    setPlayingMissionId(null);
+    setPlayingAudioId(null);
     setLoadingMissionId(mission.id);
     setActionError(null);
     try {
       const res = await api.completeMission(mission.id, activeChild.id, dateKey);
       onRefresh(res.snapshot);
+      const loc = getLocalizedMission(mission, lang);
       setCelebration({
-        missionTitle: mission.title,
+        missionTitle: loc.title,
         stars: mission.starsReward
       });
       setTimeout(() => setCelebration(null), 4000);
@@ -141,25 +151,85 @@ export const KidView: React.FC<KidViewProps> = ({
   };
 
   const handlePlayAudio = (mission: Mission) => {
-    if (playingMissionId === mission.id) {
+    if (playingAudioId === mission.id) {
       speechManager.stop();
-      setPlayingMissionId(null);
+      setPlayingAudioId(null);
       return;
     }
 
     const started = speechManager.speakMission(
       mission,
       lang,
-      () => setPlayingMissionId(mission.id),
-      () => setPlayingMissionId(null),
+      () => setPlayingAudioId(mission.id),
+      () => setPlayingAudioId(null),
       () => {
-        setPlayingMissionId(null);
-        setActionError('A reprodução de voz não está disponível neste navegador.');
+        setPlayingAudioId(null);
+        setActionError(lang === 'en-US' ? 'Voice playback is not supported in this browser.' : 'A reprodução de voz não está disponível neste navegador.');
       }
     );
 
     if (started) {
-      setPlayingMissionId(mission.id);
+      setPlayingAudioId(mission.id);
+    }
+  };
+
+  const handlePlayNextMission = () => {
+    if (!nextPendingMission) {
+      if (isAllDone) {
+        speechManager.speakCheer(
+          activeChild.name,
+          lang === 'en-US'
+            ? `Congratulations ${activeChild.name}! You finished all your missions today! You are a superstar!`
+            : `Parabéns ${activeChild.name}! Você completou todas as missões de hoje! Você é um campeão das estrelas!`,
+          lang,
+          () => setPlayingAudioId('lumi-cheer'),
+          () => setPlayingAudioId(null)
+        );
+      }
+      return;
+    }
+
+    const actionId = `lumi-next-${nextPendingMission.id}`;
+    if (playingAudioId === actionId) {
+      speechManager.stop();
+      setPlayingAudioId(null);
+      return;
+    }
+
+    speechManager.speakNextMission(
+      nextPendingMission,
+      activeChild.name,
+      lang,
+      () => setPlayingAudioId(actionId),
+      () => setPlayingAudioId(null),
+      () => {
+        setPlayingAudioId(null);
+        setActionError(lang === 'en-US' ? 'Voice playback is not supported in this browser.' : 'A reprodução de voz não está disponível neste navegador.');
+      }
+    );
+  };
+
+  const handlePlayRewardAudio = (reward: Reward) => {
+    const actionId = `reward-${reward.id}`;
+    if (playingAudioId === actionId) {
+      speechManager.stop();
+      setPlayingAudioId(null);
+      return;
+    }
+
+    const started = speechManager.speakReward(
+      reward,
+      lang,
+      () => setPlayingAudioId(actionId),
+      () => setPlayingAudioId(null),
+      () => {
+        setPlayingAudioId(null);
+        setActionError(lang === 'en-US' ? 'Voice playback is not supported in this browser.' : 'A reprodução de voz não está disponível neste navegador.');
+      }
+    );
+
+    if (started) {
+      setPlayingAudioId(actionId);
     }
   };
 
@@ -199,7 +269,7 @@ export const KidView: React.FC<KidViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in zoom-in-95 duration-200">
           <div className="relative w-full max-w-sm rounded-3xl bg-gradient-to-b from-amber-400 via-orange-400 to-amber-500 p-6 md:p-8 text-center text-white shadow-2xl border border-white/30">
             <div className="mx-auto mb-3 flex items-center justify-center">
-              <LumiMascot expression="celebrating" size="xl" />
+              <LumiMascot expression="celebrating" size="xl" lang={lang} />
             </div>
             <h3 className="text-2xl font-black font-heading tracking-tight">
               {t('congratsTitle')}
@@ -247,7 +317,7 @@ export const KidView: React.FC<KidViewProps> = ({
             <div className="flex-1">
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-semibold backdrop-blur-md uppercase tracking-wider">
                 <Sparkles className="h-3.5 w-3.5" />
-                {t('kidMode')}
+                {t('kidMode')} {activeChild.age ? `• ${activeChild.age} ${t('childAgeSuffix')}` : ''}
               </div>
               <h2 className="text-xl sm:text-2xl md:text-3xl font-black mt-1 font-heading leading-tight break-words text-balance">
                 {t('hello')}, {activeChild.name}! ✨
@@ -258,17 +328,38 @@ export const KidView: React.FC<KidViewProps> = ({
             </div>
           </div>
 
-          {/* Lumi Mascot Greeting Box & Big Star Balance */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-center gap-4 w-full md:w-auto">
-            {/* Lumi interactive greeting */}
-            <div className="hidden lg:flex items-center">
-              <LumiMascot expression={lumiExpression} size="lg" speechBubble={lumiDialogue} />
+          {/* Lumi Mascot Interactive Card & Big Star Balance */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full md:w-auto">
+            {/* Lumi interactive greeting & next task speaker (Responsive on mobile & desktop) */}
+            <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md px-4 py-2.5 rounded-3xl border border-white/30 shadow-md">
+              <LumiMascot expression={lumiExpression} size="md" lang={lang} />
+              <button
+                type="button"
+                onClick={handlePlayNextMission}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-black shadow-xs transition active:scale-95 ${
+                  isPlayingNextTask
+                    ? 'bg-amber-300 text-amber-950 animate-pulse'
+                    : 'bg-white text-amber-800 hover:bg-amber-50'
+                }`}
+              >
+                {isPlayingNextTask ? (
+                  <>
+                    <VolumeX className="h-4 w-4" />
+                    <span>{t('listeningToLumi')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="h-4 w-4 text-amber-600" />
+                    <span>{t('askLumiNextMission')}</span>
+                  </>
+                )}
+              </button>
             </div>
 
             {/* Big Star Balance Counter */}
             <div className="flex items-center gap-3.5 bg-white/20 backdrop-blur-md px-5 py-3.5 rounded-3xl border border-white/30 shadow-lg shrink-0">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-300 text-amber-900 shadow-md">
-                <Star className="h-7 w-7 fill-amber-500 text-amber-500 animate-spin-slow" />
+                <Star className="h-7 w-7 fill-amber-500 text-amber-500" />
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
@@ -347,7 +438,7 @@ export const KidView: React.FC<KidViewProps> = ({
         {filteredMissions.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 md:p-12 text-center">
             <div className="mx-auto mb-3 flex items-center justify-center">
-              <LumiMascot expression="idle" size="lg" />
+              <LumiMascot expression="idle" size="lg" lang={lang} />
             </div>
             <h4 className="text-base font-bold text-slate-700">
               {t('emptyMissionsCategory')}
@@ -372,7 +463,8 @@ export const KidView: React.FC<KidViewProps> = ({
                   c.dateKey === dateKey
               );
               const isPending = completionRecord?.status === 'pending_approval';
-              const isSpeaking = playingMissionId === mission.id;
+              const isSpeaking = playingAudioId === mission.id;
+              const localized = getLocalizedMission(mission, lang);
 
               return (
                 <div
@@ -391,7 +483,7 @@ export const KidView: React.FC<KidViewProps> = ({
                     {/* Top Row: Category, Time, Audio Read Button */}
                     <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mb-2.5">
                       <span className="inline-flex items-center rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
-                        {mission.category}
+                        {getLocalizedCategory(mission.category, lang)}
                       </span>
 
                       <div className="flex items-center gap-2 shrink-0">
@@ -407,7 +499,7 @@ export const KidView: React.FC<KidViewProps> = ({
                           type="button"
                           onClick={() => handlePlayAudio(mission)}
                           title={isSpeaking ? t('stopListening') : t('listenTask')}
-                          aria-label={`${t('listenTask')}: ${mission.title}`}
+                          aria-label={`${t('listenTask')}: ${localized.title}`}
                           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition min-h-[36px] shrink-0 ${
                             isSpeaking
                               ? 'bg-amber-500 text-white animate-pulse shadow-sm'
@@ -430,11 +522,11 @@ export const KidView: React.FC<KidViewProps> = ({
                     </div>
 
                     <h4 className="text-base font-bold text-slate-800 font-heading leading-snug break-words">
-                      {mission.title}
+                      {localized.title}
                     </h4>
-                    {mission.description && (
+                    {localized.description && (
                       <p className="text-xs text-slate-500 mt-1 leading-relaxed break-words">
-                        {mission.description}
+                        {localized.description}
                       </p>
                     )}
                   </div>
@@ -491,7 +583,7 @@ export const KidView: React.FC<KidViewProps> = ({
 
         {snapshot.rewards.filter((r) => r.available).length === 0 ? (
           <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
-            Nenhuma recompensa ativa no momento.
+            {t('emptyRewards')}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -500,29 +592,62 @@ export const KidView: React.FC<KidViewProps> = ({
               .map((reward) => {
                 const canAfford = starBalance >= reward.costStars;
                 const isRedeeming = redeemingRewardId === reward.id;
+                const isSpeakingReward = playingAudioId === `reward-${reward.id}`;
+                const localizedReward = getLocalizedReward(reward, lang);
 
                 return (
                   <div
                     key={reward.id}
-                    className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md transition"
+                    className={`flex flex-col justify-between rounded-3xl border p-5 transition ${
+                      isSpeakingReward
+                        ? 'border-orange-400 bg-orange-50/40 shadow-md ring-2 ring-orange-300'
+                        : 'border-slate-200 bg-white shadow-xs hover:shadow-md'
+                    }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-3">
                         <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 text-2xl shadow-inner">
                           🎁
                         </div>
-                        <div className="inline-flex items-center gap-1 rounded-2xl bg-amber-50 px-3 py-1 font-mono-numbers font-black text-amber-600 text-sm border border-amber-100">
-                          <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
-                          <span>{reward.costStars}</span>
+                        <div className="flex items-center gap-2">
+                          {/* Audio button for reward */}
+                          <button
+                            type="button"
+                            onClick={() => handlePlayRewardAudio(reward)}
+                            title={isSpeakingReward ? t('stopListeningReward') : t('listenReward')}
+                            aria-label={`${t('listenReward')}: ${localizedReward.title}`}
+                            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold transition min-h-[36px] ${
+                              isSpeakingReward
+                                ? 'bg-orange-500 text-white animate-pulse'
+                                : 'bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200'
+                            }`}
+                          >
+                            {isSpeakingReward ? (
+                              <>
+                                <VolumeX className="h-3.5 w-3.5" />
+                                <span className="text-[10px]">{t('stopListeningReward')}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3.5 w-3.5" />
+                                <span className="text-[10px]">{t('listenReward')}</span>
+                              </>
+                            )}
+                          </button>
+
+                          <div className="inline-flex items-center gap-1 rounded-2xl bg-amber-50 px-3 py-1 font-mono-numbers font-black text-amber-600 text-sm border border-amber-100">
+                            <Star className="h-4 w-4 fill-amber-500 text-amber-500" />
+                            <span>{reward.costStars}</span>
+                          </div>
                         </div>
                       </div>
 
                       <h4 className="text-base font-bold text-slate-800 font-heading">
-                        {reward.title}
+                        {localizedReward.title}
                       </h4>
-                      {reward.description && (
+                      {localizedReward.description && (
                         <p className="text-xs text-slate-500 mt-1 leading-relaxed line-clamp-2">
-                          {reward.description}
+                          {localizedReward.description}
                         </p>
                       )}
                     </div>
@@ -586,17 +711,17 @@ export const KidView: React.FC<KidViewProps> = ({
                     )}
                     {red.status === 'approved' && (
                       <span className="px-2.5 py-1 rounded-full bg-sky-100 text-sky-700 font-bold">
-                        Aprovado! Em breve
+                        {t('statusApprovedPendingDelivery')}
                       </span>
                     )}
                     {red.status === 'delivered' && (
                       <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold">
-                        Entregue! 🎉
+                        {t('statusDeliveredBadge')}
                       </span>
                     )}
                     {red.status === 'rejected' && (
                       <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-bold">
-                        Estrelas Devolvidas
+                        {t('statusRefundedBadge')}
                       </span>
                     )}
                   </div>

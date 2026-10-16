@@ -45,6 +45,7 @@ export interface ChildProfile {
   id: string;
   familyId: string;
   name: string;
+  age?: number; // Idade da criança (ex: 3 a 12 anos)
   birthDate?: string;
   avatarId: AvatarId;
   photoUrl?: string; // Optional child profile photo (sanitized compressed raster data URL)

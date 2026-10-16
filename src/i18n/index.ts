@@ -78,6 +78,9 @@ export const translations = {
     continueConquering: 'Continuar Conquistando!',
     allMissionsCompleted: 'Incrível! Você concluiu todas as suas missões de hoje!',
     noMissionsScheduledToday: 'Nenhuma missão programada para hoje. Aproveite para descansar ou brincar!',
+    listenReward: 'Ouvir recompensa',
+    stopListeningReward: 'Parar áudio',
+    emptyRewards: 'Nenhuma recompensa ativa no momento na loja mágica.',
 
     // Categories
     catAll: 'Todas',
@@ -111,17 +114,43 @@ export const translations = {
     markDelivered: 'Marcar como Entregue',
     refundStars: 'Recusar (Estornar Estrelas)',
     noPendingRedemptions: 'Nenhum pedido de resgate pendente.',
+    statusApprovedPendingDelivery: 'Aprovado! Em breve',
+    statusDeliveredBadge: 'Entregue! 🎉',
+    statusRefundedBadge: 'Estrelas Devolvidas',
 
     // Children Management
+    childrenSectionTitle: 'Perfis das Crianças da Família',
+    childrenSectionLimit: 'Limite do plano',
     addChildBtn: 'Adicionar Criança',
+    newChildTitle: 'Novo Perfil Infantil',
+    editChildBtn: 'Editar Perfil',
+    editChildTitle: 'Editar Perfil da Criança',
     childNameLabel: 'Nome ou Apelido',
+    childNamePlaceholder: 'Ex: Lara',
+    childAgeLabel: 'Idade da Criança',
+    childAgePlaceholder: 'Ex: 6',
+    childAgeSuffix: 'anos',
+    childAgeDisplay: 'Idade',
     avatarLabel: 'Mascote / Avatar',
     photoLabel: 'Foto de Perfil (Opcional)',
     photoHint: 'Tamanho máx. 250 KB (JPEG, PNG ou WebP). A foto é privada e opcional.',
+    selectPhotoDevice: 'Selecionar foto do aparelho',
+    photoProcessing: 'Processando foto...',
     removePhoto: 'Remover foto',
+    changePhoto: 'Trocar foto',
     themeColorLabel: 'Cor Tema',
     saveChild: 'Salvar Perfil',
+    saveChanges: 'Salvar Alterações',
     cancel: 'Cancelar',
+    activeProfileBadge: 'Perfil Ativo',
+    createdOn: 'Criado em',
+
+    // Lumi & Rewards speech
+    lumiSays: 'Lumi diz:',
+    nextMissionTitle: 'Próxima Missão',
+    askLumiNextMission: '🐾 Falar próxima tarefa',
+    listeningToLumi: '🐾 Ouvindo a Lumi...',
+    allMissionsDoneCheer: 'Incrível! Você concluiu todas as missões de hoje!',
 
     // PIN Modal
     parentAccessTitle: 'Acesso Parental',
@@ -134,6 +163,8 @@ export const translations = {
     upgradeModalSubtitle: 'Mais incentivo positivo, autonomia e flexibilidade para todas as crianças da família.',
     monthlyCycle: 'Mensal',
     yearlyCycle: 'Anual',
+    perMonth: 'mês',
+    perYear: 'ano',
     offBadge: '33% OFF',
     featurePlatform: 'Recurso da Plataforma',
     featureActiveChildren: 'Perfis de Crianças Ativos',
@@ -142,9 +173,16 @@ export const translations = {
     featureLgpd: 'Portabilidade LGPD e Backups',
     unlimitedUpTo10: 'Até 10 crianças',
     unlimitedUpTo100: 'Até 100 missões',
+    basicAudit: 'Básico',
     completeAudit: 'Completo & Auditável',
     included: 'Incluído',
-    subscribeBtn: 'Assinar Plano'
+    freeTierLabel: 'Gratuito',
+    premiumTierLabel: 'Premium',
+    subscribeBtn: 'Assinar Plano',
+    alreadyPremium: 'Você já é assinante Família Premium!',
+    processingCheckout: 'Processando...',
+    paymentNoticeTitle: 'Aviso do Provedor de Pagamentos:',
+    cancelAnytimeNote: 'Cancele a qualquer momento direto pelo painel de configurações.'
   },
   'en-US': {
     appName: 'Magic Routine',
@@ -219,6 +257,9 @@ export const translations = {
     continueConquering: 'Keep Conquering!',
     allMissionsCompleted: 'Amazing! You finished all your missions for today!',
     noMissionsScheduledToday: 'No missions scheduled for today. Time to rest or play!',
+    listenReward: 'Listen to reward',
+    stopListeningReward: 'Stop audio',
+    emptyRewards: 'No active rewards in the magic store right now.',
 
     // Categories
     catAll: 'All',
@@ -252,17 +293,43 @@ export const translations = {
     markDelivered: 'Mark as Delivered',
     refundStars: 'Reject (Refund Stars)',
     noPendingRedemptions: 'No pending redemption requests.',
+    statusApprovedPendingDelivery: 'Approved! Coming soon',
+    statusDeliveredBadge: 'Delivered! 🎉',
+    statusRefundedBadge: 'Stars Refunded',
 
     // Children Management
+    childrenSectionTitle: 'Family Children Profiles',
+    childrenSectionLimit: 'Plan limit',
     addChildBtn: 'Add Child',
+    newChildTitle: 'New Child Profile',
+    editChildBtn: 'Edit Profile',
+    editChildTitle: 'Edit Child Profile',
     childNameLabel: 'Name or Nickname',
+    childNamePlaceholder: 'e.g. Lara',
+    childAgeLabel: 'Child Age',
+    childAgePlaceholder: 'e.g. 6',
+    childAgeSuffix: 'years old',
+    childAgeDisplay: 'Age',
     avatarLabel: 'Mascot / Avatar',
     photoLabel: 'Profile Photo (Optional)',
     photoHint: 'Max size 250 KB (JPEG, PNG, or WebP). The photo is private and optional.',
+    selectPhotoDevice: 'Select photo from device',
+    photoProcessing: 'Processing photo...',
     removePhoto: 'Remove photo',
+    changePhoto: 'Change photo',
     themeColorLabel: 'Theme Color',
     saveChild: 'Save Profile',
+    saveChanges: 'Save Changes',
     cancel: 'Cancel',
+    activeProfileBadge: 'Active Profile',
+    createdOn: 'Created on',
+
+    // Lumi & Rewards speech
+    lumiSays: 'Lumi says:',
+    nextMissionTitle: 'Next Mission',
+    askLumiNextMission: '🐾 Speak next task',
+    listeningToLumi: '🐾 Listening to Lumi...',
+    allMissionsDoneCheer: 'Amazing! All missions for today are completed!',
 
     // PIN Modal
     parentAccessTitle: 'Parental Access',
@@ -275,6 +342,8 @@ export const translations = {
     upgradeModalSubtitle: 'More positive reinforcement, autonomy, and flexibility for all children.',
     monthlyCycle: 'Monthly',
     yearlyCycle: 'Yearly',
+    perMonth: 'mo',
+    perYear: 'yr',
     offBadge: '33% OFF',
     featurePlatform: 'Platform Feature',
     featureActiveChildren: 'Active Child Profiles',
@@ -283,18 +352,26 @@ export const translations = {
     featureLgpd: 'Privacy & Data Export',
     unlimitedUpTo10: 'Up to 10 children',
     unlimitedUpTo100: 'Up to 100 missions',
+    basicAudit: 'Basic',
     completeAudit: 'Complete & Auditable',
     included: 'Included',
-    subscribeBtn: 'Subscribe Plan'
+    freeTierLabel: 'Free',
+    premiumTierLabel: 'Premium',
+    subscribeBtn: 'Subscribe Plan',
+    alreadyPremium: 'You are already a Family Premium subscriber!',
+    processingCheckout: 'Processing...',
+    paymentNoticeTitle: 'Payment Provider Notice:',
+    cancelAnytimeNote: 'Cancel anytime directly from your settings panel.'
   }
 };
+
+const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
 
 export function getStoredLanguage(): Language {
   if (typeof window === 'undefined') return 'pt-BR';
   const saved = localStorage.getItem(LANG_KEY);
   if (saved === 'en-US' || saved === 'pt-BR') return saved;
-  // Fallback to browser language
-  const browserLang = navigator.language;
+  const browserLang = navigator.language || '';
   if (browserLang.startsWith('en')) return 'en-US';
   return 'pt-BR';
 }
@@ -307,16 +384,29 @@ export function useI18n() {
   const [lang, setLang] = useState<Language>(getStoredLanguage);
 
   useEffect(() => {
-    const handleStorage = () => {
-      setLang(getStoredLanguage());
+    const handleSync = (e: Event) => {
+      const customEvent = e as CustomEvent<Language>;
+      if (customEvent && customEvent.detail) {
+        setLang(customEvent.detail);
+      } else {
+        setLang(getStoredLanguage());
+      }
     };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+
+    window.addEventListener(LANG_CHANGE_EVENT, handleSync);
+    window.addEventListener('storage', handleSync);
+    return () => {
+      window.removeEventListener(LANG_CHANGE_EVENT, handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
   }, []);
 
   const changeLanguage = (newLang: Language) => {
     setStoredLanguage(newLang);
     setLang(newLang);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(LANG_CHANGE_EVENT, { detail: newLang }));
+    }
   };
 
   const t = (key: keyof typeof translations['pt-BR']): string => {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Check, Sparkles, Shield, Star, Users, CheckCircle2 } from 'lucide-react';
 import { api } from '../api.ts';
 import { PLAN_CONFIGS, SupportedCurrency } from '../domain/types.ts';
@@ -11,13 +11,70 @@ interface UpgradeModalProps {
   currentTier: 'free' | 'premium';
 }
 
+export function detectDeviceCurrency(): SupportedCurrency {
+  if (typeof window === 'undefined') return 'BRL';
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const userLang = (navigator.language || '').toLowerCase();
+
+    // Se estiver no Brasil ou timezone brasileira ou pt-BR
+    if (
+      userLang === 'pt-br' ||
+      userLang.startsWith('pt') ||
+      timeZone.includes('Sao_Paulo') ||
+      timeZone.includes('Fortaleza') ||
+      timeZone.includes('Recife') ||
+      timeZone.includes('Belem') ||
+      timeZone.includes('Manaus') ||
+      timeZone.includes('Cuiaba') ||
+      timeZone.includes('Bahia') ||
+      timeZone.includes('Maceio') ||
+      timeZone.includes('Campo_Grande') ||
+      timeZone.includes('Porto_Velho') ||
+      timeZone.includes('Noronha')
+    ) {
+      return 'BRL';
+    }
+
+    // Europa
+    if (timeZone.startsWith('Europe/') || ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((l) => userLang.startsWith(l))) {
+      return 'EUR';
+    }
+
+    return 'USD';
+  } catch {
+    return 'BRL';
+  }
+}
+
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, currentTier }) => {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
 
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly');
-  const [currency, setCurrency] = useState<SupportedCurrency>('BRL');
+  const [currency, setCurrency] = useState<SupportedCurrency>(detectDeviceCurrency);
   const [loading, setLoading] = useState(false);
   const [stripeNotice, setStripeNotice] = useState<string | null>(null);
+
+  // Consulta automática da moeda por IP no backend ao abrir o modal
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    fetch('/api/geo-currency')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMounted && data && (data.currency === 'BRL' || data.currency === 'EUR' || data.currency === 'USD')) {
+          setCurrency(data.currency);
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso para detecção do navegador/fuso
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -31,7 +88,9 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
       } else {
         setStripeNotice(
           res.error ||
-            'As chaves de produção do Stripe ainda não foram configuradas no ambiente. No plano gratuito, seu uso permanece 100% ativo com todos os recursos essenciais!'
+            (lang === 'en-US'
+              ? 'Stripe production keys are awaiting configuration in this environment. On the free plan, your full core access remains 100% active!'
+              : 'As chaves de produção do Stripe ainda não foram configuradas no ambiente. No plano gratuito, seu uso permanece 100% ativo com todos os recursos essenciais!')
         );
       }
     } catch (err) {
@@ -48,7 +107,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
       <div className="relative w-full max-w-xl rounded-3xl bg-white p-5 sm:p-7 md:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
         <button
           onClick={onClose}
-          aria-label="Fechar"
+          aria-label={t('cancel')}
           className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <X className="h-5 w-5" />
@@ -65,25 +124,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             {t('upgradeModalSubtitle')}
           </p>
 
-          {/* Currency Toggle */}
-          <div className="mt-3 flex items-center justify-center gap-1.5">
-            {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
-              <button
-                key={cur}
-                type="button"
-                onClick={() => setCurrency(cur)}
-                className={`min-h-[36px] py-1 px-3 rounded-lg text-xs font-bold transition ${
-                  currency === cur
-                    ? 'bg-slate-800 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {cur}
-              </button>
-            ))}
-          </div>
-
-          {/* Billing cycle selector (Responsive stack on mobile, row on tablet) */}
+          {/* Billing cycle selector */}
           <div className="mt-4 flex flex-col sm:flex-row w-full max-w-md mx-auto rounded-2xl bg-slate-100 p-1 gap-1">
             <button
               type="button"
@@ -92,7 +133,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
                 cycle === 'monthly' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <span>{t('monthlyCycle')} ({formatCurrencyPrice(currentPrices.monthly, currency)}/mês)</span>
+              <span>{t('monthlyCycle')} ({formatCurrencyPrice(currentPrices.monthly, currency)}/{t('perMonth')})</span>
             </button>
             <button
               type="button"
@@ -101,7 +142,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
                 cycle === 'yearly' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <span>{t('yearlyCycle')} ({formatCurrencyPrice(currentPrices.yearly, currency)}/ano)</span>
+              <span>{t('yearlyCycle')} ({formatCurrencyPrice(currentPrices.yearly, currency)}/{t('perYear')})</span>
               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 font-black uppercase shrink-0">
                 {t('offBadge')}
               </span>
@@ -114,8 +155,8 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           <div className="p-3 bg-slate-50/80 flex items-center justify-between font-bold text-[11px] uppercase tracking-wider text-slate-600">
             <span>{t('featurePlatform')}</span>
             <div className="flex gap-8 pr-2">
-              <span className="text-slate-500">Gratuito</span>
-              <span className="text-amber-600">Premium</span>
+              <span className="text-slate-500">{t('freeTierLabel')}</span>
+              <span className="text-amber-600">{t('premiumTierLabel')}</span>
             </div>
           </div>
 
@@ -147,7 +188,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
               {t('featureLedger')}
             </span>
             <div className="flex gap-10 pr-2 text-xs font-medium">
-              <span className="text-slate-500">Básico</span>
+              <span className="text-slate-500">{t('basicAudit')}</span>
               <span className="text-emerald-600 font-bold">{t('completeAudit')}</span>
             </div>
           </div>
@@ -166,7 +207,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
 
         {stripeNotice && (
           <div className="mb-4 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-            <span className="font-bold block mb-1">Aviso do Provedor de Pagamentos:</span>
+            <span className="font-bold block mb-1">{t('paymentNoticeTitle')}</span>
             {stripeNotice}
           </div>
         )}
@@ -178,16 +219,16 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           className="w-full min-h-[48px] py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs sm:text-sm shadow-lg hover:from-amber-600 hover:to-orange-600 active:scale-98 transition flex items-center justify-center gap-2 disabled:opacity-50"
         >
           {currentTier === 'premium'
-            ? 'Você já é assinante Família Premium!'
+            ? t('alreadyPremium')
             : loading
-            ? 'Processando...'
+            ? t('processingCheckout')
             : cycle === 'yearly'
-            ? `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.yearly, currency)}/ano)`
-            : `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.monthly, currency)}/mês)`}
+            ? `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.yearly, currency)}/${t('perYear')})`
+            : `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.monthly, currency)}/${t('perMonth')})`}
         </button>
 
         <p className="mt-3 text-center text-xs text-slate-400">
-          Cancele a qualquer momento direto pelo painel de configurações.
+          {t('cancelAnytimeNote')}
         </p>
       </div>
     </div>

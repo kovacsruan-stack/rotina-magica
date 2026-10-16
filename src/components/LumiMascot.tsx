@@ -17,6 +17,7 @@ interface LumiMascotProps {
   className?: string;
   onClick?: () => void;
   interactive?: boolean;
+  lang?: 'pt-BR' | 'en-US';
 }
 
 export const LumiMascot: React.FC<LumiMascotProps> = ({
@@ -25,7 +26,8 @@ export const LumiMascot: React.FC<LumiMascotProps> = ({
   speechBubble,
   className = '',
   onClick,
-  interactive = false
+  interactive = false,
+  lang = 'pt-BR'
 }) => {
   const sizeMap: Record<LumiSize, { box: number; cls: string }> = {
     sm: { box: 36, cls: 'w-9 h-9' },
@@ -46,7 +48,7 @@ export const LumiMascot: React.FC<LumiMascotProps> = ({
           className="relative max-w-xs rounded-2xl bg-white px-4 py-2.5 text-xs font-medium text-slate-800 shadow-md border border-amber-200 animate-in fade-in slide-in-from-bottom-2 duration-300"
         >
           <div className="text-[11px] font-bold text-amber-600 uppercase tracking-wider mb-0.5 flex items-center gap-1">
-            <span>✨ Lumi diz:</span>
+            <span>{lang === 'en-US' ? '✨ Lumi says:' : '✨ Lumi diz:'}</span>
           </div>
           <p className="leading-snug">{speechBubble}</p>
           {/* Arrow pointing to Lumi */}

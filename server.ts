@@ -687,9 +687,10 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
 app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { name, birthDate, avatarId, themeColor, photoUrl } = req.body as {
+    const { name, birthDate, age, avatarId, themeColor, photoUrl } = req.body as {
       name?: string;
       birthDate?: string;
+      age?: number;
       avatarId?: AvatarId;
       themeColor?: ThemeColor;
       photoUrl?: string;
@@ -709,6 +710,8 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
     }
 
+    const parsedAge = age !== undefined && !isNaN(Number(age)) ? Math.max(1, Math.min(18, Number(age))) : undefined;
+
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
@@ -722,6 +725,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
         id: `child-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
         name: safeName,
+        age: parsedAge,
         birthDate: birthDate ? birthDate.trim() : undefined,
         avatarId: avatarId || 'fox',
         photoUrl: photoUrl || undefined,
@@ -743,7 +747,7 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
   try {
     const familyId = req.familyId!;
     const { childId } = req.params;
-    const { name, birthDate, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile>;
+    const { name, birthDate, age, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile>;
 
     if (photoUrl !== undefined && photoUrl !== '') {
       const photoCheck = validateProfilePhoto(photoUrl);
@@ -775,6 +779,10 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
           throw new Error('O nome ou apelido deve ter pelo menos 2 caracteres.');
         }
         child.name = safeName;
+      }
+      if (age !== undefined) {
+        const numAge = Number(age);
+        child.age = !isNaN(numAge) && numAge >= 1 && numAge <= 18 ? numAge : undefined;
       }
       if (birthDate !== undefined) {
         child.birthDate = birthDate ? birthDate.trim() : undefined;
@@ -1320,8 +1328,35 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 });
 
 // ============================================================================
-// 5. PLANOS E MONETIZAÇÃO STRIPE
+// 5. PLANOS E MONETIZAÇÃO STRIPE & GEO-CURRENCY
 // ============================================================================
+
+app.get('/api/geo-currency', (req: Request, res: Response) => {
+  try {
+    const country = (
+      (req.headers['cf-ipcountry'] as string) ||
+      (req.headers['x-country-code'] as string) ||
+      ''
+    ).toUpperCase();
+
+    const acceptLang = ((req.headers['accept-language'] as string) || '').toLowerCase();
+
+    if (country === 'BR' || acceptLang.startsWith('pt-br') || acceptLang.startsWith('pt')) {
+      res.json({ currency: 'BRL', country: country || 'BR' });
+      return;
+    }
+
+    const europeanCountries = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH', 'GR', 'FI'];
+    if (europeanCountries.includes(country)) {
+      res.json({ currency: 'EUR', country });
+      return;
+    }
+
+    res.json({ currency: 'USD', country: country || 'US' });
+  } catch {
+    res.json({ currency: 'BRL', country: 'BR' });
+  }
+});
 
 app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
   const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };

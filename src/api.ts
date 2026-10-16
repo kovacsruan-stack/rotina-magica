@@ -146,6 +146,7 @@ export const api = {
   // Children
   async createChild(data: {
     name: string;
+    age?: number;
     birthDate?: string;
     avatarId: AvatarId;
     themeColor: ThemeColor;
