@@ -120,3 +120,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Exportação LGPD inclui responsáveis ativos e desativados sem hashes de senha e adiciona `schemaVersion` para identificar o formato exportado.
 
 - Estimativa de implementação atualizada para aproximadamente 74% após reforços de UX, autorização e cobrança. Prontidão de lançamento continua em 40% porque nenhum teste/build está comprovadamente aprovado e a homologação real permanece pendente.
+
+- Exclusão de conta agora tem ação explícita na área de privacidade, disponível apenas ao titular, com reautenticação por senha, confirmação exata do nome familiar e limite de tentativas no servidor. A sessão local só é removida após resposta de sucesso; a homologação com Stripe continua obrigatória.
