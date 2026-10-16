@@ -792,7 +792,7 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
 
 app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { parentPin } = req.body as { parentPin?: string };
-  if (typeof parentPin !== 'string' || !/^\\d{4}$/.test(parentPin.trim())) {
+  if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
     res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para criar um convite.' });
     return;
   }
@@ -956,7 +956,7 @@ app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
 app.delete('/api/family/members/:memberId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { parentPin } = req.body as { parentPin?: string };
   const memberId = req.params.memberId;
-  if (typeof parentPin !== 'string' || !/^\\d{4}$/.test(parentPin.trim())) {
+  if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
     res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para remover um responsável.' });
     return;
   }
