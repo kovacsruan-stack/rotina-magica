@@ -454,6 +454,9 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
+      if (fam.parentPinResetRequired) {
+        throw new Error('Por segurança, defina um novo PIN nas configurações da família antes de entrar no painel dos responsáveis.');
+      }
 
       const now = Date.now();
       if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
@@ -529,13 +532,17 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
         fam.guardianName = safeGuardianName;
       }
       if (newPin) {
-        if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
+        if (!fam.parentPinResetRequired &&
+            (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash))) {
           throw new Error('Para alterar o PIN, informe o PIN atual correto.');
         }
         if (!/^\d{4}$/.test(newPin.trim())) {
           throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
         }
         fam.parentPinHash = hashSecretSecure(newPin.trim());
+        fam.parentPinResetRequired = false;
+        fam.parentPinAttempts = 0;
+        fam.parentPinLockedUntil = undefined;
       }
     });
 
