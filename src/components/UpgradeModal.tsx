@@ -12,33 +12,8 @@ interface UpgradeModalProps {
 }
 
 export function detectDeviceCurrency(): SupportedCurrency {
-  if (typeof window === 'undefined') return 'BRL';
-  try {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    const userLang = (navigator.language || '').toLowerCase();
-
-    const brazilianTimeZone = [
-      'Sao_Paulo', 'Fortaleza', 'Recife', 'Belem', 'Manaus', 'Cuiaba',
-      'Bahia', 'Maceio', 'Campo_Grande', 'Porto_Velho', 'Noronha'
-    ].some((zone) => timeZone.includes(zone));
-
-    // Only pt-BR or a Brazilian timezone implies BRL. pt-PT should not be mistaken for Brazil.
-    if (userLang.startsWith('pt-br') || brazilianTimeZone) {
-      return 'BRL';
-    }
-
-    // Europe and Portuguese (Portugal) use EUR as a browser-only fallback.
-    if (
-      timeZone.startsWith('Europe/') ||
-      ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((locale) => userLang.startsWith(locale))
-    ) {
-      return 'EUR';
-    }
-
-    return 'USD';
-  } catch {
-    return 'BRL';
-  }
+  // The server is authoritative for checkout currency; use the same BRL fallback if geolocation fails.
+  return 'BRL';
 }
 
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, currentTier }) => {
