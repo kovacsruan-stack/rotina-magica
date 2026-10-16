@@ -506,9 +506,10 @@ class PersistentStore {
         this.flushToDisk();
       }
     } else {
-      this.state = process.env.NODE_ENV === 'production'
-        ? createEmptyDatabase()
-        : createInitialDatabase();
+      this.state =
+        process.env.NODE_ENV === 'development' && process.env.ENABLE_DEMO_MODE === 'true'
+          ? createInitialDatabase()
+          : createEmptyDatabase();
       this.flushToDisk();
     }
   }
