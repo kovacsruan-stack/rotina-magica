@@ -182,6 +182,17 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             </div>
           </div>
 
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Ready-made task and reward templates' : 'Modelos prontos de missões e recompensas'}</span>
+            </span>
+            <div className="flex gap-8 pr-2 text-xs font-medium shrink-0">
+              <span className="text-slate-500">{lang === 'en-US' ? 'Manual' : 'Manual'}</span>
+              <span className="text-emerald-600 font-bold">{lang === 'en-US' ? 'Full library' : 'Biblioteca completa'}</span>
+            </div>
+          </div>
+
           <div className="p-3 flex items-center justify-between">
             <span className="text-slate-700 flex items-center gap-2">
               <Star className="h-4 w-4 text-slate-400" />
@@ -206,7 +217,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
         </div>
 
         {stripeNotice && (
-          <div className="mb-4 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+          <div role="alert" aria-live="polite" className="mb-4 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-900 leading-relaxed">
             <span className="font-bold block mb-1">{t('paymentNoticeTitle')}</span>
             {stripeNotice}
           </div>
