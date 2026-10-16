@@ -93,6 +93,27 @@ export function sanitizeText(text: string, maxLength = 500): string {
 }
 
 /**
+ * Validação conservadora de e-mail para rejeitar entradas obviamente inválidas.
+ * A confirmação de posse continua dependendo do fluxo de verificação por e-mail.
+ */
+export function isValidEmailAddress(email: unknown): email is string {
+  if (typeof email !== 'string') return false;
+  const value = email.trim();
+  if (value.length < 5 || value.length > 254) return false;
+  if (/\s/.test(value)) return false;
+  const at = value.indexOf('@');
+  if (at <= 0 || at !== value.lastIndexOf('@')) return false;
+  const local = value.slice(0, at);
+  const domain = value.slice(at + 1);
+  if (local.length > 64 || domain.length < 3 || domain.length > 253) return false;
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return false;
+  const labels = domain.split('.');
+  if (labels.length < 2 || labels.some((label) => !label || label.length > 63 || label.startsWith('-') || label.endsWith('-'))) return false;
+  if (!/^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)) return false;
+  return labels.every((label) => /^[a-zA-Z0-9-]+$/.test(label));
+}
+
+/**
  * Validação de força de senha para novos cadastros e redefinições
  */
 export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
