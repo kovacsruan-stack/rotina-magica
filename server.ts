@@ -2019,21 +2019,22 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
       }
 
       const currentTime = new Date();
-      if (mission.timeZone) {
-        if (!isMissionScheduledForToday(mission, currentTime)) {
-          throw new Error('Esta missão não está programada para hoje.');
-        }
-        const missionDateKey = getMissionDateKey(mission, currentTime);
-        if (requestedDateKey && requestedDateKey !== missionDateKey) {
-          throw new Error('A missão só pode ser concluída na data local programada.');
-        }
+      // Always enforce the scheduled weekday. Legacy missions without an IANA timezone
+      // fall back to the server's local timezone, as defined by the domain rules.
+      if (!isMissionScheduledForToday(mission, currentTime)) {
+        throw new Error('Esta missão não está programada para hoje.');
       }
+
+      const missionDateKey = getMissionDateKey(mission, currentTime);
+      // The client cannot choose an arbitrary date to bypass the once-per-day ledger rule.
+      if (requestedDateKey !== undefined && requestedDateKey !== missionDateKey) {
+        throw new Error('A missão só pode ser concluída na data local programada.');
+      }
+
       if (!isMissionUnlockedAt(mission, currentTime)) {
         throw new Error(`Esta missão estará disponível às ${mission.scheduledTime}.`);
       }
-      const targetDate = mission.timeZone
-        ? getMissionDateKey(mission, currentTime)
-        : requestedDateKey || getTodayDateKey();
+      const targetDate = missionDateKey;
 
       const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
       if (!child || child.status !== 'active') {
