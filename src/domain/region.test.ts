@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currencyForCountry, getTrustedCountry } from './region.ts';
+import { currencyForCountry, getTrustedCountry, languageForCountry } from './region.ts';
 
 test('geo headers are ignored unless both proxy trust and explicit opt-in are enabled', () => {
   const headers = { 'cf-ipcountry': 'US' };
@@ -28,4 +28,14 @@ test('currency selection uses BRL fallback, EUR country set, and USD for other f
   assert.equal(currencyForCountry('VA'), 'EUR');
   assert.equal(currencyForCountry('US'), 'USD');
   assert.equal(currencyForCountry('CA'), 'USD');
+});
+
+
+test('regional language defaults use Portuguese for Brazil/Portugal and English elsewhere', () => {
+  assert.equal(languageForCountry('BR'), 'pt-BR');
+  assert.equal(languageForCountry('pt'), 'pt-BR');
+  assert.equal(languageForCountry('US'), 'en-US');
+  assert.equal(languageForCountry('CA'), 'en-US');
+  assert.equal(languageForCountry(undefined), undefined);
+  assert.equal(languageForCountry('Brazil'), undefined);
 });
