@@ -218,6 +218,8 @@ export interface FamilySnapshot {
   family: Omit<FamilyAccount, 'passwordHash' | 'parentPinHash' | 'parentPinSalt'>;
   planConfig: PlanConfig;
   stripeConfigured: boolean;
+  /** Whether a Stripe Customer exists for opening the hosted billing portal. */
+  billingPortalAvailable?: boolean;
   children: ChildProfile[];
   missions: Mission[];
   completions: MissionCompletion[];
