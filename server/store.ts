@@ -505,6 +505,16 @@ class PersistentStore {
         );
       }
 
+      const requiredCollections: (keyof DatabaseState)[] = [
+        'families', 'children', 'missions', 'completions', 'transactions',
+        'rewards', 'redemptions', 'sessions', 'passwordResetTokens'
+      ];
+      if (!this.state || !requiredCollections.every((key) => Array.isArray(this.state[key]))) {
+        throw new Error(
+          'O arquivo de dados do Rotina Mágica não possui a estrutura esperada. Inicialização interrompida para preservar os dados.'
+        );
+      }
+
       // Remover famílias-semente conhecidas se um arquivo de desenvolvimento
       // antigo for reutilizado em produção; IDs de contas novas são aleatórios.
       if (process.env.NODE_ENV === 'production') {
