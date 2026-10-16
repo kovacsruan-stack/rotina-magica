@@ -74,6 +74,7 @@ export function isSafeStripeCheckoutUrl(value: unknown): value is string {
     const url = new URL(value);
     return url.protocol === 'https:' &&
       url.hostname === 'checkout.stripe.com' &&
+      (url.port === '' || url.port === '443') &&
       !url.username &&
       !url.password;
   } catch {
@@ -89,6 +90,7 @@ export function isSafeStripePortalUrl(value: unknown): value is string {
     const url = new URL(value);
     return url.protocol === 'https:' &&
       url.hostname === 'billing.stripe.com' &&
+      (url.port === '' || url.port === '443') &&
       !url.username &&
       !url.password;
   } catch {
