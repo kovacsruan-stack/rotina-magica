@@ -28,7 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       # The repository currently does not commit a lockfile, so use npm install rather than npm ci.
       - name: Install dependencies
