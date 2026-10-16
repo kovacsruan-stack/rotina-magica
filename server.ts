@@ -2238,7 +2238,7 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
         }
         reward.costStars = Math.round(cost);
       }
-      const redemptionLimit = (updates as Record<string, unknown>).redemptionLimit;
+      const redemptionLimit = (updates as unknown as Record<string, unknown>).redemptionLimit;
       if (redemptionLimit !== undefined) {
         if (redemptionLimit === null || redemptionLimit === 0) {
           reward.redemptionLimit = undefined;
