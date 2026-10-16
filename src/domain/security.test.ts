@@ -66,6 +66,12 @@ test('sanitizeText remove tags script/HTML e caracteres de controle perigosos', 
   assert.equal(clean.includes('Missão de Estudo!'), true);
 });
 
+test('sanitizeText normaliza limites de tamanho inválidos', () => {
+  assert.equal(sanitizeText('abcdef', 3), 'abc');
+  assert.equal(sanitizeText('abcdef', -1), '');
+  assert.equal(sanitizeText('abcdef', Number.NaN), 'abcdef');
+});
+
 test('validatePasswordStrength exige ao menos 8 caracteres e número/símbolo', () => {
   assert.equal(validatePasswordStrength('fraca').valid, false);
   assert.equal(validatePasswordStrength('oitochar').valid, false); // sem número/símbolo
