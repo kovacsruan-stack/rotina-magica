@@ -90,3 +90,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - A observabilidade ainda é básica: não há métricas, tracing, alertas ou testes de restauração de backup integrados.
 
 - Regras de cabeçalho geográfico e seleção BRL/EUR/USD extraídas para `src/domain/region.ts`, com testes para proxy não confiável, valores malformados e fallback de moeda. A suíte está listada em `npm test`, mas continua sem execução confirmada.
+
+- Webhooks de assinatura guardam o timestamp do último evento aplicado e ignoram eventos antigos ou vinculados a uma assinatura anterior, para reduzir downgrades por entrega fora de ordem. A confirmação do checkout consulta o Stripe diretamente e persiste os IDs da assinatura/cliente para que o portal fique disponível mesmo antes da chegada do webhook. Homologação de eventos fora de ordem continua pendente.
