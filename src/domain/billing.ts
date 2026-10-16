@@ -80,3 +80,18 @@ export function isSafeStripeCheckoutUrl(value: unknown): value is string {
     return false;
   }
 }
+
+
+/** Stripe Customer Portal sessions use Stripe's dedicated billing host. */
+export function isSafeStripePortalUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' &&
+      url.hostname === 'billing.stripe.com' &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+}
