@@ -232,3 +232,5 @@ Configuração antes de homologar recuperação de senha:
 - A seleção regional foi isolada em `src/domain/region.ts`: cabeçalhos só podem definir a moeda com opt-in e proxy confiável, e regras BRL/EUR/USD têm testes dedicados incluídos na suíte `npm test`. A validação real permanece pendente.
 
 - Billing: handlers de webhook passaram a ignorar eventos com timestamp anterior ao último aplicado e eventos de assinatura anterior quando já existe uma assinatura atual identificada. A confirmação do checkout persistirá customer/subscription IDs e um watermark temporal. A lógica tem teste unitário do comparador de timestamps, mas o fluxo completo ainda precisa de Stripe sandbox.
+
+- Permissões: bloqueada a alteração de identidade da família e PIN parental por contas convidadas; somente o titular pode modificar essas configurações. Moeda regional estendida a Andorra, Mónaco, San Marino e Vaticano, com testes unitários.
