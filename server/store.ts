@@ -209,8 +209,13 @@ class ApplicationStore {
         [JSON.stringify(draft)]
       );
       await client.query('COMMIT');
-      this.memoryDb = draft;
-      this.postgresVersion = Number(selected.rows[0].version) + 1;
+      const committedVersion = Number(selected.rows[0].version) + 1;
+      // A refresh may have observed a newer commit from another instance while this
+      // transaction was awaiting COMMIT. Do not roll the local snapshot backward.
+      if (committedVersion >= this.postgresVersion) {
+        this.memoryDb = draft;
+        this.postgresVersion = committedVersion;
+      }
       return result;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
