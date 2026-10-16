@@ -117,3 +117,6 @@
 - A CI ainda falha antes de executar qualquer etapa: a execução #38903400756 terminou com `runner_id: 0` e `steps: []`. O resultado não representa falha de teste do código; é necessário resolver a disponibilidade/configuração do runner para validar testes, lint e build.
 
 - Corrigido também o indicador global de configuração Stripe: agora reconhece Price IDs regionais (BR/EUR/USD), em vez de exigir exclusivamente os dois IDs legados brasileiros. Checkout segue validando separadamente o Price ID da região e do ciclo solicitados.
+
+
+- Continuação após aplicar o Prompt Mestre (16/10/2026): o parser de geolocalização agora percorre todos os valores de cabeçalhos confiáveis duplicados, não apenas o primeiro; foi acrescentado teste para `['XX', 'US']` retornando `US`. Alterações commitadas na branch: `7f09748` (código) e `7d46b7a` (teste). **Não executado:** testes, lint, build e CI continuam sem validação desta alteração; o runner do GitHub permanece o bloqueio conhecido.
