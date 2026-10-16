@@ -136,8 +136,12 @@
     overscroll-behavior-x: contain;
     gap: .5rem;
     padding: .75rem 0 .25rem;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"]::-webkit-scrollbar {
+    display: none;
   }
 
   .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
@@ -277,5 +281,197 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+
+/* Tablet-first refinements for the parent workspace and child navigation. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .min-h-screen > header > div {
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: .75rem;
+  }
+
+  .min-h-screen > header > div > nav[aria-label="Navegação Principal dos Responsáveis"] {
+    display: none;
+  }
+
+  .min-h-screen > header + div {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: clamp(1rem, 3vw, 2rem);
+    gap: 1rem;
+  }
+
+  .min-h-screen > header + div > aside,
+  .min-h-screen > header + div > main {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .min-h-screen > header + div > aside {
+    grid-column: 1 / -1;
+  }
+
+  .min-h-screen > header + div > aside > div {
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.25rem);
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: .5rem;
+    overflow: visible;
+    padding: .85rem 0 .35rem;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
+    min-width: 0;
+    width: 100%;
+    min-height: 48px;
+    white-space: normal;
+    justify-content: flex-start;
+    gap: .65rem;
+    padding: .75rem .9rem;
+    text-align: left;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button > span:first-child {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main {
+    grid-column: 1 / -1;
+  }
+
+  .min-h-screen > header + div > main section,
+  .min-h-screen > header + div > main > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main .grid {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + div > main input,
+  .min-h-screen > header + div > main select,
+  .min-h-screen > header + div > main textarea,
+  .min-h-screen > header + div > main button {
+    min-height: 44px;
+  }
+
+  .min-h-screen > header + div > main table {
+    min-width: 640px;
+  }
+
+  .min-h-screen > header + div > main .overflow-x-auto {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* The child hero can wrap without crushing its star counter or greeting. */
+  .min-h-screen > header + main {
+    min-width: 0;
+    padding-inline: clamp(1rem, 3vw, 2rem);
+  }
+
+  .min-h-screen > header + main > section {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + main > section > div {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .mascot-guide {
+    align-items: flex-start;
+  }
+
+  .mascot-guide p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.mascot-float {
+  animation: rotina-mascot-float 3.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes rotina-mascot-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-2deg); }
+}
+
+
+/* Final tablet QA guardrails: flexible dashboard toolbars and long labels. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .min-h-screen > header + div > main .flex.items-center.justify-between,
+  .min-h-screen > header + div > main .flex.items-start.justify-between {
+    flex-wrap: wrap;
+    row-gap: .75rem;
+  }
+
+  .min-h-screen > header + div > main [class*="col-span-"] {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + div > main h1,
+  .min-h-screen > header + div > main h2,
+  .min-h-screen > header + div > main h3 {
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main table button,
+  .min-h-screen > header + div > aside nav button {
+    white-space: normal;
+  }
+
+  .min-h-screen > header + div > main section .grid > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button > span:first-child {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main .flex.items-center.justify-between,
+  .min-h-screen > header + div > main .flex.items-start.justify-between {
+    flex-wrap: wrap;
+  }
+
+  .min-h-screen > header + div > main table {
+    min-width: 620px;
   }
 }

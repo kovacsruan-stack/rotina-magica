@@ -63,6 +63,11 @@ test('calculateChildStarBalance calcula saldo exato por criança e família sem 
     { ...transactions[0], id: 'tx-infinity', amount: Number.POSITIVE_INFINITY }
   ] as StarTransaction[];
   assert.equal(calculateChildStarBalance(malformedTransactions, 'child-1', 'fam-1'), 10);
+  assert.equal(calculateChildStarBalance([...transactions, { ...transactions[0], id: 'tx-fraction', amount: 0.5 }], 'child-1', 'fam-1'), 10);
+  assert.equal(calculateChildStarBalance([
+    { ...transactions[0], id: 'tx-huge-a', amount: Number.MAX_SAFE_INTEGER },
+    { ...transactions[0], id: 'tx-huge-b', amount: Number.MAX_SAFE_INTEGER }
+  ], 'child-1', 'fam-1'), 0);
 });
 
 test('hasDuplicateCompletionForDate impede estrelas duplicadas na mesma data e permite reenvio após rejeição', () => {
@@ -202,6 +207,34 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
     currentBalance: 100
   });
   assert.equal(wrongFamily.allowed, false);
+
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionsCount: Number.NaN }, child, familyId: 'fam-1', currentBalance: 100
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: Number.POSITIVE_INFINITY }, child, familyId: 'fam-1', currentBalance: 100
+  }).allowed, false);
+
+  // Dados numéricos inválidos nunca podem autorizar um débito de estrelas.
+  for (const invalidCost of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const result = validateRewardRedemptionRequest({
+      reward: { ...reward, costStars: invalidCost },
+      child,
+      familyId: 'fam-1',
+      currentBalance: Number.MAX_SAFE_INTEGER
+    });
+    assert.equal(result.allowed, false, `costStars=${invalidCost} should be rejected`);
+  }
+
+  for (const invalidBalance of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const result = validateRewardRedemptionRequest({
+      reward,
+      child,
+      familyId: 'fam-1',
+      currentBalance: invalidBalance
+    });
+    assert.equal(result.allowed, false, `currentBalance=${invalidBalance} should be rejected`);
+  }
 });
 
 test('evaluateRedemptionTransition estorna estrelas apenas ao recusar ou cancelar resgate pendente/aprovado', () => {

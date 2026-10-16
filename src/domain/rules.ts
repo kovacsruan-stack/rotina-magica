@@ -23,10 +23,12 @@ export function calculateChildStarBalance(
 ): number {
   const rawTotal = transactions
     .filter(
-      (tx) => tx.familyId === familyId && tx.childId === childId && Number.isFinite(tx.amount)
+      (tx) => tx.familyId === familyId && tx.childId === childId && Number.isSafeInteger(tx.amount)
     )
     .reduce((acc, tx) => acc + tx.amount, 0);
-  return Math.max(0, rawTotal);
+  // Safe individual amounts can still overflow when accumulated. Never expose
+  // Infinity or an imprecise balance to authorize a reward redemption.
+  return Number.isSafeInteger(rawTotal) ? Math.max(0, rawTotal) : 0;
 }
 
 /**
@@ -148,16 +150,29 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'Esta recompensa não está atribuída a este perfil.' };
   }
 
-  if (
-    typeof reward.redemptionLimit === 'number' &&
-    reward.redemptionLimit > 0 &&
-    reward.redemptionsCount >= reward.redemptionLimit
-  ) {
+  if (!Number.isSafeInteger(reward.redemptionsCount) || reward.redemptionsCount < 0) {
+    return { allowed: false, reason: 'Contagem de resgates inválida.' };
+  }
+
+  if (reward.redemptionLimit !== undefined &&
+      (!Number.isSafeInteger(reward.redemptionLimit) || reward.redemptionLimit < 0)) {
+    return { allowed: false, reason: 'Limite de resgates inválido.' };
+  }
+
+  if (typeof reward.redemptionLimit === 'number' &&
+      reward.redemptionLimit > 0 &&
+      reward.redemptionsCount >= reward.redemptionLimit) {
     return { allowed: false, reason: 'O limite de resgates desta recompensa já foi atingido.' };
   }
 
-  if (reward.costStars <= 0) {
+  // Estrelas são unidades inteiras. Rejeitar NaN/Infinity e frações antes de
+  // qualquer débito evita que dados malformados contaminem o ledger.
+  if (!Number.isSafeInteger(reward.costStars) || reward.costStars <= 0) {
     return { allowed: false, reason: 'Custo em estrelas inválido.' };
+  }
+
+  if (!Number.isSafeInteger(currentBalance) || currentBalance < 0) {
+    return { allowed: false, reason: 'Saldo de estrelas inválido.' };
   }
 
   if (currentBalance < reward.costStars) {

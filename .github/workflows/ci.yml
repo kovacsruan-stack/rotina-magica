@@ -1,13 +1,9 @@
 name: CI
 
+# Manual-only while the repository has no Actions budget.
+# Do not spend hosted runner minutes on pushes or PR updates.
 on:
-  push:
-    branches:
-      - main
-      - migration/full-project-from-google-studio
-  pull_request:
-    branches:
-      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -29,6 +25,8 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Audit production and development dependencies
+        run: npm audit --audit-level=high
       - name: Run domain and security tests
         run: npm test
       - name: TypeScript validation

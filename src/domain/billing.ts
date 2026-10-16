@@ -74,6 +74,7 @@ export function isSafeStripeCheckoutUrl(value: unknown): value is string {
     const url = new URL(value);
     return url.protocol === 'https:' &&
       url.hostname === 'checkout.stripe.com' &&
+      (url.port === '' || url.port === '443') &&
       !url.username &&
       !url.password;
   } catch {
@@ -89,9 +90,35 @@ export function isSafeStripePortalUrl(value: unknown): value is string {
     const url = new URL(value);
     return url.protocol === 'https:' &&
       url.hostname === 'billing.stripe.com' &&
+      (url.port === '' || url.port === '443') &&
       !url.username &&
       !url.password;
   } catch {
     return false;
   }
+}
+
+/**
+ * Resolve a family for a signed Stripe event without allowing metadata to
+ * override an existing Stripe customer association. If both identifiers are
+ * present, they must point to the same family.
+ */
+export function resolveStripeWebhookFamily<T extends { id: string; stripeCustomerId?: string | null }>(
+  families: T[],
+  metadataFamilyId: unknown,
+  customerId: unknown
+): T | undefined {
+  const familyId = typeof metadataFamilyId === 'string' && metadataFamilyId.length > 0
+    ? metadataFamilyId
+    : undefined;
+  const stripeCustomerId = typeof customerId === 'string' && customerId.length > 0
+    ? customerId
+    : undefined;
+
+  if (stripeCustomerId) {
+    const byCustomer = families.find((family) => family.stripeCustomerId === stripeCustomerId);
+    if (!byCustomer) return undefined;
+    return familyId && byCustomer.id !== familyId ? undefined : byCustomer;
+  }
+  return familyId ? families.find((family) => family.id === familyId) : undefined;
 }

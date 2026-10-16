@@ -7,6 +7,7 @@ import {
   FileText,
   Gift,
   History,
+  ImagePlus,
   ListChecks,
   LogOut,
   Plus,
@@ -40,6 +41,69 @@ import {
 import { AVATAR_OPTIONS, MascotAvatar } from './MascotAvatar';
 import { DynamicIcon, MISSION_ICON_OPTIONS, REWARD_ICON_OPTIONS } from './MissionIcon';
 
+const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 174_000;
+
+function optimizeChildPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      reject(new Error('Escolha uma foto JPG, PNG ou WebP.'));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      reject(new Error('A foto original deve ter até 8 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      if (image.naturalWidth < 1 || image.naturalHeight < 1) {
+        reject(new Error('A imagem escolhida não tem dimensões válidas.'));
+        return;
+      }
+      const maxDimension = 360;
+      const ratio = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Não foi possível processar a foto neste dispositivo.'));
+        return;
+      }
+      try {
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      } catch {
+        reject(new Error('Não foi possível processar a foto neste dispositivo.'));
+        return;
+      }
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Não foi possível otimizar a foto.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Não foi possível ler a foto.'));
+        reader.onload = () => {
+          const result = reader.result;
+          if (typeof result !== 'string' || result.length > MAX_CHILD_PHOTO_DATA_URL_LENGTH) {
+            reject(new Error('A foto ficou grande mesmo após a otimização. Escolha outra imagem mais simples.'));
+            return;
+          }
+          resolve(result);
+        };
+        reader.readAsDataURL(blob);
+      }, 'image/jpeg', 0.76);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Não foi possível abrir essa imagem. Escolha outro arquivo.'));
+    };
+    image.src = objectUrl;
+  });
+}
+
 export type ParentTab =
   | 'overview'
   | 'children'
@@ -60,6 +124,7 @@ interface ParentDashboardProps {
     name: string;
     birthDate?: string;
     avatarId: AvatarId;
+    photoDataUrl?: string;
   }) => Promise<void>;
   onUpdateChild: (childId: string, updates: Partial<ChildProfile>) => Promise<void>;
   onCreateMission: (data: {
@@ -150,6 +215,8 @@ export function ParentDashboard({
   const [childName, setChildName] = useState('');
   const [childBirthDate, setChildBirthDate] = useState('');
   const [childAvatar, setChildAvatar] = useState<AvatarId>('fox');
+  const [childPhotoDataUrl, setChildPhotoDataUrl] = useState('');
+  const [photoProcessing, setPhotoProcessing] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
 
   // Estado do formulário de Missão
@@ -297,7 +364,8 @@ export function ParentDashboard({
         await onUpdateChild(editingChildId, {
           name: childName,
           birthDate: childBirthDate || undefined,
-          avatarId: childAvatar
+          avatarId: childAvatar,
+          photoDataUrl: childPhotoDataUrl
         });
         setBannerSuccess('Perfil infantil atualizado com sucesso.');
         setEditingChildId(null);
@@ -305,12 +373,14 @@ export function ParentDashboard({
         await onCreateChild({
           name: childName,
           birthDate: childBirthDate || undefined,
-          avatarId: childAvatar
+          avatarId: childAvatar,
+          photoDataUrl: childPhotoDataUrl || undefined
         });
         setBannerSuccess('Novo perfil infantil cadastrado com sucesso.');
       }
       setChildName('');
       setChildBirthDate('');
+      setChildPhotoDataUrl('');
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Erro ao salvar perfil infantil.');
     }
@@ -393,7 +463,7 @@ export function ParentDashboard({
             <select id="parent-language" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
           </div>
           <nav
-            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
+            className="hidden xl:flex items-center gap-4 2xl:gap-6 text-sm font-medium text-slate-600"
             aria-label="Navegação Principal dos Responsáveis"
           >
             <button
@@ -459,7 +529,7 @@ export function ParentDashboard({
               onClick={() => onEnterChildMode(activeChildren[0]?.id)}
               className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Abrir Modo Criança
+              {isEnglish ? 'Open Child Mode' : 'Abrir Modo Criança'}
             </button>
           </div>
         </div>
@@ -471,18 +541,18 @@ export function ParentDashboard({
         <aside className="lg:col-span-3 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div>
-              <p className="text-xs text-slate-500">Conta Familiar</p>
+              <p className="text-xs text-slate-500">{isEnglish ? 'Family Account' : 'Conta Familiar'}</p>
               <h2 className="text-base font-bold text-slate-900 truncate">
                 {snapshot.family.familyName}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 truncate">
-                Responsável: {snapshot.family.guardianName}
+                {isEnglish ? 'Guardian:' : 'Responsável:'} {snapshot.family.guardianName}
               </p>
             </div>
 
             <div className="pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span>Plano atual</span>
+                <span>{isEnglish ? 'Current plan' : 'Plano atual'}</span>
                 <span className="font-semibold text-slate-900">
                   {snapshot.planConfig.name}
                 </span>
@@ -513,7 +583,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Sparkles className="w-4 h-4" />
-                  Resumo e Aprovações
+                  {isEnglish ? 'Overview & Approvals' : 'Resumo e Aprovações'}
                 </span>
                 {(pendingCompletions.length > 0 || pendingRedemptions.length > 0) && (
                   <span className="tabular-nums">
@@ -565,7 +635,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Gift className="w-4 h-4" />
-                  Recompensas e Resgates
+                  {isEnglish ? 'Rewards & Redemptions' : 'Recompensas e Resgates'}
                 </span>
                 <span className="tabular-nums">{snapshot.rewards.length}</span>
               </button>
@@ -581,7 +651,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <History className="w-4 h-4" />
-                  Extrato de Estrelas
+                  {isEnglish ? 'Star Ledger' : 'Extrato de Estrelas'}
                 </span>
                 <span className="tabular-nums">{snapshot.transactions.length}</span>
               </button>
@@ -597,7 +667,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Crown className="w-4 h-4" />
-                  Plano e Assinatura
+                  {isEnglish ? 'Plan & Subscription' : 'Plano e Assinatura'}
                 </span>
               </button>
 
@@ -612,7 +682,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Settings className="w-4 h-4" />
-                  Segurança e Privacidade
+                  {isEnglish ? 'Security & Privacy' : 'Segurança e Privacidade'}
                 </span>
               </button>
             </nav>
@@ -624,7 +694,7 @@ export function ParentDashboard({
                 className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Encerrar Sessão
+                {isEnglish ? 'Log out' : 'Encerrar Sessão'}
               </button>
             </div>
           </div>
@@ -669,16 +739,52 @@ export function ParentDashboard({
           ================================================================== */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 font-display">
-                    Painel dos Responsáveis
-                  </h1>
-                  <p className="text-sm text-slate-600">
-                    Acompanhe as missões concluídas, aprove estrelas e gerencie os resgates da família.
-                  </p>
+              <section className="parent-dashboard-hero overflow-hidden rounded-3xl bg-slate-900 p-4 sm:p-6 lg:p-7 text-white shadow-lg shadow-slate-900/10">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+                  <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+                    <div className="mt-0.5 flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950">
+                      <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em] text-amber-300">
+                        {isEnglish ? 'Parent & Guardian Area' : 'Área dos Pais e Responsáveis'}
+                      </p>
+                      <h1 className="mt-1 text-xl sm:text-2xl font-bold leading-tight font-display text-white">
+                        {isEnglish ? 'Manage your family routine' : 'Gerencie a rotina da sua família'}
+                      </h1>
+                      <p className="mt-1.5 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
+                        {isEnglish
+                          ? 'Review completed missions, approve stars and manage rewards in one place.'
+                          : 'Revise tarefas concluídas, aprove estrelas e acompanhe os resgates em um só lugar.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+                    <div className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-amber-200">
+                      <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{snapshot.planConfig.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange('plans')}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    >
+                      <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {snapshot.family.planTier === 'premium'
+                        ? (isEnglish ? 'Manage plan' : 'Gerenciar plano')
+                        : (isEnglish ? 'Explore Premium' : 'Conhecer Premium')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={activeChildren.length === 0}
+                      onClick={() => onEnterChildMode(activeChildren[0]?.id)}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isEnglish ? 'Open Child Mode' : 'Voltar ao Modo Criança'}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </section>
 
               {/* 4 Indicadores Reais Persistidos */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -754,7 +860,7 @@ export function ParentDashboard({
                           className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                         >
                           <div className="flex items-center gap-3">
-                            {child && <MascotAvatar avatarId={child.avatarId} size="sm" />}
+                            {child && <MascotAvatar avatarId={child.avatarId} size="sm" photoDataUrl={child.photoDataUrl} />}
                             <div>
                               <p className="text-sm font-bold text-slate-900">
                                 {mission ? mission.title : 'Missão'}
@@ -844,7 +950,7 @@ export function ParentDashboard({
                         className="border border-slate-200 rounded-2xl p-5 flex items-center justify-between gap-4"
                       >
                         <div className="flex items-center gap-4">
-                          <MascotAvatar avatarId={child.avatarId} size="lg" />
+                          <MascotAvatar avatarId={child.avatarId} size="lg" photoDataUrl={child.photoDataUrl} />
                           <div>
                             <h3 className="text-base font-bold text-slate-900">{child.name}</h3>
                             <p className="text-xs text-slate-500 tabular-nums mt-0.5">
@@ -951,6 +1057,55 @@ export function ParentDashboard({
                   </div>
                 </div>
 
+                <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 p-4 sm:p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <MascotAvatar avatarId={childAvatar} size="xl" photoDataUrl={childPhotoDataUrl || undefined} className="shadow-sm" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div>
+                        <label htmlFor="child-photo-input" className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                          <ImagePlus className="w-4 h-4 text-amber-600" />
+                          Foto da criança (opcional)
+                        </label>
+                        <p className="text-xs text-slate-600 mt-1">
+                          A foto aparece no perfil e no modo criança. Apenas o responsável deve enviar uma foto autorizada; ela é opcional, fica nos dados da família e pode ser removida a qualquer momento.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          id="child-photo-input"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={async (event) => {
+                            const file = event.currentTarget.files?.[0];
+                            event.currentTarget.value = '';
+                            if (!file) return;
+                            setPhotoProcessing(true);
+                            clearFeedback();
+                            try {
+                              setChildPhotoDataUrl(await optimizeChildPhoto(file));
+                              setBannerSuccess('Foto otimizada. Salve o perfil para aplicar a alteração.');
+                            } catch (err) {
+                              setBannerError(err instanceof Error ? err.message : 'Não foi possível processar a foto.');
+                            } finally {
+                              setPhotoProcessing(false);
+                            }
+                          }}
+                          disabled={photoProcessing}
+                          className="block w-full min-w-0 max-w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-800 hover:file:bg-amber-100"
+                        />
+                        {childPhotoDataUrl && (
+                          <button type="button" onClick={() => setChildPhotoDataUrl('')} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                            Remover foto
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        JPG, PNG ou WebP. A imagem será redimensionada para manter o app leve; evite fotos que mostrem dados pessoais ao fundo.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <span className="block text-xs font-semibold text-slate-700 mb-2">
                     Escolha o Mascote Companheiro
@@ -980,9 +1135,12 @@ export function ParentDashboard({
                 <div className="flex items-center gap-3">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+                    disabled={photoProcessing}
+                    className="min-h-11 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
                   >
-                    {editingChildId ? 'Salvar Alterações' : 'Cadastrar Perfil Infantil'}
+                    {photoProcessing
+                      ? 'Processando foto…'
+                      : editingChildId ? 'Salvar Alterações' : 'Cadastrar Perfil Infantil'}
                   </button>
                   {editingChildId && (
                     <button
@@ -991,6 +1149,8 @@ export function ParentDashboard({
                         setEditingChildId(null);
                         setChildName('');
                         setChildBirthDate('');
+                        setChildPhotoDataUrl('');
+                        setChildAvatar('fox');
                       }}
                       className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                     >
@@ -1018,7 +1178,7 @@ export function ParentDashboard({
                         className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
                         <div className="flex items-center gap-4">
-                          <MascotAvatar avatarId={child.avatarId} size="md" />
+                          <MascotAvatar avatarId={child.avatarId} size="md" photoDataUrl={child.photoDataUrl} />
                           <div>
                             <p className="text-sm font-bold text-slate-900">{child.name}</p>
                             <p className="text-xs text-slate-500 tabular-nums">
@@ -1037,6 +1197,7 @@ export function ParentDashboard({
                               setChildName(child.name);
                               setChildBirthDate(child.birthDate || '');
                               setChildAvatar(child.avatarId);
+                              setChildPhotoDataUrl(child.photoDataUrl || '');
                             }}
                             className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >

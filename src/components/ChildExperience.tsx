@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Gift, Sparkles, Star, Lock, Clock } from 'lucide-react';
+import { CheckCircle2, Gift, Sparkles, Star, Lock, Clock, Volume2 } from 'lucide-react';
 import {
   ChildProfile,
   FamilySnapshot,
@@ -12,6 +12,7 @@ import {
   translateRedemptionStatus
 } from '../domain/rules';
 import { MascotAvatar } from './MascotAvatar';
+import { MascotCompanion } from './MascotCompanion';
 import { DynamicIcon } from './MissionIcon';
 
 interface ChildExperienceProps {
@@ -46,6 +47,57 @@ export function ChildExperience({
   const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [speakingMissionId, setSpeakingMissionId] = useState<string | null>(null);
+
+  const stopMissionSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMissionId(null);
+  };
+
+  useEffect(() => () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  useEffect(() => {
+    stopMissionSpeech();
+    // Stop narration when changing child, language or the active section.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubTab, currentChild?.id, language]);
+
+  const handleRequestParentExit = () => {
+    stopMissionSpeech();
+    onRequestParentExit();
+  };
+
+  const speakMission = (mission: Mission) => {
+    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      setFeedbackError(isEnglish
+        ? 'Audio reading is not supported by this browser. Try a recent version of Chrome, Edge or Safari.'
+        : 'A leitura em voz alta não está disponível neste navegador. Tente uma versão recente do Chrome, Edge ou Safari.');
+      return;
+    }
+    if (speakingMissionId === mission.id) {
+      window.speechSynthesis.cancel();
+      setSpeakingMissionId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const text = [mission.title, mission.description, isEnglish ? `Earn ${mission.starsReward} stars.` : `Vale ${mission.starsReward} estrelas.`]
+      .filter(Boolean).join('. ');
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = isEnglish ? 'en-US' : 'pt-BR';
+    utterance.rate = 0.86;
+    utterance.pitch = 1.08;
+    utterance.onstart = () => setSpeakingMissionId(mission.id);
+    utterance.onend = () => setSpeakingMissionId(null);
+    utterance.onerror = () => setSpeakingMissionId(null);
+    window.speechSynthesis.speak(utterance);
+    setFeedbackError(null);
+  };
 
   if (!currentChild) {
     return (
@@ -58,7 +110,7 @@ export function ChildExperience({
           </p>
           <button
             type="button"
-            onClick={onRequestParentExit}
+            onClick={handleRequestParentExit}
             className="px-5 py-3 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 transition-colors"
           >
             {isEnglish ? "Back to Parent Dashboard" : "Voltar ao Painel dos Responsáveis"}
@@ -95,7 +147,7 @@ export function ChildExperience({
   const progressPercentage =
     todaysMissions.length > 0
       ? Math.round((completedOrPendingCount / todaysMissions.length) * 100)
-      : 100;
+      : 0;
 
   const availableRewards: Reward[] = snapshot.rewards.filter(
     (r) =>
@@ -108,6 +160,7 @@ export function ChildExperience({
   );
 
   const handleComplete = async (mission: Mission) => {
+    stopMissionSpeech();
     setFeedbackError(null);
     setSubmittingId(mission.id);
     try {
@@ -144,7 +197,9 @@ export function ChildExperience({
   };
 
   const encouragementMessage =
-    progressPercentage === 100
+    todaysMissions.length === 0
+      ? (isEnglish ? 'You have no missions planned for today. Enjoy your free time or ask a grown-up to add a fun mission!' : 'Hoje você não tem missões programadas. Aproveite seu tempo livre ou peça a um responsável uma nova tarefa divertida!')
+      : progressPercentage === 100
       ? (isEnglish ? 'Wow! You completed all of today’s missions! Amazing!' : 'Uau! Você completou todas as missões do dia! Que orgulho!')
       : progressPercentage >= 50
       ? (isEnglish ? 'You’re more than halfway through today’s missions! Keep shining!' : 'Você já passou da metade das missões de hoje! Continue brilhando!')
@@ -161,7 +216,7 @@ export function ChildExperience({
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label={isEnglish ? "Child Navigation" : "Navegação da Criança"}>
+          <nav className="hidden lg:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label={isEnglish ? "Child Navigation" : "Navegação da Criança"}>
             <button
               type="button"
               onClick={() => setActiveSubTab('missions')}
@@ -171,7 +226,7 @@ export function ChildExperience({
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              Minhas Missões ({todaysMissions.length})
+              {isEnglish ? `My Missions (${todaysMissions.length})` : `Minhas Missões (${todaysMissions.length})`}
             </button>
             <button
               type="button"
@@ -182,7 +237,7 @@ export function ChildExperience({
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              Baú de Recompensas ({availableRewards.length})
+              {isEnglish ? `Reward Chest (${availableRewards.length})` : `Baú de Recompensas (${availableRewards.length})`}
             </button>
           </nav>
 
@@ -191,11 +246,11 @@ export function ChildExperience({
             <select id="child-language-main" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
             <button
               type="button"
-              onClick={onRequestParentExit}
+              onClick={handleRequestParentExit}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
             >
               <Lock className="w-3.5 h-3.5" />
-              Área dos Pais
+              {isEnglish ? 'Parent Area' : 'Área dos Pais'}
             </button>
           </div>
         </div>
@@ -203,7 +258,7 @@ export function ChildExperience({
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
         {/* Seletor de Abas Mobile (visível em celulares, toque >= 44px) */}
-        <div className="grid grid-cols-2 gap-2 md:hidden bg-amber-50/90 p-1.5 rounded-2xl border border-amber-200/70">
+        <div className="grid grid-cols-2 gap-2 lg:hidden bg-amber-50/90 p-1.5 rounded-2xl border border-amber-200/70">
           <button
             type="button"
             onClick={() => setActiveSubTab('missions')}
@@ -213,7 +268,7 @@ export function ChildExperience({
                 : 'text-slate-700'
             }`}
           >
-            Missões ({todaysMissions.length})
+            {isEnglish ? `Missions (${todaysMissions.length})` : `Missões (${todaysMissions.length})`}
           </button>
           <button
             type="button"
@@ -224,7 +279,7 @@ export function ChildExperience({
                 : 'text-slate-700'
             }`}
           >
-            Recompensas ({availableRewards.length})
+            {isEnglish ? `Rewards (${availableRewards.length})` : `Recompensas (${availableRewards.length})`}
           </button>
         </div>
 
@@ -243,7 +298,7 @@ export function ChildExperience({
                     : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                 }`}
               >
-                <MascotAvatar avatarId={child.avatarId} size="sm" />
+                <MascotAvatar avatarId={child.avatarId} size="sm" photoDataUrl={child.photoDataUrl} />
                 <span>{child.name}</span>
               </button>
             ))}
@@ -252,15 +307,15 @@ export function ChildExperience({
 
         {/* Hero Infantil de Saudação, Saldo de Estrelas e Barra de Progresso */}
         <section className="bg-white border border-amber-200/80 rounded-3xl p-5 sm:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
             <div className="flex items-center gap-4 sm:gap-5">
-              <MascotAvatar avatarId={currentChild.avatarId} size="xl" />
+              <MascotAvatar avatarId={currentChild.avatarId} size="xl" photoDataUrl={currentChild.photoDataUrl} />
               <div>
                 <p className="text-xs font-semibold text-amber-700 mb-1">
-                  Olá, explorador(a) das estrelas!
+                  {isEnglish ? 'Hello, star explorer!' : 'Olá, explorador(a) das estrelas!'}
                 </p>
                 <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">
-                  Dia Mágico de {currentChild.name}
+                  {isEnglish ? `${currentChild.name}'s Magic Day` : `Dia Mágico de ${currentChild.name}`}
                 </h1>
                 <p className="text-sm text-slate-600 mt-1">{encouragementMessage}</p>
               </div>
@@ -287,19 +342,69 @@ export function ChildExperience({
           <div className="mt-6 pt-5 border-t border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs sm:text-sm font-semibold mb-2">
               <span className="text-slate-700">
-                Progresso das missões de hoje
+                {isEnglish ? "Today's mission progress" : 'Progresso das missões de hoje'}
               </span>
               <span className="text-slate-900 tabular-nums">
-                {completedOrPendingCount} de {todaysMissions.length} concluídas ({progressPercentage}%)
+                {isEnglish ? `${completedOrPendingCount} of ${todaysMissions.length} complete (${progressPercentage}%)` : `${completedOrPendingCount} de ${todaysMissions.length} concluídas (${progressPercentage}%)`}
               </span>
             </div>
-            <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="w-full h-4 bg-slate-100 rounded-full overflow-hidden"
+              role="progressbar"
+              aria-label={isEnglish ? "Today's mission progress" : "Progresso das missões de hoje"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPercentage}
+            >
               <div
                 className="h-full bg-emerald-500 transition-transform duration-200 origin-left"
                 style={{ transform: `scaleX(${progressPercentage / 100})` }}
               />
             </div>
           </div>
+        </section>
+
+        {/* Lumi: mascote 2D com expressão contextual e leitura de incentivo. */}
+        <section className="mascot-guide flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 sm:p-5">
+          <MascotCompanion
+            mood={progressPercentage === 100 ? 'celebrate' : progressPercentage > 0 ? 'encourage' : 'happy'}
+            className="mascot-float mx-auto sm:mx-0 h-28 w-24 sm:h-32 sm:w-28 shrink-0 overflow-visible"
+          />
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <p className="text-base font-extrabold text-slate-900">{isEnglish ? 'I’m Lumi, your routine buddy!' : 'Oi! Eu sou a Lumi, sua amiga das rotinas!'}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{encouragementMessage}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{isEnglish ? 'Tap “Listen to task” on any card and I’ll read it for you.' : 'Toque em “Ouvir tarefa” em qualquer cartão e a Lumi vai ler para você.'}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+                setFeedbackError(isEnglish
+                  ? 'Audio reading is not supported by this browser.'
+                  : 'A leitura em voz alta não está disponível neste navegador.');
+                return;
+              }
+              if (speakingMissionId === 'encouragement') {
+                stopMissionSpeech();
+                return;
+              }
+              window.speechSynthesis.cancel();
+              const utterance = new SpeechSynthesisUtterance(encouragementMessage);
+              utterance.lang = isEnglish ? 'en-US' : 'pt-BR';
+              utterance.rate = 0.86;
+              utterance.pitch = 1.08;
+              utterance.onstart = () => setSpeakingMissionId('encouragement');
+              utterance.onend = () => setSpeakingMissionId(null);
+              utterance.onerror = () => setSpeakingMissionId(null);
+              window.speechSynthesis.speak(utterance);
+              setFeedbackError(null);
+            }}
+            aria-label={speakingMissionId === 'encouragement' ? (isEnglish ? 'Stop Lumi narration' : 'Parar fala da Lumi') : (isEnglish ? 'Listen to Lumi' : 'Ouvir a Lumi')}
+            className="inline-flex min-h-11 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+          >
+            <Volume2 className="h-5 w-5" aria-hidden="true" />
+            {speakingMissionId === 'encouragement' ? (isEnglish ? 'Stop audio' : 'Parar áudio') : (isEnglish ? 'Listen to Lumi' : 'Ouvir a Lumi')}
+          </button>
         </section>
 
         {/* Feedback de celebração ou aviso */}
@@ -317,7 +422,7 @@ export function ChildExperience({
               onClick={() => setCelebrationMessage(null)}
               className="px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
             >
-              Entendi!
+              {isEnglish ? 'Got it!' : 'Entendi!'}
             </button>
           </div>
         )}
@@ -333,7 +438,7 @@ export function ChildExperience({
               onClick={() => setFeedbackError(null)}
               className="text-xs font-semibold underline ml-4 whitespace-nowrap"
             >
-              Fechar
+              {isEnglish ? 'Close' : 'Fechar'}
             </button>
           </div>
         )}
@@ -346,17 +451,17 @@ export function ChildExperience({
                 {isEnglish ? "Today’s Missions" : "Missões de Hoje"}
               </h2>
               <span className="text-xs text-slate-500">
-                Toque em &ldquo;Concluir Missão&rdquo; quando terminar cada tarefa
+                {isEnglish ? 'Tap “Complete mission” after you finish a task' : 'Toque em “Concluir missão” quando terminar a tarefa'}
               </span>
             </div>
 
             {todaysMissions.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
                 <p className="text-base font-semibold text-slate-800">
-                  Nenhuma missão programada para hoje!
+                  {isEnglish ? 'No missions scheduled for today!' : 'Nenhuma missão programada para hoje!'}
                 </p>
                 <p className="text-sm text-slate-500 mt-1">
-                  Aproveite para brincar ou peça aos seus responsáveis para criar novas missões.
+                  {isEnglish ? 'Enjoy some playtime, or ask your parent to add a new mission.' : 'Aproveite para brincar ou peça aos seus responsáveis para criar novas missões.'}
                 </p>
               </div>
             ) : (
@@ -403,7 +508,7 @@ export function ChildExperience({
                             )}
                             <span aria-hidden="true">·</span>
                             <span className="font-semibold text-amber-700 tabular-nums">
-                              +{mission.starsReward} estrelas
+                              +{mission.starsReward} {isEnglish ? 'stars' : 'estrelas'}
                             </span>
                           </div>
 
@@ -415,6 +520,20 @@ export function ChildExperience({
                               {mission.description}
                             </p>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => speakMission(mission)}
+                            aria-label={speakingMissionId === mission.id
+                              ? (isEnglish ? `Stop reading mission ${mission.title}` : `Parar leitura da missão ${mission.title}`)
+                              : (isEnglish ? `Listen to mission ${mission.title}` : `Ouvir a tarefa ${mission.title}`)}
+                            aria-pressed={speakingMissionId === mission.id}
+                            className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                          >
+                            <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            {speakingMissionId === mission.id
+                              ? (isEnglish ? 'Stop audio' : 'Parar áudio')
+                              : (isEnglish ? 'Listen to task' : 'Ouvir tarefa')}
+                          </button>
                         </div>
                       </div>
 
@@ -434,13 +553,14 @@ export function ChildExperience({
                             type="button"
                             disabled={submittingId === mission.id}
                             onClick={() => handleComplete(mission)}
+                            aria-label={isEnglish ? `Complete mission: ${mission.title}` : `Concluir missão: ${mission.title}`}
                             className="w-full min-h-[48px] rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 px-4 transition-all cursor-pointer disabled:opacity-50"
                           >
                             <CheckCircle2 className="w-5 h-5 text-amber-400 shrink-0" />
                             <span>
                               {submittingId === mission.id
-                                ? 'Registrando...'
-                                : `${isEnglish ? "Complete mission" : "Concluir Missão"}: ${mission.title}`}
+                                ? (isEnglish ? 'Saving…' : 'Salvando…')
+                                : (isEnglish ? 'Complete mission' : 'Concluir missão')}
                             </span>
                           </button>
                         )}
@@ -461,7 +581,7 @@ export function ChildExperience({
                 {isEnglish ? "Reward Chest" : "Baú de Recompensas"}
               </h2>
               <p className="text-sm text-slate-600 mt-0.5">
-                Troque suas estrelas conquistadas por momentos especiais em família!
+                {isEnglish ? 'Trade your stars for special moments with your family!' : 'Troque suas estrelas conquistadas por momentos especiais em família!'}
               </p>
             </div>
 
@@ -485,13 +605,13 @@ export function ChildExperience({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
                           <span className="font-semibold text-amber-800 tabular-nums">
-                            Custo: {reward.costStars} estrelas
+                            {isEnglish ? 'Cost' : 'Custo'}: {reward.costStars} {isEnglish ? 'stars' : 'estrelas'}
                           </span>
                           {reward.redemptionLimit && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="tabular-nums">
-                                Restam {Math.max(0, reward.redemptionLimit - reward.redemptionsCount)}
+                                {isEnglish ? 'Left' : 'Restam'} {Math.max(0, reward.redemptionLimit - reward.redemptionsCount)}
                               </span>
                             </>
                           )}

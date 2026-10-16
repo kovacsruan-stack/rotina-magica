@@ -25,6 +25,7 @@ CREATE TABLE child_profiles (
   family_id UUID NOT NULL REFERENCES families(id) ON DELETE CASCADE,
   name VARCHAR(80) NOT NULL,
   birth_date DATE,
+  photo_data_url TEXT CHECK (photo_data_url IS NULL OR length(photo_data_url) <= 174000), -- Optional; use private object storage at scale.
   avatar_id VARCHAR(30) NOT NULL DEFAULT 'fox',
   theme_color VARCHAR(30) NOT NULL DEFAULT 'amber',
   status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),

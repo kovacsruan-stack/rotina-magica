@@ -5,9 +5,11 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { dbStore } from './server/store.ts';
+import { getCountryFromRequestHeaders, getTrustedCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId } from './src/domain/region-pricing.ts';
 import {
   AvatarId,
   ChildProfile,
+  DAYS_OF_WEEK,
   DayOfWeek,
   FamilySnapshot,
   Mission,
@@ -32,6 +34,7 @@ import {
   isValidCalendarDateKey,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
+import { validateChildPhotoDataUrl } from './src/domain/child-profile.ts';
 import {
   buildRateLimitKeys,
   generatePasswordResetToken,
@@ -50,6 +53,7 @@ import {
   isSafeStripeReturnUrl,
   isStripeTestSecret,
   isValidStripeIdempotencyKey,
+  resolveStripeWebhookFamily,
   shouldApplyStripeEvent
 } from './src/domain/billing.ts';
 
@@ -72,6 +76,14 @@ app.use((_req, res, next) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
+});
+
+// Use only trusted hosting-proxy country headers; never infer country from a raw IP client-side.
+app.get('/api/region', (req: Request, res: Response) => {
+  const country = getTrustedCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
+  res.setHeader('Cache-Control', 'private, no-store');
+  // Null keeps the browser on the same BRL fallback used by checkout when geo headers are absent.
+  res.json({ country, pricing: country ? getRegionalPricing(country) : null });
 });
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
@@ -275,8 +287,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const { email, password } = req.body as Record<string, string>;
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!isValidEmailAddress(cleanEmail) || !password) {
-      res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar.' });
+    if (!isValidEmailAddress(cleanEmail) || typeof password !== 'string' || password.length === 0 || password.length > 256) {
+      // Bound password input before scrypt verification to avoid wasting CPU on
+      // oversized or malformed payloads. Keep the response generic for login.
+      res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar. A senha deve ter até 256 caracteres.' });
       return;
     }
 
@@ -316,7 +330,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         return { error: 'E-mail ou senha incorretos.' };
       }
 
-      // Sucesso: reseta tentativas da chave composta
+      // Limpa apenas a chave composta desta conta/IP. Não zere o contador global
+      // do IP com um login válido: isso permitiria contornar o limite compartilhado.
       loginRateLimiter.recordSuccess(compositeKey);
 
       // Migração automática transparente para scrypt com salt aleatório se hash era legado
@@ -438,7 +453,7 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
 
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
       db.passwordResetTokens.push({ tokenHash, familyId: family.id, expiresAt, used: false });
-      return { token, email: cleanEmail };
+      return { token, tokenHash, familyId: family.id, email: cleanEmail };
     });
 
     if (resetTokenData && allowDevTokens) {
@@ -467,11 +482,18 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
             'Se você não solicitou esta alteração, ignore esta mensagem.'
           ].join('\n')
         })
-      });
+      }).catch(() => null);
 
-      if (!emailResponse.ok) {
+      if (!emailResponse || !emailResponse.ok) {
+        // Invalida o token que não chegou ao destinatário; a remoção é limitada
+        // ao hash e à família desta solicitação, sem expor o token em logs.
+        await dbStore.transact((db) => {
+          db.passwordResetTokens = db.passwordResetTokens.filter(
+            (record) => !(record.familyId === resetTokenData.familyId && record.tokenHash === resetTokenData.tokenHash)
+          );
+        });
         // Não registrar token nem endereço completo em logs.
-        console.error('Falha no provedor de e-mail de recuperação:', emailResponse.status);
+        console.error('Falha no provedor de e-mail de recuperação:', emailResponse?.status ?? 'network-error');
         res.status(503).json({
           ok: false,
           message: 'Não foi possível enviar a recuperação agora. Tente novamente mais tarde.'
@@ -721,14 +743,30 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
 app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { name, birthDate, avatarId, themeColor } = req.body as {
+    const { name, birthDate, avatarId, themeColor, photoDataUrl } = req.body as {
       name?: string;
       birthDate?: string;
       avatarId?: AvatarId;
       themeColor?: ThemeColor;
+      photoDataUrl?: unknown;
     };
+    const safePhotoDataUrl = validateChildPhotoDataUrl(photoDataUrl);
 
     const safeName = sanitizeText(name || '', 60);
+    const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
+    const validThemeColors: ThemeColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
+    if (avatarId !== undefined && !validAvatarIds.includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !validThemeColors.includes(themeColor)) {
+      res.status(400).json({ error: 'Cor de tema inválida.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && typeof birthDate !== 'string') {
+      res.status(400).json({ error: 'A data de nascimento deve ser um texto no formato AAAA-MM-DD.' });
+      return;
+    }
     if (!safeName || safeName.length < 2) {
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
@@ -755,6 +793,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
         familyId,
         name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
+        photoDataUrl: safePhotoDataUrl,
         avatarId: avatarId || 'fox',
         themeColor: themeColor || 'amber',
         status: 'active',
@@ -774,7 +813,26 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
   try {
     const familyId = req.familyId!;
     const { childId } = req.params;
-    const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    const { name, birthDate, avatarId, themeColor, status, photoDataUrl } = req.body as Partial<ChildProfile>;
+    const safePhotoDataUrl = photoDataUrl === undefined ? undefined : validateChildPhotoDataUrl(photoDataUrl);
+    const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
+    const validThemeColors: ThemeColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
+    if (avatarId !== undefined && !validAvatarIds.includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !validThemeColors.includes(themeColor)) {
+      res.status(400).json({ error: 'Cor de tema inválida.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && typeof birthDate !== 'string') {
+      res.status(400).json({ error: 'A data de nascimento deve ser um texto no formato AAAA-MM-DD.' });
+      return;
+    }
+    if (status !== undefined && status !== 'active' && status !== 'archived') {
+      res.status(400).json({ error: 'Status do perfil infantil inválido.' });
+      return;
+    }
     if (birthDate !== undefined && birthDate !== '') {
       const today = getTodayDateKey();
       if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
@@ -811,6 +869,7 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
       }
       if (avatarId) child.avatarId = avatarId;
       if (themeColor) child.themeColor = themeColor;
+      if (photoDataUrl !== undefined) child.photoDataUrl = safePhotoDataUrl;
       if (status === 'active' || status === 'archived') {
         child.status = status;
       }
@@ -862,18 +921,37 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     }
 
     const stars = Number(starsReward);
-    if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-      res.status(400).json({ error: 'A quantidade de estrelas deve ser entre 1 e 100.' });
+    if (!Number.isSafeInteger(stars) || stars < 1 || stars > 100) {
+      res.status(400).json({ error: 'A quantidade de estrelas deve ser um número inteiro entre 1 e 100.' });
       return;
     }
 
-    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
-      res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+    const validDayCodes = new Set(DAYS_OF_WEEK.map((day) => day.id));
+    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0 ||
+        !daysOfWeek.every((day) => validDayCodes.has(day)) ||
+        new Set(daysOfWeek).size !== daysOfWeek.length) {
+      res.status(400).json({ error: 'Selecione dias da semana válidos, sem duplicações.' });
       return;
     }
 
-    const validCategory: MissionCategory =
-      category && MISSION_CATEGORIES.includes(category) ? category : 'Personalizadas';
+    if (category !== undefined && !MISSION_CATEGORIES.includes(category)) {
+      res.status(400).json({ error: 'Categoria de missão inválida.' });
+      return;
+    }
+    if (scheduledTime !== undefined && scheduledTime !== '' &&
+        (typeof scheduledTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduledTime))) {
+      res.status(400).json({ error: 'Horário inválido. Use o formato HH:MM.' });
+      return;
+    }
+    if (frequency !== undefined && !['daily', 'weekly', 'once'].includes(frequency)) {
+      res.status(400).json({ error: 'Frequência de missão inválida.' });
+      return;
+    }
+    if (requiresApproval !== undefined && typeof requiresApproval !== 'boolean') {
+      res.status(400).json({ error: 'A aprovação obrigatória deve ser booleana.' });
+      return;
+    }
+    const validCategory: MissionCategory = category || 'Personalizadas';
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -899,7 +977,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         description: safeDescription,
         category: validCategory,
         icon: icon || 'sparkles',
-        starsReward: Math.round(stars),
+        starsReward: stars,
         daysOfWeek,
         scheduledTime: scheduledTime ? scheduledTime.trim() : undefined,
         frequency: frequency || 'daily',
@@ -949,7 +1027,10 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       if (typeof updates.description === 'string') {
         mission.description = sanitizeText(updates.description, 400);
       }
-      if (updates.category && MISSION_CATEGORIES.includes(updates.category)) {
+      if (updates.category !== undefined) {
+        if (!MISSION_CATEGORIES.includes(updates.category)) {
+          throw new Error('Categoria de missão inválida.');
+        }
         mission.category = updates.category;
       }
       if (typeof updates.icon === 'string') {
@@ -957,24 +1038,43 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
       if (updates.starsReward !== undefined) {
         const stars = Number(updates.starsReward);
-        if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-          throw new Error('A recompensa deve estar entre 1 e 100 estrelas.');
+        if (!Number.isSafeInteger(stars) || stars < 1 || stars > 100) {
+          throw new Error('A recompensa deve ser um número inteiro entre 1 e 100 estrelas.');
         }
-        mission.starsReward = Math.round(stars);
+        mission.starsReward = stars;
       }
-      if (Array.isArray(updates.daysOfWeek) && updates.daysOfWeek.length > 0) {
+      if (updates.daysOfWeek !== undefined) {
+        const validDayCodes = new Set(DAYS_OF_WEEK.map((day) => day.id));
+        if (!Array.isArray(updates.daysOfWeek) || updates.daysOfWeek.length === 0 ||
+            !updates.daysOfWeek.every((day) => validDayCodes.has(day)) ||
+            new Set(updates.daysOfWeek).size !== updates.daysOfWeek.length) {
+          throw new Error('Selecione dias da semana válidos, sem duplicações.');
+        }
         mission.daysOfWeek = updates.daysOfWeek;
       }
       if (updates.scheduledTime !== undefined) {
+        if (updates.scheduledTime !== '' && updates.scheduledTime !== undefined &&
+            (typeof updates.scheduledTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(updates.scheduledTime))) {
+          throw new Error('Horário inválido. Use o formato HH:MM.');
+        }
         mission.scheduledTime = updates.scheduledTime ? updates.scheduledTime.trim() : undefined;
       }
-      if (updates.frequency) {
+      if (updates.frequency !== undefined) {
+        if (!['daily', 'weekly', 'once'].includes(updates.frequency)) {
+          throw new Error('Frequência de missão inválida.');
+        }
         mission.frequency = updates.frequency;
       }
       if (typeof updates.requiresApproval === 'boolean') {
         mission.requiresApproval = updates.requiresApproval;
       }
-      if (updates.childId) {
+      if (updates.childId !== undefined) {
+        if (updates.childId !== 'all') {
+          const ownsChild = db.children.some((child) => child.id === updates.childId && child.familyId === familyId);
+          if (!ownsChild) {
+            throw new Error('Perfil infantil inválido para esta família.');
+          }
+        }
         mission.childId = updates.childId;
       }
       if (updates.status === 'active' || updates.status === 'paused') {
@@ -1147,23 +1247,35 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
     }
 
     const cost = Number(costStars);
-    if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-      res.status(400).json({ error: 'O custo da recompensa deve ser entre 1 e 1000 estrelas.' });
+    if (!Number.isSafeInteger(cost) || cost < 1 || cost > 1000) {
+      res.status(400).json({ error: 'O custo da recompensa deve ser um número inteiro entre 1 e 1000 estrelas.' });
+      return;
+    }
+
+    const limit = redemptionLimit === undefined || redemptionLimit === null
+      ? undefined
+      : Number(redemptionLimit);
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0 || limit > 100000)) {
+      res.status(400).json({ error: 'O limite de resgates deve ser um número inteiro entre 0 e 100000.' });
       return;
     }
 
     await dbStore.transact((db) => {
+      const targetChildId = authorizedChildId || 'all';
+      if (targetChildId !== 'all' && !db.children.some((child) => child.id === targetChildId && child.familyId === familyId)) {
+        throw new Error('Perfil infantil inválido para esta família.');
+      }
+
       const reward: Reward = {
         id: `rew-${crypto.randomUUID()}`,
         familyId,
-        authorizedChildId: authorizedChildId || 'all',
+        authorizedChildId: targetChildId,
         title: safeTitle,
         description: safeDescription,
         icon: icon || 'gift',
         costStars: Math.round(cost),
         available: true,
-        redemptionLimit:
-          redemptionLimit && Number(redemptionLimit) > 0 ? Math.round(Number(redemptionLimit)) : undefined,
+        redemptionLimit: limit && limit > 0 ? limit : undefined,
         redemptionsCount: 0,
         createdAt: new Date().toISOString()
       };
@@ -1203,16 +1315,19 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1) {
-          throw new Error('O custo em estrelas deve ser maior que zero.');
+        if (!Number.isSafeInteger(cost) || cost < 1 || cost > 1000) {
+          throw new Error('O custo em estrelas deve ser um número inteiro entre 1 e 1000.');
         }
-        reward.costStars = Math.round(cost);
+        reward.costStars = cost;
+      }
+      if (updates.authorizedChildId !== undefined) {
+        if (updates.authorizedChildId !== 'all' && !db.children.some((child) => child.id === updates.authorizedChildId && child.familyId === familyId)) {
+          throw new Error('Perfil infantil inválido para esta família.');
+        }
+        reward.authorizedChildId = updates.authorizedChildId;
       }
       if (typeof updates.available === 'boolean') {
         reward.available = updates.available;
-      }
-      if (updates.authorizedChildId) {
-        reward.authorizedChildId = updates.authorizedChildId;
       }
     });
 
@@ -1364,11 +1479,15 @@ function getStripeClient(): Stripe | null {
 }
 
 function isStripeConfigured(): boolean {
+  const hasAnyRegionalPrice = ['BR', 'PT', 'US'].some((country) =>
+    (['monthly', 'yearly'] as const).some((cycle) =>
+      Boolean(getRegionalStripePriceId(country, cycle, process.env))
+    )
+  );
   return Boolean(
     getStripeClient() &&
     process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_') &&
-    process.env.STRIPE_PRICE_MONTHLY_ID?.trim().startsWith('price_') &&
-    process.env.STRIPE_PRICE_YEARLY_ID?.trim().startsWith('price_')
+    hasAnyRegionalPrice
   );
 }
 
@@ -1391,9 +1510,11 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     res.status(400).json({ configured: false, error: 'Chave de idempotência inválida. Tente novamente.' });
     return;
   }
-  const priceId = billingCycle === 'yearly'
-    ? process.env.STRIPE_PRICE_YEARLY_ID
-    : process.env.STRIPE_PRICE_MONTHLY_ID;
+  // Resolve currency and Price ID on the server from trusted hosting headers.
+  // Ignore any client-provided currency/price ID to prevent price tampering.
+  const country = getCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
+  const regionalPricing = getRegionalPricing(country);
+  const priceId = getRegionalStripePriceId(country, billingCycle, process.env);
   const stripe = getStripeClient();
   const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_'));
 
@@ -1406,11 +1527,12 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       missingEnvVars: [
         ...(!stripe ? ['STRIPE_SECRET_KEY (sk_test_)'] : []),
         ...(!webhookConfigured ? ['STRIPE_WEBHOOK_SECRET'] : []),
-        ...(!priceId?.startsWith('price_') ? [billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'] : [])
+        ...(!priceId?.startsWith('price_') ? [`STRIPE_PRICE_${regionalPricing.currency === 'BRL' ? 'BR' : regionalPricing.currency}_${billingCycle === 'yearly' ? 'YEARLY' : 'MONTHLY'}_ID`] : [])
       ],
       selectedPlan: {
         cycle: billingCycle,
-        priceBrl: billingCycle === 'yearly' ? PLAN_CONFIGS.premium.yearlyPriceBrl : PLAN_CONFIGS.premium.monthlyPriceBrl
+        currency: regionalPricing.currency,
+        price: billingCycle === 'yearly' ? regionalPricing.yearly : regionalPricing.monthly
       }
     });
     return;
@@ -1432,13 +1554,33 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       return;
     }
 
+    // Validate local configuration before making Stripe API calls or creating a remote customer.
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
+    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
+      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
+      res.status(503).json({
+        configured: false,
+        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
+        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
+      });
+      return;
+    }
+
     let customerId = family.stripeCustomerId;
     if (customerId) {
       try {
         const customer = await stripe.customers.retrieve(customerId);
         if ('deleted' in customer && customer.deleted) customerId = undefined;
-      } catch {
-        customerId = undefined;
+      } catch (error) {
+        // Never create a replacement customer when retrieval may have failed transiently.
+        console.error('Falha ao verificar cliente Stripe existente:', error instanceof Error ? error.message : 'erro desconhecido');
+        res.status(502).json({
+          configured: false,
+          error: 'Não foi possível verificar o cliente de cobrança. Tente novamente mais tarde.'
+        });
+        return;
       }
     }
     if (!customerId) {
@@ -1453,19 +1595,6 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
         if (current) current.stripeCustomerId = customer.id;
       });
     }
-
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
-    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
-      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
-      res.status(503).json({
-        configured: false,
-        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
-        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
-      });
-      return;
-    }
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
@@ -1474,9 +1603,8 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       metadata: { familyId: family.id, billingCycle },
       subscription_data: { metadata: { familyId: family.id, billingCycle } },
       success_url: successUrl,
-      cancel_url: cancelUrl,
-      integration_identifier: `rotina_magica_checkout_${randomStripeIntegrationSuffix()}`
-    } as Stripe.Checkout.SessionCreateParams & { integration_identifier: string }, {
+      cancel_url: cancelUrl
+    }, {
       idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey)
     });
 
@@ -1529,12 +1657,6 @@ app.post('/api/billing/customer-portal', requireAuth, async (req: AuthenticatedR
   }
 });
 
-function randomStripeIntegrationSuffix(): string {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz';
-  const bytes = crypto.randomBytes(8);
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
-}
-
 function getInvoiceSubscriptionId(invoice: Record<string, any>): string | undefined {
   if (typeof invoice.subscription === 'string') return invoice.subscription;
   if (typeof invoice.subscription?.id === 'string') return invoice.subscription.id;
@@ -1570,10 +1692,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       const object = event.data.object as unknown as Record<string, any>;
       const metadataFamilyId = typeof object.metadata?.familyId === 'string' ? object.metadata.familyId : undefined;
       const customerId = typeof object.customer === 'string' ? object.customer : object.customer?.id;
-      const family = db.families.find((item) =>
-        (metadataFamilyId && item.id === metadataFamilyId) ||
-        (customerId && item.stripeCustomerId === customerId)
-      );
+      const family = resolveStripeWebhookFamily(db.families, metadataFamilyId, customerId);
       const isSubscriptionEvent = event.type.startsWith('customer.subscription.');
       const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
       const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
