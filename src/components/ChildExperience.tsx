@@ -231,7 +231,7 @@ export function ChildExperience({
         {/* Seletor de perfil infantil se houver mais de 1 ativo */}
         {activeChildren.length > 1 && (
           <div className="flex items-center gap-3 overflow-x-auto pb-2">
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{{isEnglish ? "Who is playing:" : "{isEnglish ? "Who is playing:" : "Quem está jogando:"}"}</span>
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{isEnglish ? "Who is playing:" : "Quem está jogando:"}</span>
             {activeChildren.map((child) => (
               <button
                 key={child.id}
