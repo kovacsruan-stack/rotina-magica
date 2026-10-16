@@ -138,8 +138,11 @@ export const api = {
     return res.blob();
   },
 
-  async deleteAccount(): Promise<void> {
-    await request('/api/family/account', { method: 'DELETE' });
+  async deleteAccount(password: string, confirmation: string): Promise<void> {
+    await request('/api/family/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password, confirmation })
+    });
     clearStoredToken();
   },
 
