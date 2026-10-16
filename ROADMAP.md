@@ -7,7 +7,7 @@
 - [x] Recuperar arquivos ausentes e alinhar caminhos de imports.
 - [x] Abrir PR em rascunho para revisão isolada.
 - [x] Executar CI de destino: testes, TypeScript e build aprovados em commits anteriores.
-- [ ] Confirmar CI verde na branch `feature/regional-pricing-language`; a execução #38902717965 falhou antes de iniciar qualquer etapa (`runner_id: 0`, lista de etapas vazia), indicando falha de runner e não resultado dos testes.
+- [ ] Reativar e confirmar CI verde quando houver orçamento de Actions; o workflow está temporariamente em modo manual para evitar consumo automático de minutos.
 
 ## Fase 2: Experiência mobile
 - [ ] Validar breakpoints 320, 360, 375/390, 430, 768, 1024 e 1440 px em navegadores reais.
@@ -20,8 +20,8 @@
 - [x] Adicionar cobertura de regressão para valores não finitos no razão de estrelas e limites inválidos na sanitização de texto (execução da CI ainda pendente para os commits atuais).
 - [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
 - [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
-- [x] Adicionar CI para testes, lint e build em pull requests.
-- [x] Configurar disparo da CI em push e PRs da branch `feature/regional-pricing-language`; aguardando execução real do runner.
+- [x] Manter workflow com testes, lint e build disponíveis para execução manual quando houver orçamento.
+- [x] Definir validação manual no workflow enquanto o orçamento de Actions estiver indisponível; não há execução automática em push/PR.
 - [x] Gerar lockfile para instalações reproduzíveis (`package-lock.json`) e atualizar CI para `npm ci`; instalação limpa validada localmente.
 - [ ] Adicionar testes de integração da API e de autorização entre famílias.
 - [x] Adicionar auditoria automatizada de dependências com `npm audit --audit-level=high` na CI; a execução precisa confirmar o resultado no commit candidato.
