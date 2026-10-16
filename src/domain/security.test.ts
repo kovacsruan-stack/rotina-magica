@@ -100,8 +100,11 @@ test('RateLimiter limita o número de chaves para evitar crescimento ilimitado d
   assert.equal((limiter as any).attempts.size <= 10_000, true);
 });
 
-test('verifySecret rejeita valores vazios e hashes scrypt malformados', () => {
+test('verifySecret rejeita valores vazios e hashes scrypt malformados sem lançar exceção', () => {
   assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
   assert.equal(verifySecret('Senha123!', ''), false);
   assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', `scrypt${'a'.repeat(100_000)}${'b'.repeat(128)}`), false);
+  assert.equal(verifySecret('Senha123!', `scrypt${'z'.repeat(32)}${'b'.repeat(128)}`), false);
+  assert.equal(verifySecret('Senha123!', `scrypt${'a'.repeat(32)}${'b'.repeat(12)}`), false);
 });
