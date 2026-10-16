@@ -38,20 +38,27 @@ export function verifySecret(secret: string, storedHash: string): boolean {
     }
   }
 
-  // Suporte a formato legado em texto plano (migração transparente sem perda de acesso)
-  if (!storedHash.startsWith('scrypt
-
-  // Formato legado com salt fixo
-  const legacySalt = 'rotina-magica-salt-v1';
-  try {
-    const computed = crypto.scryptSync(secret, legacySalt, 64).toString('hex');
-    const a = Buffer.from(computed, 'hex');
-    const b = Buffer.from(storedHash, 'hex');
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
+  // Compatibilidade com o hash legado scrypt usando salt fixo.
+  // Hashes antigos possuem 128 caracteres hexadecimais; valide-os antes de
+  // considerar o valor como texto puro, evitando aceitar o próprio hash como senha.
+  if (/^[a-f0-9]{128}$/i.test(storedHash)) {
+    const legacySalt = 'rotina-magica-salt-v1';
+    try {
+      const computed = crypto.scryptSync(secret, legacySalt, 64);
+      const expected = Buffer.from(storedHash, 'hex');
+      if (computed.length !== expected.length) return false;
+      return crypto.timingSafeEqual(computed, expected);
+    } catch {
+      return false;
+    }
   }
+
+  // Último recurso para instalações antigas que armazenavam o segredo em texto puro.
+  // A comparação em bytes evita exceções com caracteres UTF-8 multibyte.
+  const providedBytes = Buffer.from(secret, 'utf8');
+  const storedBytes = Buffer.from(storedHash, 'utf8');
+  if (providedBytes.length !== storedBytes.length) return false;
+  return crypto.timingSafeEqual(providedBytes, storedBytes);
 }
 
 /**
