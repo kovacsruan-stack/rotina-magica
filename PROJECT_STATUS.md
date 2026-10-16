@@ -259,7 +259,7 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 | Persistência e migração | 10% | 55% | 5,50 |
 | Testes automatizados e E2E | 10% | 57% | 5,70 |
 | Observabilidade e operação | 5% | 37% | 1,85 |
-| **Implementação estimada** | **100%** | | **74,05% ≈ 74%** |
+| **Implementação estimada** | **100%** | | **74,10% ≈ 74%** |
 
 **Prontidão para lançamento: aproximadamente 40%, mantida.** A diferença para implementação é intencional: os incrementos ainda não passaram por execução de testes, CI com logs válidos, homologação Stripe, validação de migração/backup nem testes reais em navegador/dispositivo.
 
