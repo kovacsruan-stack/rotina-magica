@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Crown,
@@ -100,8 +100,10 @@ interface ParentDashboardProps {
   }) => Promise<void>;
   onDeleteAccount: () => Promise<void>;
   onExportData?: () => Promise<void>;
-  onStartCheckout: (cycle: 'monthly' | 'yearly') => Promise<{
+  onStartCheckout: (cycle: 'monthly' | 'yearly', idempotencyKey: string) => Promise<{
     configured: boolean;
+    url?: string;
+    sessionId?: string;
     error?: string;
     missingEnvVars?: string[];
   }>;
@@ -180,6 +182,47 @@ export function ParentDashboard({
     message: string;
     missingVars?: string[];
   } | null>(null);
+
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const checkoutIdempotencyKeys = useRef<Partial<Record<'monthly' | 'yearly', string>>>({});
+
+  const handleStartCheckout = async (cycle: 'monthly' | 'yearly') => {
+    if (checkoutPending) return;
+    setCheckoutPending(true);
+    setBillingFeedback(null);
+    const idempotencyKey = checkoutIdempotencyKeys.current[cycle] ?? crypto.randomUUID();
+    checkoutIdempotencyKeys.current[cycle] = idempotencyKey;
+    try {
+      const result = await onStartCheckout(cycle, idempotencyKey);
+      if (!result.configured) {
+        setBillingFeedback({
+          message: result.error || 'Stripe não configurado.',
+          missingVars: result.missingEnvVars
+        });
+        return;
+      }
+      if (!result.url) {
+        setBillingFeedback({ message: 'O servidor não retornou o link seguro de checkout. Tente novamente.' });
+        return;
+      }
+      let checkoutUrl: URL;
+      try {
+        checkoutUrl = new URL(result.url);
+      } catch {
+        setBillingFeedback({ message: 'O link de checkout retornado é inválido.' });
+        return;
+      }
+      if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'checkout.stripe.com') {
+        setBillingFeedback({ message: 'O link de checkout não pertence ao Stripe. Por segurança, não abrimos o endereço.' });
+        return;
+      }
+      window.location.assign(checkoutUrl.toString());
+    } catch {
+      setBillingFeedback({ message: 'Não foi possível iniciar o checkout. Verifique sua conexão e tente novamente.' });
+    } finally {
+      setCheckoutPending(false);
+    }
+  };
 
   const activeChildren = snapshot.children.filter((c) => c.status === 'active');
   const activeMissions = snapshot.missions.filter((m) => m.status === 'active');
@@ -1710,31 +1753,17 @@ export function ParentDashboard({
                   <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row gap-2">
                     <button
                       type="button"
-                      onClick={async () => {
-                        const res = await onStartCheckout('monthly');
-                        if (!res.configured) {
-                          setBillingFeedback({
-                            message: res.error || 'Stripe não configurado.',
-                            missingVars: res.missingEnvVars
-                          });
-                        }
-                      }}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+                      disabled={checkoutPending}
+                      onClick={() => { void handleStartCheckout('monthly'); }}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                     >
                       Assinar Mensal (R$ 14,90)
                     </button>
                     <button
                       type="button"
-                      onClick={async () => {
-                        const res = await onStartCheckout('yearly');
-                        if (!res.configured) {
-                          setBillingFeedback({
-                            message: res.error || 'Stripe não configurado.',
-                            missingVars: res.missingEnvVars
-                          });
-                        }
-                      }}
-                      className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold hover:bg-amber-300 transition-colors cursor-pointer"
+                      disabled={checkoutPending}
+                      onClick={() => { void handleStartCheckout('yearly'); }}
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-amber-400 text-slate-950 text-xs font-semibold hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
                     >
                       Assinar Anual (R$ 119,90)
                     </button>
