@@ -84,7 +84,7 @@ export function isMissionScheduledForToday(mission: Mission, at: Date = new Date
 export function isMissionUnlockedAt(mission: Mission, at: Date = new Date()): boolean {
   if (!mission.scheduledTime) return true;
 
-  const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.exec(mission.scheduledTime);
+  const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(mission.scheduledTime);
   if (!match) return false;
 
   const scheduledMinutes = Number(match[1]) * 60 + Number(match[2]);
