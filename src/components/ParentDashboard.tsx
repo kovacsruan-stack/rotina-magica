@@ -254,9 +254,9 @@ export function ParentDashboard({
       });
       setMissionTitle('');
       setMissionDesc('');
-      setBannerSuccess('Missão adicionada à rotina da família!');
+      setBannerSuccess(isEnglish ? 'Mission added to the family routine!' : 'Missão adicionada à rotina da família!');
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Erro ao criar missão.');
+      setBannerError(err instanceof Error ? err.message : (isEnglish ? 'Error creating mission.' : 'Erro ao criar missão.'));
     }
   };
 
@@ -275,7 +275,7 @@ export function ParentDashboard({
       setRewardTitle('');
       setRewardDesc('');
       setRewardLimit('');
-      setBannerSuccess('Recompensa cadastrada no catálogo da família!');
+      setBannerSuccess(isEnglish ? 'Reward added to the family catalog!' : 'Recompensa cadastrada no catálogo da família!');
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Erro ao cadastrar recompensa.');
     }
@@ -414,7 +414,7 @@ export function ParentDashboard({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Missões ativas</span>
+                <span>{{isEnglish ? "Active missions" : "Missões ativas"}</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-900">
                   {missionLimitStatus.currentCount} / {missionLimitStatus.maxAllowed}
                 </span>
@@ -603,7 +603,7 @@ export function ParentDashboard({
               {/* 4 Indicadores Reais Persistidos */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-white border border-slate-200 rounded-2xl p-5">
-                  <span className="text-xs text-slate-500">Crianças Ativas</span>
+                  <span className="text-xs text-slate-500">{{isEnglish ? "Active Children" : "Crianças Ativas"}</span>
                   <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                     {activeChildren.length}
                   </p>
@@ -613,7 +613,7 @@ export function ParentDashboard({
                 </div>
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-5">
-                  <span className="text-xs text-slate-500">Missões Ativas</span>
+                  <span className="text-xs text-slate-500">{{isEnglish ? "Active Missions" : "Missões Ativas"}</span>
                   <p className="text-2xl font-bold text-slate-900 mt-1 tabular-nums">
                     {activeMissions.length}
                   </p>
@@ -623,7 +623,7 @@ export function ParentDashboard({
                 </div>
 
                 <div className="bg-white border border-slate-200 rounded-2xl p-5">
-                  <span className="text-xs text-slate-500">Aguardando Aprovação</span>
+                  <span className="text-xs text-slate-500">{{isEnglish ? "Awaiting Approval" : "Aguardando Aprovação"}</span>
                   <p className="text-2xl font-bold text-amber-600 mt-1 tabular-nums">
                     {pendingCompletions.length + pendingRedemptions.length}
                   </p>
@@ -693,7 +693,7 @@ export function ParentDashboard({
                                 try {
                                   await onReviewCompletion(comp.id, 'approved');
                                   setBannerSuccess(
-                                    `Missão aprovada! +${comp.starsAwarded} estrelas creditadas para ${child?.name || 'a criança'}.`
+                                    isEnglish ? `Mission approved! +${comp.starsAwarded} stars credited to ${child?.name || 'the child'}.` : `Missão aprovada! +${comp.starsAwarded} estrelas creditadas para ${child?.name || 'a criança'}.`
                                   );
                                 } catch (err) {
                                   setBannerError(
@@ -712,7 +712,7 @@ export function ParentDashboard({
                                 clearFeedback();
                                 try {
                                   await onReviewCompletion(comp.id, 'rejected');
-                                  setBannerSuccess('Missão marcada como não concluída.');
+                                  setBannerSuccess(isEnglish ? 'Mission marked as not completed.' : 'Missão marcada como não concluída.');
                                 } catch (err) {
                                   setBannerError(
                                     err instanceof Error ? err.message : 'Erro ao recusar missão.'
@@ -1576,8 +1576,8 @@ export function ParentDashboard({
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                      <th className="py-3 px-4">Descrição da Operação</th>
-                      <th className="py-3 px-4">Criança</th>
+                      <th className="py-3 px-4">{{isEnglish ? "Operation Description" : "Descrição da Operação"}</th>
+                      <th className="py-3 px-4">{{isEnglish ? "Child" : "Criança"}</th>
                       <th className="py-3 px-4">Data</th>
                       <th className="py-3 px-4 text-right">{isEnglish ? "Stars" : "Estrelas"}</th>
                     </tr>
@@ -1757,8 +1757,8 @@ export function ParentDashboard({
 
               {snapshot.family.parentPinResetRequired && (
                 <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
-                  <p className="font-bold">Redefinição de PIN necessária</p>
-                  <p className="mt-1">Por segurança, esta conta não tem um PIN válido conhecido. Defina um novo PIN de 4 dígitos abaixo. Como você já entrou com sua senha, não será necessário informar o PIN antigo.</p>
+                  <p className="font-bold">{{isEnglish ? "PIN Reset Required" : "Redefinição de PIN necessária"}</p>
+                  <p className="mt-1">{{isEnglish ? "For security, this account has no known valid PIN. Set a new 4-digit PIN below. Since you signed in with your password, you do not need to enter the old PIN." : "Por segurança, esta conta não tem um PIN válido conhecido. Defina um novo PIN de 4 dígitos abaixo. Como você já entrou com sua senha, não será necessário informar o PIN antigo."}</p>
                 </div>
               )}
               <form
@@ -1772,7 +1772,7 @@ export function ParentDashboard({
                       currentPin: currentPin || undefined,
                       newPin: newPin || undefined
                     });
-                    setBannerSuccess('Configurações de segurança salvas com sucesso!');
+                    setBannerSuccess(isEnglish ? 'Security settings saved successfully!' : 'Configurações de segurança salvas com sucesso!');
                     setCurrentPin('');
                     setNewPin('');
                   } catch (err) {
@@ -1890,7 +1890,7 @@ export function ParentDashboard({
                 <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs text-slate-700">
                   <div className="flex items-center gap-2 font-semibold text-slate-900">
                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Compromisso de Proteção à Criança (Art. 14 da LGPD)</span>
+                    <span>{{isEnglish ? "Child Data Protection Commitment (LGPD, Article 14)" : "Compromisso de Proteção à Criança (Art. 14 da LGPD)"}</span>
                   </div>
                   <p className="leading-relaxed">
                     Os dados das crianças são tratados com sigilo rigoroso no núcleo familiar sob consentimento do responsável. O Rotina Mágica não monetiza dados, não rastreia comportamento para anunciantes e não expõe dados publicamente.
