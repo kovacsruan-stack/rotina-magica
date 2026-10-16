@@ -1169,7 +1169,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       return;
     }
 
-    const limit = redemptionLimit === undefined || redemptionLimit === null || redemptionLimit === ''
+    const limit = redemptionLimit === undefined || redemptionLimit === null
       ? undefined
       : Number(redemptionLimit);
     if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0 || limit > 100000)) {
