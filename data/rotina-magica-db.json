@@ -8,5 +8,7 @@
   "transactions": [],
   "rewards": [],
   "redemptions": [],
-  "processedStripeEventIds": []
+  "processedStripeEventIds": [],
+  "familyMembers": [],
+  "familyInviteTokens": []
 }
