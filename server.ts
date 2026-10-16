@@ -346,16 +346,30 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
 // Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
 app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
+    const allowDevTokens =
+      process.env.NODE_ENV === 'development' &&
+      process.env.ENABLE_DEV_RESET_TOKENS === 'true';
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const emailFrom = process.env.EMAIL_FROM;
+
+    // Fail closed: nunca criar tokens inacessíveis nem afirmar que um e-mail foi enviado.
+    // A exceção é o fluxo local explicitamente habilitado para desenvolvimento.
+    if (!allowDevTokens && (!resendApiKey || !emailFrom)) {
+      res.status(503).json({
+        ok: false,
+        message: 'A recuperação por e-mail ainda não está configurada neste ambiente. Entre em contato com o suporte.'
+      });
+      return;
+    }
+
     const { email } = req.body as { email?: string };
     const cleanEmail = (email || '').trim().toLowerCase();
-
-    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas
     const genericResponse = {
       ok: true,
-      message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
+      message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram enviadas.'
     };
 
-    if (!cleanEmail || !cleanEmail.includes('@')) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       res.json(genericResponse);
       return;
     }
@@ -365,37 +379,56 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       if (!family) return null;
 
       const { token, tokenHash } = generatePasswordResetToken();
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
 
-      // Invalida tokens anteriores não usados
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
-      db.passwordResetTokens.push({
-        tokenHash,
-        familyId: family.id,
-        expiresAt,
-        used: false
-      });
-
+      db.passwordResetTokens.push({ tokenHash, familyId: family.id, expiresAt, used: false });
       return { token, email: cleanEmail };
     });
 
-    // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
-    // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
-    const allowDevTokens =
-      process.env.NODE_ENV === 'development' &&
-      process.env.ENABLE_DEV_RESET_TOKENS === 'true';
+    if (resetTokenData && allowDevTokens) {
+      res.json({ ...genericResponse, devResetToken: resetTokenData.token });
+      return;
+    }
 
-    res.json({
-      ...genericResponse,
-      ...(allowDevTokens && resetTokenData
-        ? { devResetToken: resetTokenData.token }
-        : {})
-    });
+    if (resetTokenData && resendApiKey && emailFrom) {
+      const emailResponse = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: emailFrom,
+          to: [resetTokenData.email],
+          subject: 'Redefinir senha do Rotina Mágica',
+          text: [
+            'Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.',
+            '',
+            `Seu token de recuperação é: ${resetTokenData.token}`,
+            '',
+            'O token expira em 15 minutos e pode ser usado uma única vez.',
+            'Se você não solicitou esta alteração, ignore esta mensagem.'
+          ].join('\n')
+        })
+      });
+
+      if (!emailResponse.ok) {
+        // Não registrar token nem endereço completo em logs.
+        console.error('Falha no provedor de e-mail de recuperação:', emailResponse.status);
+        res.status(503).json({
+          ok: false,
+          message: 'Não foi possível enviar a recuperação agora. Tente novamente mais tarde.'
+        });
+        return;
+      }
+    }
+
+    res.json(genericResponse);
   } catch {
     res.status(500).json({ error: 'Erro ao processar solicitação de recuperação de senha.' });
   }
 });
-
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
