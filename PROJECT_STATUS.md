@@ -189,3 +189,13 @@ Não publicar cobrança real nem declarar conformidade de produção antes de re
 - **Cabeçalhos de país protegidos:** a escolha automática de moeda deixa de confiar em cabeçalhos de geolocalização por padrão. Para usar Cloudflare/Vercel, configurar TRUST_GEOIP_HEADERS=true e TRUST_PROXY_HOPS corretamente; a infraestrutura precisa remover valores falsificados pelo cliente e bloquear bypass da origem. Sem configuração confiável, o fallback é BRL.
 - **Testes adicionados:** capacidade máxima do rate limiter e comportamento de bloqueio quando a tabela de chaves está cheia.
 - **Validação ainda pendente:** estas alterações foram feitas remotamente via API do GitHub. Não foram executados testes, lint ou build localmente; a CI precisa produzir logs válidos antes de afirmar que estão aprovados.
+
+
+## 9. Recuperação de senha e navegação de produção
+
+- Adicionado envio transacional de recuperação via Resend REST API, com link de uso único, token de 15 minutos, timeout de rede, chave de idempotência e invalidação do token se o envio falhar.
+- Links usam fragmento em vez de query string para reduzir exposição do token em logs/referers. A SPA lê o token uma vez, limpa a URL e abre o formulário correto; suporte de compatibilidade para links antigos com query permanece.
+- Limites por IP agora também protegem criação de contas e solicitação/confirmação de recuperação de senha. Continuam por processo e exigem store distribuído para múltiplas instâncias.
+- Os cabeçalhos passaram a usar `Referrer-Policy: no-referrer` para evitar a propagação de URLs que possam ter contido dados sensíveis.
+- Corrigido o wildcard do fallback SPA para corresponder à versão Express 4 indicada no package.json.
+- **Pendência operacional:** configurar `RESEND_API_KEY`, `EMAIL_FROM` e `APP_URL` no deploy; configurar domínio remetente/verificação no provedor. Nenhum e-mail real foi enviado nesta sessão.
