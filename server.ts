@@ -481,7 +481,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         id: childId,
         familyId,
         name: safeChildName,
-        birthDate: '2019-01-01',
+        // Do not invent a child's birth date during registration; collect it only if the guardian chooses.
         avatarId: 'fox',
         themeColor: 'amber',
         status: 'active',
@@ -1150,6 +1150,10 @@ app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Resp
 
 // Exclusão completa de conta e dados (LGPD Art. 18, VI - Direito de Eliminação de Dados)
 app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular pode excluir a conta e os dados de toda a família.' });
+    return;
+  }
   const familyId = req.familyId!;
   await dbStore.transact((db) => {
     db.families = db.families.filter((f) => f.id !== familyId);
@@ -1335,8 +1339,14 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
-    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
-      res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+    if (
+      !Array.isArray(daysOfWeek) ||
+      daysOfWeek.length < 1 ||
+      daysOfWeek.length > 7 ||
+      !daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+      new Set(daysOfWeek).size !== daysOfWeek.length
+    ) {
+      res.status(400).json({ error: 'Selecione entre 1 e 7 dias únicos e válidos para a missão.' });
       return;
     }
 
@@ -1358,6 +1368,11 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
+    if (frequency !== undefined && !['daily', 'weekly', 'custom'].includes(frequency)) {
+      res.status(400).json({ error: 'Frequência da missão inválida.' });
+      return;
+    }
+
     const validCategory: MissionCategory =
       category && MISSION_CATEGORIES.includes(category) ? category : 'Personalizadas';
 
@@ -1371,7 +1386,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
 
       if (childId && childId !== 'all') {
-        const ownsChild = db.children.some((c) => c.id === childId && c.familyId === familyId);
+        const ownsChild = db.children.some((c) => c.id === childId && c.familyId === familyId && c.status === 'active');
         if (!ownsChild) {
           throw new Error('Perfil infantil inválido para esta família.');
         }
@@ -1655,8 +1670,17 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         }
         mission.starsReward = Math.round(stars);
       }
-      if (Array.isArray(updates.daysOfWeek) && updates.daysOfWeek.length > 0) {
-        mission.daysOfWeek = updates.daysOfWeek;
+      if (updates.daysOfWeek !== undefined) {
+        if (
+          !Array.isArray(updates.daysOfWeek) ||
+          updates.daysOfWeek.length < 1 ||
+          updates.daysOfWeek.length > 7 ||
+          !updates.daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+          new Set(updates.daysOfWeek).size !== updates.daysOfWeek.length
+        ) {
+          throw new Error('Selecione entre 1 e 7 dias únicos e válidos para a missão.');
+        }
+        mission.daysOfWeek = [...updates.daysOfWeek];
       }
       if (updates.scheduledTime !== undefined) {
         const scheduled = typeof updates.scheduledTime === 'string' ? updates.scheduledTime.trim() : '';
@@ -1676,13 +1700,25 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         }
         mission.timeZone = requestedTimeZone || undefined;
       }
-      if (updates.frequency) {
+      if (updates.frequency !== undefined) {
+        if (!['daily', 'weekly', 'custom'].includes(updates.frequency)) {
+          throw new Error('Frequência da missão inválida.');
+        }
         mission.frequency = updates.frequency;
       }
       if (typeof updates.requiresApproval === 'boolean') {
         mission.requiresApproval = updates.requiresApproval;
       }
-      if (updates.childId) {
+      if (updates.childId !== undefined) {
+        if (typeof updates.childId !== 'string') {
+          throw new Error('Perfil infantil inválido para esta missão.');
+        }
+        if (updates.childId !== 'all') {
+          const ownsActiveChild = db.children.some(
+            (child) => child.id === updates.childId && child.familyId === familyId && child.status === 'active'
+          );
+          if (!ownsActiveChild) throw new Error('Perfil infantil inválido para esta família.');
+        }
         mission.childId = updates.childId;
       }
       if (updates.status === 'active' || updates.status === 'paused') {
@@ -1871,18 +1907,31 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       return;
     }
 
+    if (redemptionLimit !== undefined && redemptionLimit !== null && redemptionLimit !== 0) {
+      if (!Number.isInteger(redemptionLimit) || redemptionLimit < 1 || redemptionLimit > 1000) {
+        res.status(400).json({ error: 'O limite de resgates deve ser um número inteiro entre 1 e 1000.' });
+        return;
+      }
+    }
+
     await dbStore.transact((db) => {
+      const normalizedAuthorizedChildId = authorizedChildId || 'all';
+      if (normalizedAuthorizedChildId !== 'all') {
+        const ownsActiveChild = db.children.some(
+          (child) => child.id === normalizedAuthorizedChildId && child.familyId === familyId && child.status === 'active'
+        );
+        if (!ownsActiveChild) throw new Error('Perfil infantil inválido para esta família.');
+      }
       const reward: Reward = {
         id: `rew-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
-        authorizedChildId: authorizedChildId || 'all',
+        authorizedChildId: normalizedAuthorizedChildId,
         title: safeTitle,
         description: safeDescription,
         icon: icon || 'gift',
         costStars: Math.round(cost),
         available: true,
-        redemptionLimit:
-          redemptionLimit && Number(redemptionLimit) > 0 ? Math.round(Number(redemptionLimit)) : undefined,
+        redemptionLimit: redemptionLimit || undefined,
         redemptionsCount: 0,
         createdAt: new Date().toISOString()
       };
@@ -1930,7 +1979,16 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       if (typeof updates.available === 'boolean') {
         reward.available = updates.available;
       }
-      if (updates.authorizedChildId) {
+      if (updates.authorizedChildId !== undefined) {
+        if (typeof updates.authorizedChildId !== 'string') {
+          throw new Error('Perfil infantil inválido para esta recompensa.');
+        }
+        if (updates.authorizedChildId !== 'all') {
+          const ownsActiveChild = db.children.some(
+            (child) => child.id === updates.authorizedChildId && child.familyId === familyId && child.status === 'active'
+          );
+          if (!ownsActiveChild) throw new Error('Perfil infantil inválido para esta família.');
+        }
         reward.authorizedChildId = updates.authorizedChildId;
       }
     });
