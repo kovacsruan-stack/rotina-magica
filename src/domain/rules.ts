@@ -22,7 +22,9 @@ export function calculateChildStarBalance(
   familyId: string
 ): number {
   const rawTotal = transactions
-    .filter((tx) => tx.familyId === familyId && tx.childId === childId)
+    .filter(
+      (tx) => tx.familyId === familyId && tx.childId === childId && Number.isFinite(tx.amount)
+    )
     .reduce((acc, tx) => acc + tx.amount, 0);
   return Math.max(0, rawTotal);
 }
