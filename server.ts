@@ -3054,7 +3054,13 @@ async function startServer() {
   process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-startServer().catch((error: unknown) => {
+startServer().catch(async (error: unknown) => {
   console.error('[Server] Não foi possível iniciar a Rotina Mágica:', error instanceof Error ? error.message : 'erro desconhecido');
+  await dbStore.close().catch((closeError: unknown) => {
+    console.error(
+      '[Server] Não foi possível encerrar o pool após falha de inicialização:',
+      closeError instanceof Error ? closeError.message : 'erro desconhecido'
+    );
+  });
   process.exitCode = 1;
 });
