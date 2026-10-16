@@ -234,3 +234,5 @@
 - A revisão dos arquivos completos encontrou conteúdo duplicado e trechos truncados em `src/domain/security.ts` e `src/domain/security.test.ts`, que não eram visíveis em resumos parciais. Ambos foram reconstruídos com definições únicas e sintaxe coerente, preservando compatibilidade com hashes legados, formato scrypt canônico, reset de senha, validação de e-mail/senha, sanitização e rate limiting.
 - A suíte de segurança foi reescrita para cobrir hashes modernos e legados, rejeição de hashes malformados antes do KDF, limite de senha de 256 caracteres, token de recuperação, sanitização, e-mail e limite de tentativas.
 - **Importante:** esta é uma correção estática no repositório remoto. Não foram executados testes, lint ou build nesta sessão; a suíte precisa ser executada em ambiente Node/TypeScript antes de considerar a correção validada.
+
+- Recompensas: cadastro e edição agora rejeitam custos fracionários em estrelas em vez de arredondá-los silenciosamente; o custo precisa ser inteiro seguro de 1 a 1000, alinhado à regra de domínio de resgate.
