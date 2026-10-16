@@ -1749,6 +1749,12 @@ export function ParentDashboard({
                 </p>
               </div>
 
+              {snapshot.family.parentPinResetRequired && (
+                <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+                  <p className="font-bold">Redefinição de PIN necessária</p>
+                  <p className="mt-1">Por segurança, esta conta não tem um PIN válido conhecido. Defina um novo PIN de 4 dígitos abaixo. Como você já entrou com sua senha, não será necessário informar o PIN antigo.</p>
+                </div>
+              )}
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
