@@ -120,3 +120,5 @@
 
 
 - Continuação após aplicar o Prompt Mestre (16/10/2026): o parser de geolocalização agora percorre todos os valores de cabeçalhos confiáveis duplicados, não apenas o primeiro; foi acrescentado teste para `['XX', 'US']` retornando `US`. Alterações commitadas na branch: `7f09748` (código) e `7d46b7a` (teste). **Não executado:** testes, lint, build e CI continuam sem validação desta alteração; o runner do GitHub permanece o bloqueio conhecido.
+
+- Continuação adicional (16/10/2026): ampliada a regressão do parser de geolocalização para listas com valores inválidos antes de um país válido, fallback do cabeçalho Vercel para Cloudflare e normalização de espaços/minúsculas. Commit: `7e781a5`. A execução dos testes ainda depende de CI/ambiente de execução disponível.
