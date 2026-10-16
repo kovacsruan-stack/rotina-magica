@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sparkles,
   Star,
@@ -21,6 +21,7 @@ import { LumiMascot } from './LumiMascot.tsx';
 import { useI18n, Language } from '../i18n/index.ts';
 import { speechManager } from '../utils/speech.ts';
 import { PLAN_CONFIGS } from '../domain/types.ts';
+import type { SupportedCurrency } from '../domain/types.ts';
 import { formatCurrencyPrice } from '../domain/rules.ts';
 
 interface LandingPageProps {
@@ -31,10 +32,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
   const { lang, changeLanguage } = useI18n();
 
   // Interactive sample mission state in Hero
+  const [currency, setCurrency] = useState<SupportedCurrency>('BRL');
   const [sampleDone, setSampleDone] = useState(false);
   const [sampleStars, setSampleStars] = useState(25);
   const [sampleSpeaking, setSampleSpeaking] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetch('/api/geo-currency')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { currency?: string } | null) => {
+        if (
+          isMounted &&
+          data &&
+          (data.currency === 'BRL' || data.currency === 'USD' || data.currency === 'EUR')
+        ) {
+          setCurrency(data.currency);
+        }
+      })
+      .catch(() => {
+        // BRL is the explicit fallback when trusted regional data is unavailable.
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const toggleLanguage = () => {
     const nextLang: Language = lang === 'pt-BR' ? 'en-US' : 'pt-BR';
@@ -595,11 +620,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                   {PLAN_CONFIGS.premium.name}
                 </h3>
                 <div className="mt-3 text-3xl sm:text-4xl font-black text-amber-700 font-mono-numbers">
-                  R$ 14,90
-                  <span className="text-xs font-medium text-slate-500"> / mês</span>
+                  {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].monthly, currency)}
+                  <span className="text-xs font-medium text-slate-500">
+                    {lang === 'en-US' ? ' / month' : ' / mês'}
+                  </span>
                 </div>
                 <p className="text-xs font-bold text-emerald-700 mt-1">
-                  ou R$ 119,90 no plano anual (33% OFF)
+                  {lang === 'en-US'
+                    ? `or ${formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].yearly, currency)} per year (33% OFF)`
+                    : `ou ${formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].yearly, currency)} no plano anual (33% OFF)`}
                 </p>
 
                 <ul className="mt-6 space-y-3 text-xs sm:text-sm text-slate-800">
@@ -621,11 +650,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>Exportação de relatórios para psicólogos ou pedagogos</span>
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Ready-made task and reward template library'
+                        : 'Biblioteca de modelos prontos de missões e recompensas'}
+                    </span>
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>Suporte prioritário à família</span>
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Routine templates by time of day and category'
+                        : 'Modelos de rotina por período do dia e categoria'}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Ready-made family rewards to customize'
+                        : 'Modelos de recompensas familiares para personalizar'}
+                    </span>
+                  </li>
+
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Seven-day family progress report with CSV export'
+                        : 'Relatório familiar de 7 dias com exportação CSV'}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Secure access for up to two additional guardians'
+                        : 'Acesso seguro para até dois responsáveis adicionais'}
+                    </span>
                   </li>
                 </ul>
               </div>

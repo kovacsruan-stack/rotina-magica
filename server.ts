@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import {
   AvatarId,
   ChildProfile,
   DayOfWeek,
+  Family,
   FamilySnapshot,
   Mission,
   MISSION_CATEGORIES,
@@ -18,8 +20,11 @@ import {
   Reward,
   RewardRedemption,
   StarTransaction,
+  SupportedCurrency,
   ThemeColor
 } from './src/domain/types.ts';
+import { MISSION_TEMPLATES } from './src/domain/templates.ts';
+import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
 import {
   calculateChildStarBalance,
   canActivateChildProfile,
@@ -27,6 +32,9 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  getMissionDateKey,
+  isMissionScheduledForToday,
+  isMissionUnlockedAt,
   validateProfilePhoto,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
@@ -57,6 +65,25 @@ const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
 // Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
 
+const ttsRequestWindows = new Map<string, { windowStartedAt: number; count: number }>();
+function allowTtsRequest(familyId: string): boolean {
+  const now = Date.now();
+  const window = ttsRequestWindows.get(familyId);
+  if (!window || now - window.windowStartedAt >= 60_000) {
+    ttsRequestWindows.set(familyId, { windowStartedAt: now, count: 1 });
+    return true;
+  }
+  if (window.count >= 20) return false;
+  window.count += 1;
+
+  if (ttsRequestWindows.size > 10_000) {
+    for (const [key, item] of ttsRequestWindows) {
+      if (now - item.windowStartedAt >= 60_000) ttsRequestWindows.delete(key);
+    }
+  }
+  return true;
+}
+
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
   express.json({
@@ -69,8 +96,47 @@ app.use(
 
 interface AuthenticatedRequest extends Request {
   familyId?: string;
+  memberId?: string;
   rawBody?: Buffer;
 }
+
+// Refresh the PostgreSQL snapshot before API handlers read it. Fail closed instead of serving stale account data.
+app.use('/api', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    await dbStore.refresh();
+
+    // Reconcile overdue Premium access on demand so a single past_due webhook cannot extend access indefinitely.
+    const now = Date.now();
+    const reconciliationNeeded = dbStore.read((db) =>
+      db.families.some((family) =>
+        family.stripeSubscriptionStatus === 'past_due' &&
+        reconcilePastDueEntitlement({
+          planTier: family.planTier,
+          stripePastDueSince: family.stripePastDueSince
+        }, now).changed
+      )
+    );
+
+    if (reconciliationNeeded) {
+      await dbStore.transact((db) => {
+        for (const family of db.families) {
+          if (family.stripeSubscriptionStatus !== 'past_due') continue;
+          const entitlement = reconcilePastDueEntitlement({
+            planTier: family.planTier,
+            stripePastDueSince: family.stripePastDueSince
+          }, now);
+          family.planTier = entitlement.planTier;
+          family.stripePastDueSince = entitlement.stripePastDueSince;
+        }
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error('[API] Falha ao atualizar/reconciliar o estado do banco:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(503).json({ error: 'O serviço está temporariamente indisponível. Tente novamente em instantes.' });
+  }
+});
 
 function getTodayDateKey(): string {
   const now = new Date();
@@ -80,9 +146,55 @@ function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
+function getRequestCountry(req: Request): string | undefined {
+  const country = (
+    (req.headers['cf-ipcountry'] as string) ||
+    (req.headers['x-vercel-ip-country'] as string) ||
+    ''
+  ).trim().toUpperCase();
+
+  return /^[A-Z]{2}$/.test(country) ? country : undefined;
+}
+
+function getRequestCurrency(req: Request): SupportedCurrency {
+  const country = getRequestCountry(req);
+  // BRL is the explicit fallback when the hosting edge does not provide a trusted country code.
+  if (!country || country === 'BR') return 'BRL';
+
+  // Euro-area members (including Bulgaria, which adopted the euro on 1 January 2026),
+  // plus Kosovo and Montenegro where the euro is used as the currency.
+  const euroCountries = [
+    'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI',
+    'ES', 'ME', 'XK'
+  ];
+  return euroCountries.includes(country) ? 'EUR' : 'USD';
+}
+
+function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurrency): string | undefined {
+  const suffix = cycle === 'monthly' ? 'MONTHLY' : 'YEARLY';
+  const regionalPrice = process.env[`STRIPE_PRICE_${suffix}_ID_${currency}`]?.trim();
+  if (regionalPrice) return regionalPrice;
+
+  // Backwards-compatible legacy price IDs are treated as BRL only.
+  return currency === 'BRL' ? process.env[`STRIPE_PRICE_${suffix}_ID`]?.trim() || undefined : undefined;
+}
+
+function isStripeSecretAllowedForEnvironment(key?: string): key is string {
+  if (!key || key.includes('ficticia')) return false;
+  // Live keys are rejected outside production; test keys are rejected in production.
+  if (process.env.NODE_ENV === 'production') return key.startsWith('sk_live_');
+  return key.startsWith('sk_test_');
+}
+
 function isStripeConfigured(): boolean {
   const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
+  const hasValidKey = isStripeSecretAllowedForEnvironment(key);
+  const hasWebhookSecret = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  const hasCompletePriceSet = (['BRL', 'USD', 'EUR'] as SupportedCurrency[]).some(
+    (currency) => getStripePriceId('monthly', currency) && getStripePriceId('yearly', currency)
+  );
+  return hasValidKey && hasWebhookSecret && hasCompletePriceSet;
 }
 
 function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
@@ -94,6 +206,11 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       passwordHash: _pw,
       parentPinHash: _pin,
       parentPinSalt: _salt,
+      parentPinAttempts: _pinAttempts,
+      parentPinLockedUntil: _pinLockedUntil,
+      stripeCustomerId: _stripeCustomerId,
+      stripeSubscriptionId: _stripeSubscriptionId,
+      stripePastDueSince: _stripePastDueSince,
       ...safeFamily
     } = family;
     const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
@@ -111,9 +228,45 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       rewards: db.rewards.filter((r) => r.familyId === familyId),
       redemptions: db.redemptions
         .filter((r) => r.familyId === familyId)
-        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
+        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+      familyMembers: db.familyMembers
+        .filter((member) => member.familyId === familyId && member.status === 'active')
+        .map(({ passwordHash: _passwordHash, ...member }) => member)
     };
   });
+}
+
+function verifyFamilyParentPin(
+  family: Family,
+  cleanPin: string,
+  now = Date.now()
+): string | null {
+  if (family.parentPinLockedUntil && new Date(family.parentPinLockedUntil).getTime() > now) {
+    const remainingSeconds = Math.ceil(
+      (new Date(family.parentPinLockedUntil).getTime() - now) / 1000
+    );
+    return `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`;
+  }
+
+  if (!verifySecret(cleanPin, family.parentPinHash)) {
+    const attempts = (family.parentPinAttempts || 0) + 1;
+    family.parentPinAttempts = attempts;
+
+    if (attempts >= 5) {
+      family.parentPinLockedUntil = new Date(now + 60_000).toISOString();
+      family.parentPinAttempts = 0;
+      return 'PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.';
+    }
+
+    return `PIN incorreto. Tentativa ${attempts} de 5.`;
+  }
+
+  family.parentPinAttempts = 0;
+  family.parentPinLockedUntil = undefined;
+  if (needsSecretRehash(family.parentPinHash)) {
+    family.parentPinHash = hashSecretSecure(cleanPin);
+  }
+  return null;
 }
 
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
@@ -124,18 +277,116 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   }
 
   const token = authHeader.slice('Bearer '.length).trim();
-  const session = dbStore.read((db) =>
-    db.sessions.find((s) => s.token === token && new Date(s.expiresAt) > new Date())
-  );
+  const sessionContext = dbStore.read((db) => {
+    const session = db.sessions.find(
+      (item) => item.token === token && new Date(item.expiresAt) > new Date()
+    );
+    if (!session) return null;
 
-  if (!session) {
-    res.status(401).json({ error: 'Sessão inválida ou expirada. Faça login novamente.' });
+    if (session.memberId) {
+      const family = db.families.find((item) => item.id === session.familyId);
+      const member = db.familyMembers.find(
+        (item) =>
+          item.id === session.memberId &&
+          item.familyId === session.familyId &&
+          item.status === 'active'
+      );
+      // Additional guardian accounts are a Premium entitlement; revocation or downgrade disables access immediately.
+      if (!family || family.planTier !== 'premium' || !member) return null;
+    }
+
+    return session;
+  });
+
+  if (!sessionContext) {
+    res.status(401).json({ error: 'Sessão inválida, revogada ou sem acesso ativo ao plano. Entre novamente ou confirme a assinatura.' });
     return;
   }
 
-  req.familyId = session.familyId;
+  req.familyId = sessionContext.familyId;
+  req.memberId = sessionContext.memberId;
   next();
 }
+
+app.post('/api/tts', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const apiKey = process.env.GOOGLE_CLOUD_TTS_API_KEY?.trim();
+  if (!apiKey) {
+    res.status(503).json({ configured: false, error: 'A voz neural da Lumi ainda não está configurada.' });
+    return;
+  }
+
+  const requestBody = req.body as { text?: unknown; lang?: unknown };
+  if (
+    typeof requestBody.text !== 'string' ||
+    requestBody.text.trim().length === 0 ||
+    requestBody.text.length > 500 ||
+    (requestBody.lang !== 'pt-BR' && requestBody.lang !== 'en-US')
+  ) {
+    res.status(400).json({ configured: true, error: 'Texto de voz ou idioma inválido.' });
+    return;
+  }
+
+  const familyId = req.familyId!;
+  if (!allowTtsRequest(familyId)) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({ configured: true, error: 'Muitas solicitações de voz. Tente novamente em um minuto.' });
+    return;
+  }
+
+  const safeText = sanitizeText(requestBody.text, 450);
+  if (!safeText) {
+    res.status(400).json({ configured: true, error: 'O texto não contém conteúdo narrável.' });
+    return;
+  }
+
+  const voice = requestBody.lang === 'pt-BR' ? 'pt-BR-Neural2-A' : 'en-US-Neural2-F';
+  try {
+    const ttsUrl = new URL('https://texttospeech.googleapis.com/v1/text:synthesize');
+    const providerResponse = await fetch(ttsUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(8_000),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey
+      },
+      body: JSON.stringify({
+        input: { text: safeText },
+        voice: { languageCode: requestBody.lang, name: voice },
+        audioConfig: {
+          audioEncoding: 'MP3',
+          speakingRate: 0.94,
+          pitch: 1.0,
+          volumeGainDb: 0
+        }
+      })
+    });
+
+    const providerPayload = await providerResponse.json().catch(() => null) as {
+      audioContent?: string;
+      error?: { message?: string };
+    } | null;
+
+    if (
+      !providerResponse.ok ||
+      typeof providerPayload?.audioContent !== 'string' ||
+      providerPayload.audioContent.length > 1_500_000
+    ) {
+      res.status(502).json({
+        configured: true,
+        error: 'A voz neural está temporariamente indisponível. Use a voz do dispositivo.'
+      });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.json({ configured: true, audioContent: providerPayload.audioContent, contentType: 'audio/mpeg' });
+  } catch {
+    res.status(502).json({
+      configured: true,
+      error: 'A voz neural está temporariamente indisponível. Use a voz do dispositivo.'
+    });
+  }
+});
 
 // ============================================================================
 // 4.1. AUTENTICAÇÃO, SESSÃO E RECUPERAÇÃO DE SENHA COM SALT ALEATÓRIO
@@ -191,7 +442,10 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     }
 
     const result = await dbStore.transact((db) => {
-      if (db.families.some((f) => f.email.toLowerCase() === cleanEmail)) {
+      if (
+        db.families.some((family) => family.email.toLowerCase() === cleanEmail) ||
+        db.familyMembers.some((member) => member.email.toLowerCase() === cleanEmail)
+      ) {
         throw new Error('Já existe uma conta cadastrada com este e-mail.');
       }
 
@@ -376,26 +630,44 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       const nowIso = new Date().toISOString();
       db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
 
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family || !verifySecret(password, family.passwordHash)) {
+      const family = db.families.find((item) => item.email.toLowerCase() === cleanEmail);
+      const familyMember = family
+        ? undefined
+        : db.familyMembers.find(
+            (member) => member.email.toLowerCase() === cleanEmail && member.status === 'active'
+          );
+      const passwordHash = family?.passwordHash || familyMember?.passwordHash;
+
+      if (!passwordHash || !verifySecret(password, passwordHash)) {
         loginRateLimiter.recordFailure(compositeKey);
         ipRateLimiter.recordFailure(ipKey);
         throw new Error('E-mail ou senha incorretos.');
       }
 
-      // Sucesso: reseta tentativas da chave composta
-      loginRateLimiter.recordSuccess(compositeKey);
+      const familyId = family?.id || familyMember?.familyId;
+      if (!familyId) throw new Error('E-mail ou senha incorretos.');
 
-      // Migração automática transparente para scrypt com salt aleatório se hash era legado
-      if (needsSecretRehash(family.passwordHash)) {
+      // Clear failed-attempt counters for the authenticated login.
+      loginRateLimiter.recordSuccess(compositeKey);
+      ipRateLimiter.recordSuccess(ipKey);
+
+      // Rehash legacy password hashes for both owner and invited guardian accounts.
+      if (family && needsSecretRehash(family.passwordHash)) {
         family.passwordHash = hashSecretSecure(password);
+      } else if (familyMember && needsSecretRehash(familyMember.passwordHash)) {
+        familyMember.passwordHash = hashSecretSecure(password);
       }
 
       const token = crypto.randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
-      db.sessions.push({ token, familyId: family.id, expiresAt });
+      db.sessions.push({
+        token,
+        familyId,
+        memberId: familyMember?.id,
+        expiresAt
+      });
 
-      return { token, familyId: family.id };
+      return { token, familyId };
     });
 
     const snapshot = buildFamilySnapshot(result.familyId);
@@ -435,17 +707,27 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     }
 
     const resetTokenData = await dbStore.transact((db) => {
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family) return null;
+      const family = db.families.find((item) => item.email.toLowerCase() === cleanEmail);
+      const familyMember = family
+        ? undefined
+        : db.familyMembers.find(
+            (member) => member.email.toLowerCase() === cleanEmail && member.status === 'active'
+          );
+      const familyId = family?.id || familyMember?.familyId;
+      if (!familyId) return null;
 
       const { token, tokenHash } = generatePasswordResetToken();
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
+      const familyMemberId = familyMember?.id;
 
-      // Invalida tokens anteriores não usados
-      db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
+      // Invalidate previous reset tokens only for this specific account.
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (item) => item.familyId !== familyId || item.familyMemberId !== familyMemberId
+      );
       db.passwordResetTokens.push({
         tokenHash,
-        familyId: family.id,
+        familyId,
+        familyMemberId,
         expiresAt,
         used: false
       });
@@ -495,16 +777,23 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
         throw new Error('Token de recuperação expirado ou já utilizado. Solicite um novo link.');
       }
 
-      const family = db.families.find((f) => f.id === record.familyId);
-      if (!family) {
-        throw new Error('Conta familiar associada não encontrada.');
+      if (record.familyMemberId) {
+        const familyMember = db.familyMembers.find(
+          (member) => member.id === record.familyMemberId && member.familyId === record.familyId
+        );
+        if (!familyMember) throw new Error('Conta do responsável convidado não encontrada.');
+
+        familyMember.passwordHash = hashSecretSecure(newPassword!);
+        record.used = true;
+        db.sessions = db.sessions.filter((session) => session.memberId !== familyMember.id);
+      } else {
+        const family = db.families.find((item) => item.id === record.familyId);
+        if (!family) throw new Error('Conta familiar associada não encontrada.');
+
+        family.passwordHash = hashSecretSecure(newPassword!);
+        record.used = true;
+        db.sessions = db.sessions.filter((session) => session.familyId !== family.id);
       }
-
-      family.passwordHash = hashSecretSecure(newPassword!);
-      record.used = true;
-
-      // Invalida sessões ativas da família para forçar novo login com a nova senha
-      db.sessions = db.sessions.filter((s) => s.familyId !== family.id);
     });
 
     res.json({ ok: true, message: 'Senha atualizada com sucesso. Faça login com a nova senha.' });
@@ -525,49 +814,22 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   try {
-    await dbStore.transact((db) => {
-      const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
 
-      const now = Date.now();
-      if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
-        const remainingSeconds = Math.ceil(
-          (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
-        );
-        throw new Error(
-          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
-        );
-      }
-
-      const isMatch = verifySecret(cleanPin, fam.parentPinHash);
-
-      if (!isMatch) {
-        const attempts = (fam.parentPinAttempts || 0) + 1;
-        fam.parentPinAttempts = attempts;
-
-        if (attempts >= 5) {
-          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
-          fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
-          fam.parentPinAttempts = 0;
-          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
-        }
-
-        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
-      }
-
-      // Sucesso: reseta contador de tentativas
-      fam.parentPinAttempts = 0;
-      fam.parentPinLockedUntil = undefined;
-
-      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
-      if (needsSecretRehash(fam.parentPinHash)) {
-        fam.parentPinHash = hashSecretSecure(cleanPin);
-      }
+      // Return the failure as data so lockout counters are committed instead of rolled back.
+      const error = verifyFamilyParentPin(family, cleanPin);
+      return error ? { ok: false as const, error } : { ok: true as const };
     });
 
+    if (!result.ok) {
+      res.status(403).json({ error: result.error });
+      return;
+    }
     res.json({ ok: true });
-  } catch (err) {
-    res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
+  } catch {
+    res.status(403).json({ error: 'Acesso parental negado.' });
   }
 });
 
@@ -584,38 +846,261 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
   res.json({ snapshot });
 });
 
-app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode criar convites de acesso.' });
+    return;
+  }
+  const { parentPin } = req.body as { parentPin?: string };
+  if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
+    res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para criar um convite.' });
+    return;
+  }
+
+  const configuredAppUrl = process.env.APP_URL?.trim();
+  let appUrl: URL;
   try {
-    const familyId = req.familyId!;
-    const { familyName, guardianName, currentPin, newPin } = req.body as Record<string, string>;
+    appUrl = new URL(configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000'));
+    if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+    if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') throw new Error('HTTPS required');
+  } catch {
+    res.status(500).json({ error: 'APP_URL precisa ser configurada como HTTPS em produção antes de criar convites.' });
+    return;
+  }
 
-    const safeFamilyName = sanitizeText(familyName || '', 100);
-    const safeGuardianName = sanitizeText(guardianName || '', 100);
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashResetToken(rawToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
-    await dbStore.transact((db) => {
-      const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+  try {
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
+      if (family.planTier !== 'premium') {
+        return { ok: false as const, error: 'O compartilhamento de acesso está disponível no Família Premium.' };
+      }
 
-      if (safeFamilyName.length >= 2) {
-        fam.familyName = safeFamilyName;
+      // Commit PIN failure counters so repeated guesses cannot bypass the lockout.
+      const pinError = verifyFamilyParentPin(family, parentPin.trim());
+      if (pinError) return { ok: false as const, error: pinError };
+
+      const activeMembers = db.familyMembers.filter(
+        (member) => member.familyId === family.id && member.status === 'active'
+      );
+      if (activeMembers.length >= 2) {
+        return { ok: false as const, error: 'O plano permite até dois responsáveis convidados além do titular.' };
       }
-      if (safeGuardianName.length >= 2) {
-        fam.guardianName = safeGuardianName;
+
+      db.familyInviteTokens = db.familyInviteTokens.filter(
+        (invite) => invite.familyId !== family.id ||
+          (!invite.usedAt && new Date(invite.expiresAt).getTime() > now.getTime())
+      );
+      const pendingInvites = db.familyInviteTokens.filter(
+        (invite) => invite.familyId === family.id &&
+          !invite.usedAt &&
+          new Date(invite.expiresAt).getTime() > now.getTime()
+      );
+      if (pendingInvites.length >= 2) {
+        return { ok: false as const, error: 'Já existem dois convites pendentes. Aguarde um deles expirar antes de criar outro.' };
       }
-      if (newPin) {
-        if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
-          throw new Error('Para alterar o PIN, informe o PIN atual correto.');
-        }
-        if (!/^\d{4}$/.test(newPin.trim())) {
-          throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
-        }
-        fam.parentPinHash = hashSecretSecure(newPin.trim());
-      }
+
+      db.familyInviteTokens.push({
+        tokenHash,
+        familyId: family.id,
+        createdAt: now.toISOString(),
+        expiresAt
+      });
+      return { ok: true as const };
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
-  } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar configurações.' });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+
+    const inviteUrl = new URL('/', appUrl);
+    inviteUrl.searchParams.set('invite', rawToken);
+    res.status(201).json({ inviteUrl: inviteUrl.toString(), expiresAt });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível criar o convite agora. Tente novamente.' });
+  }
+});
+
+app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
+  const body = req.body as { token?: unknown; guardianName?: unknown; email?: unknown; password?: unknown };
+  const rawToken = typeof body.token === 'string' ? body.token.trim() : '';
+  const guardianName = sanitizeText(typeof body.guardianName === 'string' ? body.guardianName : '', 100);
+  const cleanEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(rawToken)) {
+    res.status(400).json({ error: 'O link de convite é inválido ou está incompleto.' });
+    return;
+  }
+  if (guardianName.length < 2) {
+    res.status(400).json({ error: 'Informe o nome do responsável convidado.' });
+    return;
+  }
+  if (!cleanEmail.includes('@') || cleanEmail.length < 5 || cleanEmail.length > 254) {
+    res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
+    return;
+  }
+  const passwordStrength = validatePasswordStrength(password);
+  if (!passwordStrength.valid) {
+    res.status(400).json({ error: passwordStrength.reason });
+    return;
+  }
+
+  try {
+    const result = await dbStore.transact((db) => {
+      const now = new Date();
+      const tokenHash = hashResetToken(rawToken);
+      const invite = db.familyInviteTokens.find(
+        (item) => item.tokenHash === tokenHash &&
+          !item.usedAt &&
+          new Date(item.expiresAt).getTime() > now.getTime()
+      );
+      if (!invite) throw new Error('O convite expirou, já foi utilizado ou não é válido. Peça um novo link à família.');
+
+      const family = db.families.find((item) => item.id === invite.familyId);
+      if (!family || family.planTier !== 'premium') {
+        throw new Error('Este convite já não está ativo para uma família Premium.');
+      }
+
+      if (
+        db.families.some((item) => item.email.toLowerCase() === cleanEmail) ||
+        db.familyMembers.some((item) => item.email.toLowerCase() === cleanEmail)
+      ) {
+        throw new Error('Já existe uma conta cadastrada com este e-mail.');
+      }
+
+      const activeMembers = db.familyMembers.filter(
+        (member) => member.familyId === family.id && member.status === 'active'
+      );
+      if (activeMembers.length >= 2) {
+        throw new Error('O limite de responsáveis convidados foi atingido.');
+      }
+
+      const memberId = `member-${crypto.randomUUID().slice(0, 12)}`;
+      const member = {
+        id: memberId,
+        familyId: family.id,
+        guardianName,
+        email: cleanEmail,
+        passwordHash: hashSecretSecure(password),
+        status: 'active' as const,
+        createdAt: now.toISOString()
+      };
+      db.familyMembers.push(member);
+      invite.usedAt = now.toISOString();
+
+      const sessionToken = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      db.sessions.push({
+        token: sessionToken,
+        familyId: family.id,
+        memberId,
+        expiresAt
+      });
+
+      return { token: sessionToken, familyId: family.id };
+    });
+
+    res.status(201).json({ token: result.token, snapshot: buildFamilySnapshot(result.familyId) });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível aceitar o convite.' });
+  }
+});
+
+app.delete('/api/family/members/:memberId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode revogar acessos adicionais.' });
+    return;
+  }
+  const { parentPin } = req.body as { parentPin?: string };
+  const memberId = req.params.memberId;
+  if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
+    res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para remover um responsável.' });
+    return;
+  }
+
+  try {
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
+
+      const pinError = verifyFamilyParentPin(family, parentPin.trim());
+      if (pinError) return { ok: false as const, error: pinError };
+
+      const member = db.familyMembers.find(
+        (item) => item.id === memberId && item.familyId === family.id && item.status === 'active'
+      );
+      if (!member) return { ok: false as const, error: 'Responsável convidado não encontrado.' };
+      if (member.id === req.memberId) {
+        return { ok: false as const, error: 'Você não pode revogar seu próprio acesso por aqui. Peça ao titular da família para fazer isso.' };
+      }
+
+      member.status = 'disabled';
+      db.sessions = db.sessions.filter((session) => session.memberId !== member.id);
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (record) => record.familyMemberId !== member.id
+      );
+      return { ok: true as const, familyId: family.id };
+    });
+
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ snapshot: buildFamilySnapshot(result.familyId) });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível remover o acesso agora. Tente novamente.' });
+  }
+});
+
+app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const body = req.body as Record<string, unknown>;
+  const familyName = typeof body.familyName === 'string' ? body.familyName : '';
+  const guardianName = typeof body.guardianName === 'string' ? body.guardianName : '';
+  const currentPin = typeof body.currentPin === 'string' ? body.currentPin : '';
+  const newPin = typeof body.newPin === 'string' ? body.newPin : '';
+
+  if (req.memberId && newPin) {
+    res.status(403).json({ error: 'Somente o titular da família pode alterar o PIN parental.' });
+    return;
+  }
+
+  const safeFamilyName = sanitizeText(familyName, 100);
+  const safeGuardianName = sanitizeText(guardianName, 100);
+
+  try {
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
+
+      if (newPin) {
+        // Return failed verification as data so PIN lockout counters are committed.
+        const pinError = verifyFamilyParentPin(family, currentPin.trim());
+        if (pinError) return { ok: false as const, error: pinError };
+        if (!/^\d{4}$/.test(newPin.trim())) {
+          return { ok: false as const, error: 'O novo PIN parental deve conter exatamente 4 dígitos numéricos.' };
+        }
+        family.parentPinHash = hashSecretSecure(newPin.trim());
+      }
+
+      if (safeFamilyName.length >= 2) family.familyName = safeFamilyName;
+      if (safeGuardianName.length >= 2) family.guardianName = safeGuardianName;
+      return { ok: true as const };
+    });
+
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ snapshot: buildFamilySnapshot(req.familyId!) });
+  } catch {
+    res.status(400).json({ error: 'Erro ao atualizar as configurações da família.' });
   }
 });
 
@@ -819,6 +1304,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       starsReward,
       daysOfWeek,
       scheduledTime,
+      timeZone,
       frequency,
       requiresApproval
     } = req.body as {
@@ -830,6 +1316,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       starsReward?: number;
       daysOfWeek?: DayOfWeek[];
       scheduledTime?: string;
+      timeZone?: string;
       frequency?: MissionFrequency;
       requiresApproval?: boolean;
     };
@@ -850,6 +1337,24 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
 
     if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
       res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+      return;
+    }
+
+    const normalizedScheduledTime = typeof scheduledTime === 'string' && scheduledTime.trim()
+      ? scheduledTime.trim()
+      : undefined;
+    if (normalizedScheduledTime && !/^(?:([01]\d|2[0-3])):([0-5]\d)$/.test(normalizedScheduledTime)) {
+      res.status(400).json({ error: 'Informe um horário válido no formato HH:MM.' });
+      return;
+    }
+
+    const requestedTimeZone = typeof timeZone === 'string' && timeZone.trim()
+      ? timeZone.trim()
+      : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
+    } catch {
+      res.status(400).json({ error: 'Fuso horário inválido. Selecione novamente o horário da missão.' });
       return;
     }
 
@@ -882,7 +1387,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         icon: icon || 'sparkles',
         starsReward: Math.round(stars),
         daysOfWeek,
-        scheduledTime: scheduledTime ? scheduledTime.trim() : undefined,
+        scheduledTime: normalizedScheduledTime,
+        timeZone: requestedTimeZone,
         frequency: frequency || 'daily',
         requiresApproval: Boolean(requiresApproval),
         status: 'active',
@@ -895,6 +1401,212 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao criar missão.' });
+  }
+});
+
+app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const body = req.body as {
+      templateIds?: unknown;
+      childId?: unknown;
+      timeZone?: unknown;
+      customizations?: unknown;
+    };
+    const templateIds = body.templateIds;
+    const childId = typeof body.childId === 'string' ? body.childId : 'all';
+    const timeZone = typeof body.timeZone === 'string' && body.timeZone.trim()
+      ? body.timeZone.trim()
+      : 'America/Sao_Paulo';
+
+    if (
+      !Array.isArray(templateIds) ||
+      templateIds.length < 1 ||
+      templateIds.length > 20 ||
+      !templateIds.every((id): id is string => typeof id === 'string')
+    ) {
+      res.status(400).json({ error: 'Selecione entre 1 e 20 modelos de missão válidos.' });
+      return;
+    }
+
+    const uniqueTemplateIds = [...new Set(templateIds)];
+    if (uniqueTemplateIds.length !== templateIds.length) {
+      res.status(400).json({ error: 'O pacote contém modelos duplicados.' });
+      return;
+    }
+
+    const templates = uniqueTemplateIds.map((id) => MISSION_TEMPLATES.find((item) => item.id === id));
+    if (templates.some((item) => !item)) {
+      res.status(400).json({ error: 'Um ou mais modelos de missão não são válidos.' });
+      return;
+    }
+
+    const customizations: Record<string, {
+      scheduledTime?: string | null;
+      starsReward?: number;
+      daysOfWeek?: DayOfWeek[];
+      requiresApproval?: boolean;
+    }> = {};
+
+    if (body.customizations !== undefined) {
+      if (!body.customizations || typeof body.customizations !== 'object' || Array.isArray(body.customizations)) {
+        res.status(400).json({ error: 'As personalizações da rotina possuem formato inválido.' });
+        return;
+      }
+
+      const allowedTemplateIds = new Set(uniqueTemplateIds);
+      for (const [templateId, rawOverride] of Object.entries(body.customizations as Record<string, unknown>)) {
+        if (!allowedTemplateIds.has(templateId) || !rawOverride || typeof rawOverride !== 'object' || Array.isArray(rawOverride)) {
+          res.status(400).json({ error: 'A rotina contém uma personalização desconhecida ou inválida.' });
+          return;
+        }
+
+        const override = rawOverride as Record<string, unknown>;
+        const normalized: typeof customizations[string] = {};
+
+        if (override.scheduledTime !== undefined) {
+          if (override.scheduledTime === null || override.scheduledTime === '') {
+            normalized.scheduledTime = null;
+          } else if (
+            typeof override.scheduledTime === 'string' &&
+            /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(override.scheduledTime)
+          ) {
+            normalized.scheduledTime = override.scheduledTime;
+          } else {
+            res.status(400).json({ error: 'Um dos horários da rotina é inválido. Use o formato HH:MM.' });
+            return;
+          }
+        }
+
+        if (override.starsReward !== undefined) {
+          if (!Number.isInteger(override.starsReward) || (override.starsReward as number) < 1 || (override.starsReward as number) > 100) {
+            res.status(400).json({ error: 'Cada missão deve conceder entre 1 e 100 estrelas.' });
+            return;
+          }
+          normalized.starsReward = override.starsReward as number;
+        }
+
+        if (override.daysOfWeek !== undefined) {
+          if (
+            !Array.isArray(override.daysOfWeek) ||
+            override.daysOfWeek.length < 1 ||
+            override.daysOfWeek.length > 7 ||
+            !override.daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+            new Set(override.daysOfWeek).size !== override.daysOfWeek.length
+          ) {
+            res.status(400).json({ error: 'Selecione entre 1 e 7 dias válidos para cada missão.' });
+            return;
+          }
+          normalized.daysOfWeek = override.daysOfWeek as DayOfWeek[];
+        }
+
+        if (override.requiresApproval !== undefined) {
+          if (typeof override.requiresApproval !== 'boolean') {
+            res.status(400).json({ error: 'A aprovação parental deve ser ativada ou desativada.' });
+            return;
+          }
+          normalized.requiresApproval = override.requiresApproval;
+        }
+
+        customizations[templateId] = normalized;
+      }
+    }
+
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+    } catch {
+      res.status(400).json({ error: 'Fuso horário inválido.' });
+      return;
+    }
+
+    let installationResult: {
+      createdCount: number;
+      skippedCount: number;
+      createdTitles: string[];
+    } = { createdCount: 0, skippedCount: 0, createdTitles: [] };
+
+    await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === familyId);
+      if (!family) throw new Error('Família não encontrada.');
+      if (family.planTier !== 'premium') {
+        throw new Error('A instalação de rotinas completas está disponível no Família Premium.');
+      }
+
+      if (childId !== 'all') {
+        const ownsChild = db.children.some(
+          (child) => child.id === childId && child.familyId === familyId && child.status === 'active'
+        );
+        if (!ownsChild) throw new Error('Perfil infantil inválido para esta família.');
+      }
+
+      const createdMissions: Mission[] = [];
+      let skippedCount = 0;
+
+      for (const template of templates as NonNullable<(typeof templates)[number]>[]) {
+        const normalizedTitle = template.title.trim().toLocaleLowerCase('pt-BR');
+        const alreadyExists = db.missions.some((mission) =>
+          mission.familyId === familyId &&
+          mission.status === 'active' &&
+          mission.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle &&
+          (mission.childId === childId || mission.childId === 'all')
+        );
+
+        if (alreadyExists) {
+          skippedCount += 1;
+          continue;
+        }
+
+        const override = customizations[template.id] || {};
+        const starsReward = override.starsReward ?? template.starsReward;
+        const daysOfWeek = override.daysOfWeek ?? [...template.daysOfWeek];
+        const scheduledTime = override.scheduledTime !== undefined
+          ? override.scheduledTime || undefined
+          : template.scheduledTime;
+
+        createdMissions.push({
+          id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId,
+          title: template.title,
+          description: template.description,
+          category: template.category,
+          icon: template.icon,
+          starsReward,
+          daysOfWeek,
+          scheduledTime,
+          timeZone,
+          frequency: daysOfWeek.length === 7 ? 'daily' : 'weekly',
+          requiresApproval: override.requiresApproval ?? template.requiresApproval,
+          status: 'active',
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      const activeMissionCount = db.missions.filter(
+        (mission) => mission.familyId === familyId && mission.status === 'active'
+      ).length;
+      if (activeMissionCount + createdMissions.length > PLAN_CONFIGS.premium.maxActiveMissions) {
+        throw new Error(
+          `Essa rotina precisa de ${createdMissions.length} vagas, mas o plano permite no máximo ${PLAN_CONFIGS.premium.maxActiveMissions} missões ativas.`
+        );
+      }
+
+      db.missions.push(...createdMissions);
+      installationResult = {
+        createdCount: createdMissions.length,
+        skippedCount,
+        createdTitles: createdMissions.map((mission) => mission.title)
+      };
+    });
+
+    res.status(200).json({
+      snapshot: buildFamilySnapshot(familyId),
+      createdCount: installationResult.createdCount,
+      skippedCount: installationResult.skippedCount,
+      createdTitles: installationResult.createdTitles
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Não foi possível instalar a rotina.' });
   }
 });
 
@@ -947,7 +1659,22 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.daysOfWeek = updates.daysOfWeek;
       }
       if (updates.scheduledTime !== undefined) {
-        mission.scheduledTime = updates.scheduledTime ? updates.scheduledTime.trim() : undefined;
+        const scheduled = typeof updates.scheduledTime === 'string' ? updates.scheduledTime.trim() : '';
+        if (scheduled && !/^(?:([01]\d|2[0-3])):([0-5]\d)$/.test(scheduled)) {
+          throw new Error('Informe um horário válido no formato HH:MM.');
+        }
+        mission.scheduledTime = scheduled || undefined;
+      }
+      if (updates.timeZone !== undefined) {
+        const requestedTimeZone = typeof updates.timeZone === 'string' ? updates.timeZone.trim() : '';
+        if (requestedTimeZone) {
+          try {
+            new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
+          } catch {
+            throw new Error('Fuso horário inválido.');
+          }
+        }
+        mission.timeZone = requestedTimeZone || undefined;
       }
       if (updates.frequency) {
         mission.frequency = updates.frequency;
@@ -978,7 +1705,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
     const familyId = req.familyId!;
     const { missionId } = req.params;
     const { childId, dateKey } = req.body as { childId?: string; dateKey?: string };
-    const targetDate = dateKey || getTodayDateKey();
+    const requestedDateKey = dateKey;
 
     if (!childId) {
       res.status(400).json({ error: 'Selecione qual criança está concluindo a missão.' });
@@ -994,6 +1721,23 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
         throw new Error('Esta missão está pausada no momento.');
       }
 
+      const currentTime = new Date();
+      if (mission.timeZone) {
+        if (!isMissionScheduledForToday(mission, currentTime)) {
+          throw new Error('Esta missão não está programada para hoje.');
+        }
+        const missionDateKey = getMissionDateKey(mission, currentTime);
+        if (requestedDateKey && requestedDateKey !== missionDateKey) {
+          throw new Error('A missão só pode ser concluída na data local programada.');
+        }
+      }
+      if (!isMissionUnlockedAt(mission, currentTime)) {
+        throw new Error(`Esta missão estará disponível às ${mission.scheduledTime}.`);
+      }
+      const targetDate = mission.timeZone
+        ? getMissionDateKey(mission, currentTime)
+        : requestedDateKey || getTodayDateKey();
+
       const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
       if (!child || child.status !== 'active') {
         throw new Error('Perfil infantil inválido ou arquivado.');
@@ -1007,7 +1751,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
         throw new Error('Esta missão já foi concluída hoje! Não é possível ganhar estrelas duplicadas.');
       }
 
-      const now = new Date().toISOString();
+      const now = currentTime.toISOString();
       const completionId = `comp-${crypto.randomUUID().slice(0, 8)}`;
       const initialStatus = mission.requiresApproval ? 'pending_approval' : 'approved';
 
@@ -1332,76 +2076,413 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 // ============================================================================
 
 app.get('/api/geo-currency', (req: Request, res: Response) => {
-  try {
-    const country = (
-      (req.headers['cf-ipcountry'] as string) ||
-      (req.headers['x-country-code'] as string) ||
-      ''
-    ).toUpperCase();
-
-    const acceptLang = ((req.headers['accept-language'] as string) || '').toLowerCase();
-
-    if (country === 'BR' || acceptLang.startsWith('pt-br') || acceptLang.startsWith('pt')) {
-      res.json({ currency: 'BRL', country: country || 'BR' });
-      return;
-    }
-
-    const europeanCountries = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH', 'GR', 'FI'];
-    if (europeanCountries.includes(country)) {
-      res.json({ currency: 'EUR', country });
-      return;
-    }
-
-    res.json({ currency: 'USD', country: country || 'US' });
-  } catch {
-    res.json({ currency: 'BRL', country: 'BR' });
-  }
-});
-
-app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
-  const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
-
-  if (!isStripeConfigured()) {
-    res.status(200).json({
-      configured: false,
-      error:
-        'Provedor de pagamentos (Stripe) ainda não configurado neste ambiente. Conforme as diretrizes de segurança, pagamentos aprovados não são simulados e o aplicativo permanece 100% funcional no Plano Gratuito.',
-      missingEnvVars: [
-        'STRIPE_SECRET_KEY',
-        'STRIPE_WEBHOOK_SECRET',
-        billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'
-      ],
-      selectedPlan: {
-        cycle: billingCycle,
-        priceBrl:
-          billingCycle === 'yearly'
-            ? PLAN_CONFIGS.premium.yearlyPriceBrl
-            : PLAN_CONFIGS.premium.monthlyPriceBrl
-      }
-    });
-    return;
-  }
-
+  const country = getRequestCountry(req);
   res.json({
-    configured: true,
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready`
+    currency: getRequestCurrency(req),
+    country: country || null,
+    source: country ? 'edge-ip-country' : 'default'
   });
 });
 
-// Endpoint com validação criptográfica de assinatura de webhook do Stripe
-app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
-  const signature = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode iniciar ou alterar a assinatura.' });
+    return;
+  }
+  try {
+    const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
+    const billingCycle: 'monthly' | 'yearly' = cycle === 'yearly' ? 'yearly' : 'monthly';
+    const currency = getRequestCurrency(req);
+    const priceId = getStripePriceId(billingCycle, currency);
+    const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+    const missingEnvVars: string[] = [];
 
-  if (!webhookSecret || !signature) {
-    res.status(400).json({
-      error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
+    if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+      missingEnvVars.push('STRIPE_SECRET_KEY');
+    }
+    if (!webhookSecret) missingEnvVars.push('STRIPE_WEBHOOK_SECRET');
+    if (!priceId) {
+      missingEnvVars.push(`STRIPE_PRICE_${billingCycle.toUpperCase()}_ID_${currency}`);
+    }
+
+    const configuredAppUrl = process.env.APP_URL?.trim();
+    const appUrlValue = configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000');
+    let appUrl: URL | undefined;
+    if (appUrlValue) {
+      try {
+        appUrl = new URL(appUrlValue);
+        if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+        if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') {
+          throw new Error('APP_URL must use HTTPS in production');
+        }
+      } catch {
+        res.status(500).json({ configured: false, error: 'APP_URL precisa ser uma URL HTTP ou HTTPS válida.' });
+        return;
+      }
+    } else {
+      missingEnvVars.push('APP_URL');
+    }
+
+    if (missingEnvVars.length > 0 || !priceId || !secretKey || !appUrl) {
+      res.status(200).json({
+        configured: false,
+        error: 'O checkout ainda não está completamente configurado. Nenhuma cobrança foi iniciada.',
+        missingEnvVars,
+        selectedPlan: {
+          cycle: billingCycle,
+          currency,
+          priceIdConfigured: Boolean(priceId),
+          priceBrl: billingCycle === 'yearly'
+            ? PLAN_CONFIGS.premium.yearlyPriceBrl
+            : PLAN_CONFIGS.premium.monthlyPriceBrl
+        }
+      });
+      return;
+    }
+
+    const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+    if (!family) {
+      res.status(404).json({ configured: true, error: 'Conta familiar não encontrada.' });
+      return;
+    }
+
+    if (family.planTier === 'premium' && family.stripeSubscriptionStatus === 'active') {
+      res.status(409).json({ configured: true, error: 'Esta família já possui uma assinatura Premium ativa.' });
+      return;
+    }
+
+    const params = new URLSearchParams({
+      mode: 'subscription',
+      'success_url': `${appUrl.origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+      'cancel_url': new URL('/?checkout=cancelled', appUrl).toString(),
+      'client_reference_id': family.id,
+      customer_email: family.email,
+      'line_items[0][price]': priceId,
+      'line_items[0][quantity]': '1',
+      'metadata[familyId]': family.id,
+      'metadata[billingCycle]': billingCycle,
+      'metadata[currency]': currency,
+      'subscription_data[metadata][familyId]': family.id,
+      'subscription_data[metadata][billingCycle]': billingCycle,
+      'subscription_data[metadata][currency]': currency
     });
+
+    const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Idempotency-Key': `rotina-magic-${family.id}-${billingCycle}-${Math.floor(Date.now() / 60_000)}`
+      },
+      body: params.toString()
+    });
+
+    const stripePayload = await stripeResponse.json().catch(() => null) as {
+      id?: string;
+      url?: string;
+      error?: { message?: string; type?: string };
+    } | null;
+
+    if (!stripeResponse.ok || !stripePayload?.url) {
+      res.status(502).json({
+        configured: true,
+        error: 'O Stripe não conseguiu criar o checkout. Confira os Price IDs, a moeda configurada e o ambiente das chaves.'
+      });
+      return;
+    }
+
+    res.json({
+      configured: true,
+      checkoutUrl: stripePayload.url,
+      sessionId: stripePayload.id,
+      cycle: billingCycle,
+      currency
+    });
+  } catch {
+    res.status(500).json({ configured: false, error: 'Não foi possível iniciar o checkout agora. Tente novamente em instantes.' });
+  }
+});
+
+app.post('/api/billing/portal-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode gerenciar a assinatura.' });
+    return;
+  }
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+    res.status(503).json({ configured: false, error: 'O gerenciamento da assinatura não está configurado para este ambiente.' });
     return;
   }
 
-  res.json({ received: true });
+  const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+  if (!family) {
+    res.status(404).json({ configured: true, error: 'Conta familiar não encontrada.' });
+    return;
+  }
+  if (!family.stripeCustomerId) {
+    res.status(409).json({ configured: true, error: 'Não encontramos uma assinatura vinculada a esta conta. Entre em contato com o suporte.' });
+    return;
+  }
+
+  const configuredAppUrl = process.env.APP_URL?.trim();
+  let appUrl: URL;
+  try {
+    appUrl = new URL(configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000'));
+    if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+    if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') throw new Error('HTTPS required');
+  } catch {
+    res.status(500).json({ configured: false, error: 'APP_URL precisa ser uma URL HTTPS válida em produção.' });
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      customer: family.stripeCustomerId,
+      return_url: new URL('/?billing=portal-return', appUrl).toString()
+    });
+    const stripeResponse = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
+    const stripePayload = await stripeResponse.json().catch(() => null) as {
+      url?: string;
+      error?: { message?: string };
+    } | null;
+
+    if (!stripeResponse.ok || !stripePayload?.url) {
+      res.status(502).json({ configured: true, error: 'Não foi possível abrir o portal de assinatura do Stripe.' });
+      return;
+    }
+    res.json({ configured: true, portalUrl: stripePayload.url });
+  } catch {
+    res.status(502).json({ configured: false, error: 'O portal de assinatura está temporariamente indisponível.' });
+  }
+});
+
+// Confirma o retorno do Checkout consultando diretamente o Stripe; nunca confia apenas na query string.
+app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ confirmed: false, error: 'Somente o titular da família pode confirmar a assinatura.' });
+    return;
+  }
+  const { sessionId } = req.body as { sessionId?: string };
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+
+  if (typeof sessionId !== 'string' || !/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+    res.status(400).json({ confirmed: false, error: 'Identificador de checkout inválido.' });
+    return;
+  }
+  if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+    res.status(503).json({ confirmed: false, error: 'A confirmação de pagamento não está configurada para este ambiente.' });
+    return;
+  }
+
+  try {
+    const stripeUrl = new URL(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
+    stripeUrl.searchParams.append('expand[]', 'subscription');
+
+    const stripeResponse = await fetch(stripeUrl, {
+      method: 'GET',
+      signal: AbortSignal.timeout(12_000),
+      headers: { Authorization: `Bearer ${secretKey}` }
+    });
+    const checkoutSession = await stripeResponse.json().catch(() => null) as {
+      id?: string;
+      mode?: string;
+      status?: string;
+      payment_status?: string;
+      client_reference_id?: string;
+      metadata?: Record<string, unknown>;
+      subscription?: string | { status?: string } | null;
+    } | null;
+
+    if (!stripeResponse.ok || !checkoutSession?.id || checkoutSession.id !== sessionId) {
+      res.status(502).json({ confirmed: false, error: 'Não foi possível verificar o checkout no Stripe.' });
+      return;
+    }
+
+    const sessionFamilyId =
+      typeof checkoutSession.metadata?.familyId === 'string'
+        ? checkoutSession.metadata.familyId
+        : checkoutSession.client_reference_id;
+
+    if (!sessionFamilyId || sessionFamilyId !== req.familyId) {
+      res.status(403).json({ confirmed: false, error: 'Este checkout não pertence à conta familiar autenticada.' });
+      return;
+    }
+
+    const subscriptionStatus =
+      checkoutSession.subscription && typeof checkoutSession.subscription === 'object'
+        ? checkoutSession.subscription.status
+        : undefined;
+    const confirmed =
+      checkoutSession.mode === 'subscription' &&
+      checkoutSession.status === 'complete' &&
+      (checkoutSession.payment_status === 'paid' || checkoutSession.payment_status === 'no_payment_required') &&
+      (subscriptionStatus === 'active' || subscriptionStatus === 'trialing');
+
+    if (confirmed) {
+      await dbStore.transact((db) => {
+        const family = db.families.find((item) => item.id === req.familyId);
+        if (!family) throw new Error('Conta familiar não encontrada.');
+        family.planTier = 'premium';
+        family.stripeSubscriptionStatus = 'active';
+      });
+    }
+
+    res.json({
+      confirmed,
+      snapshot: buildFamilySnapshot(req.familyId!)
+    });
+  } catch {
+    res.status(502).json({ confirmed: false, error: 'A confirmação ainda não pôde ser concluída. Aguarde a notificação do Stripe.' });
+  }
+});
+
+// Webhook Stripe: valida a assinatura HMAC do corpo bruto antes de atualizar qualquer plano.
+app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
+  const signatureHeader = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const rawBody = req.rawBody;
+
+  if (!webhookSecret || typeof signatureHeader !== 'string' || !rawBody) {
+    res.status(400).json({ error: 'Webhook Stripe inválido ou não configurado.' });
+    return;
+  }
+
+  const signatureParts = signatureHeader.split(',').map((part) => part.trim().split('=', 2));
+  const timestampText = signatureParts.find(([key]) => key === 't')?.[1];
+  const signatures = signatureParts.filter(([key]) => key === 'v1').map(([, value]) => value);
+  const timestamp = Number(timestampText);
+
+  if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300 || signatures.length === 0) {
+    res.status(400).json({ error: 'Assinatura Stripe inválida ou expirada.' });
+    return;
+  }
+
+  const expectedSignature = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(`${timestamp}.`)
+    .update(rawBody)
+    .digest();
+
+  const signatureIsValid = signatures.some((candidate) => {
+    if (!/^[a-f0-9]{64}$/i.test(candidate)) return false;
+    const provided = Buffer.from(candidate, 'hex');
+    return provided.length === expectedSignature.length && crypto.timingSafeEqual(provided, expectedSignature);
+  });
+
+  if (!signatureIsValid) {
+    res.status(400).json({ error: 'Assinatura Stripe inválida.' });
+    return;
+  }
+
+  const event = req.body as {
+    id?: string;
+    type?: string;
+    data?: { object?: Record<string, unknown> };
+  };
+  if (!event.id || !event.type) {
+    res.status(400).json({ error: 'Evento Stripe sem identificador ou tipo válido.' });
+    return;
+  }
+
+  const eventId = event.id;
+  const eventType = event.type;
+  const object = event.data?.object || {};
+  const metadata = object.metadata && typeof object.metadata === 'object'
+    ? object.metadata as Record<string, unknown>
+    : {};
+  const metadataFamilyId = typeof metadata.familyId === 'string' ? metadata.familyId : undefined;
+  const clientReferenceId = typeof object.client_reference_id === 'string'
+    ? object.client_reference_id
+    : undefined;
+  const familyId = metadataFamilyId || clientReferenceId;
+
+  try {
+    let duplicate = false;
+    await dbStore.transact((db) => {
+      if (db.processedStripeEventIds.includes(eventId)) {
+        duplicate = true;
+        return;
+      }
+
+      if (eventType === 'checkout.session.completed' && familyId) {
+        const mode = object.mode;
+        const paymentStatus = object.payment_status;
+        if (
+          mode === 'subscription' &&
+          (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')
+        ) {
+          const family = db.families.find((item) => item.id === familyId);
+          if (family) {
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'active';
+            if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+            if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
+            family.stripePastDueSince = undefined;
+          }
+        }
+      }
+
+      if (
+        (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
+        metadataFamilyId
+      ) {
+        const status = typeof object.status === 'string' ? object.status : 'inactive';
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+          if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
+          if (status === 'active' || status === 'trialing') {
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'active';
+            family.stripePastDueSince = undefined;
+          } else if (status === 'past_due') {
+            const entitlement = reconcilePastDueEntitlement({
+              planTier: family.planTier,
+              stripePastDueSince: family.stripePastDueSince
+            });
+            family.planTier = entitlement.planTier;
+            family.stripePastDueSince = entitlement.stripePastDueSince;
+            family.stripeSubscriptionStatus = 'past_due';
+          } else {
+            family.planTier = 'free';
+            family.stripeSubscriptionStatus = 'inactive';
+            family.stripePastDueSince = undefined;
+          }
+        }
+      }
+
+      if (eventType === 'customer.subscription.deleted' && metadataFamilyId) {
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          family.planTier = 'free';
+          family.stripeSubscriptionStatus = 'inactive';
+          family.stripePastDueSince = undefined;
+          family.stripeSubscriptionId = undefined;
+        }
+      }
+
+      db.processedStripeEventIds.push(eventId);
+      // Keep a bounded event ledger; Stripe retries are idempotent across normal retry windows.
+      if (db.processedStripeEventIds.length > 10_000) {
+        db.processedStripeEventIds.splice(0, db.processedStripeEventIds.length - 10_000);
+      }
+    });
+
+    res.json({ received: true, eventId, duplicate });
+
+  } catch {
+    res.status(500).json({ error: 'Não foi possível processar o evento de cobrança.' });
+  }
 });
 
 // ============================================================================
@@ -1409,6 +2490,11 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
 // ============================================================================
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL?.trim()) {
+    throw new Error('DATABASE_URL é obrigatória em produção. Configure PostgreSQL antes de iniciar o serviço.');
+  }
+
+  await dbStore.initialize();
   const PORT = Number(process.env.PORT) || 3000;
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1430,4 +2516,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((error: unknown) => {
+  console.error('[Server] Não foi possível iniciar a Rotina Mágica:', error instanceof Error ? error.message : 'erro desconhecido');
+  process.exitCode = 1;
+});

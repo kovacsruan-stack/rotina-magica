@@ -5,6 +5,8 @@ class SpeechManager {
   private currentUtterance: SpeechSynthesisUtterance | null = null;
   private activeId: string | null = null;
   private cachedVoices: SpeechSynthesisVoice[] = [];
+  private currentAudio: HTMLAudioElement | null = null;
+  private requestSequence = 0;
 
   constructor() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -23,11 +25,19 @@ class SpeechManager {
     }
   }
 
-  isSupported(): boolean {
+  private hasSystemSpeech(): boolean {
     return (
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
       'SpeechSynthesisUtterance' in window
+    );
+  }
+
+  isSupported(): boolean {
+    return typeof window !== 'undefined' && (
+      this.hasSystemSpeech() ||
+      typeof window.Audio === 'function' ||
+      typeof Audio === 'function'
     );
   }
 
@@ -36,12 +46,22 @@ class SpeechManager {
   }
 
   stop(): void {
-    if (this.isSupported()) {
+    this.requestSequence += 1;
+    if (this.hasSystemSpeech()) {
       try {
         window.speechSynthesis.cancel();
       } catch {
         // Safe ignore
       }
+    }
+    if (this.currentAudio) {
+      this.currentAudio.onplaying = null;
+      this.currentAudio.onended = null;
+      this.currentAudio.onerror = null;
+      this.currentAudio.pause();
+      this.currentAudio.removeAttribute('src');
+      this.currentAudio.load();
+      this.currentAudio = null;
     }
     this.currentUtterance = null;
     this.activeId = null;
@@ -52,7 +72,7 @@ class SpeechManager {
    * Garante estritamente que a voz pertença ao idioma de destino para JAMAIS misturar idiomas.
    */
   private findFoxVoice(targetLang: 'pt-BR' | 'en-US'): SpeechSynthesisVoice | null {
-    if (!this.isSupported()) return null;
+    if (!this.hasSystemSpeech()) return null;
 
     let voices = this.cachedVoices;
     if (!voices || voices.length === 0) {
@@ -66,52 +86,61 @@ class SpeechManager {
 
     if (voices.length === 0) return null;
 
-    const langPrefix = targetLang.split('-')[0].toLowerCase(); // 'pt' ou 'en'
+    const normalizedTarget = targetLang.toLowerCase();
+    const langPrefix = targetLang.split('-')[0].toLowerCase();
 
-    // Filtra estritamente vozes do idioma solicitado para não misturar pronúncias
-    const langVoices = voices.filter((v) => {
-      const vLang = (v.lang || '').toLowerCase().replace('_', '-');
-      return vLang.startsWith(langPrefix) || vLang.includes(langPrefix);
+    // Match the exact locale first, then use another voice from the same language.
+    const matchingVoices = voices.filter((voice) => {
+      const voiceLang = (voice.lang || '').toLowerCase().replace('_', '-');
+      return voiceLang === normalizedTarget ||
+        voiceLang.startsWith(`${langPrefix}-`) ||
+        voiceLang === langPrefix;
     });
+    if (matchingVoices.length === 0) return null;
 
-    if (langVoices.length === 0) {
-      // Fallback seguro: se não encontrar voz específica do idioma, usa a voz padrão do sistema
-      return voices[0] || null;
-    }
+    const exactLocaleVoices = matchingVoices.filter(
+      (voice) => (voice.lang || '').toLowerCase().replace('_', '-') === normalizedTarget
+    );
+    const candidates = exactLocaleVoices.length > 0 ? exactLocaleVoices : matchingVoices;
 
-    // Prioriza vozes femininas/naturais/expressivas que soam jovens, suaves e alegres
-    const preferredNames =
-      targetLang === 'pt-BR'
-        ? [
-            'google português',
-            'luciana',
-            'francisca',
-            'leticia',
-            'yara',
-            'maria',
-            'helena',
-            'raquel',
-            'natural',
-            'brasil',
-            'brazil'
-          ]
-        : [
-            'google us english',
-            'samantha',
-            'victoria',
-            'karen',
-            'zira',
-            'natural',
-            'female',
-            'en-us'
-          ];
+    // Prefer installed natural/online voices where available; the browser's voice catalog varies by device.
+    const preferredNames = targetLang === 'pt-BR'
+      ? [
+          'francisca online (natural)',
+          'francisca',
+          'google português do brasil',
+          'google português',
+          'luciana',
+          'yara',
+          'leticia',
+          'maria',
+          'helena',
+          'raquel',
+          'online (natural)',
+          'natural',
+          'microsoft',
+          'female'
+        ]
+      : [
+          'aria online (natural)',
+          'jenny online (natural)',
+          'samantha',
+          'google us english',
+          'victoria',
+          'karen',
+          'zira',
+          'online (natural)',
+          'natural',
+          'microsoft',
+          'female'
+        ];
 
     for (const name of preferredNames) {
-      const found = langVoices.find((v) => (v.name || '').toLowerCase().includes(name));
+      const found = candidates.find((voice) => (voice.name || '').toLowerCase().includes(name));
       if (found) return found;
     }
 
-    return langVoices[0];
+    return candidates.find((voice) => !voice.localService) || candidates[0];
   }
 
   /**
@@ -151,12 +180,12 @@ class SpeechManager {
 
     const speechText =
       lang === 'en-US'
-        ? `Hi! It's Lumi the little fox! Let's conquer this mission: ${localized.title}! ${
-            localized.description ? localized.description + '. ' : ''
-          }This mission earns you ${starsLabel}! Let's do it!`
-        : `Oi! Aqui é a raposinha Lumi! Vamos fazer essa missão: ${localized.title}! ${
-            localized.description ? localized.description + '. ' : ''
-          }Essa missão vale ${starsLabel}! Vamos lá, você consegue!`;
+        ? `Hi, I'm Lumi, your little fox friend. Let's do this mission together: ${localized.title}. ${
+            localized.description ? localized.description.trim().replace(/[.!?]+$/, '') + '. ' : ''
+          }You can earn ${starsLabel}. Let's get started!`
+        : `Oi, eu sou a Lumi, sua raposinha amiga. Vamos fazer esta missão juntos: ${localized.title}. ${
+            localized.description ? localized.description.trim().replace(/[.!?]+$/, '') + '. ' : ''
+          }Você pode ganhar ${starsLabel}. Vamos começar!`;
 
     return this.executeSpeech(mission.id, speechText, lang, onStart, onEnd, onError);
   }
@@ -275,6 +304,104 @@ class SpeechManager {
     return this.executeSpeech(actionId, message, lang, onStart, onEnd, onError);
   }
 
+  private async requestNeuralAudio(
+    text: string,
+    lang: 'pt-BR' | 'en-US',
+    generation: number
+  ): Promise<HTMLAudioElement | null> {
+    let token: string | null = null;
+    try {
+      token = window.localStorage.getItem('rotina_magica_token');
+    } catch {
+      return null;
+    }
+    if (!token || generation !== this.requestSequence) return null;
+
+    try {
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        signal: AbortSignal.timeout(9_000),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ text, lang })
+      });
+      if (!response.ok) return null;
+
+      const payload = await response.json() as { audioContent?: unknown; contentType?: unknown };
+      if (
+        generation !== this.requestSequence ||
+        typeof payload.audioContent !== 'string' ||
+        payload.audioContent.length === 0 ||
+        payload.audioContent.length > 1_500_000
+      ) {
+        return null;
+      }
+
+      const audio = new Audio(`data:audio/mpeg;base64,${payload.audioContent}`);
+      audio.preload = 'auto';
+      return audio;
+    } catch {
+      // Neural TTS is an optional enhancement; the local voice is the safe fallback.
+      return null;
+    }
+  }
+
+  private speakWithSystemVoice(
+    id: string,
+    text: string,
+    lang: 'pt-BR' | 'en-US',
+    generation: number,
+    onStart?: () => void,
+    onEnd?: () => void,
+    onError?: () => void
+  ): void {
+    if (!this.hasSystemSpeech()) {
+      this.activeId = null;
+      onError?.();
+      return;
+    }
+
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = lang;
+      utterance.pitch = 1.12;
+      utterance.rate = 0.94;
+      utterance.volume = 1.0;
+
+      const voice = this.findFoxVoice(lang);
+      if (voice) utterance.voice = voice;
+
+      utterance.onstart = () => {
+        if (generation !== this.requestSequence) return;
+        this.activeId = id;
+        this.currentUtterance = utterance;
+        onStart?.();
+      };
+      utterance.onend = () => {
+        if (generation !== this.requestSequence) return;
+        this.activeId = null;
+        this.currentUtterance = null;
+        onEnd?.();
+      };
+      utterance.onerror = () => {
+        if (generation !== this.requestSequence) return;
+        this.activeId = null;
+        this.currentUtterance = null;
+        onError?.();
+      };
+
+      this.currentUtterance = utterance;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      if (generation !== this.requestSequence) return;
+      this.activeId = null;
+      this.currentUtterance = null;
+      onError?.();
+    }
+  }
+
   private executeSpeech(
     id: string,
     text: string,
@@ -283,45 +410,81 @@ class SpeechManager {
     onEnd?: () => void,
     onError?: () => void
   ): boolean {
-    try {
-      const utterance = new SpeechSynthesisUtterance(text);
-
-      utterance.lang = lang;
-      // Parâmetros da raposinha Lumi: tom agudo e dócil (pitch 1.40), ritmo alegre e natural (rate 1.03)
-      utterance.pitch = 1.4;
-      utterance.rate = 1.03;
-      utterance.volume = 1.0;
-
-      const voice = this.findFoxVoice(lang);
-      if (voice) {
-        utterance.voice = voice;
-      }
-
-      utterance.onstart = () => {
-        this.activeId = id;
-        this.currentUtterance = utterance;
-        onStart?.();
-      };
-
-      utterance.onend = () => {
-        this.activeId = null;
-        this.currentUtterance = null;
-        onEnd?.();
-      };
-
-      utterance.onerror = () => {
-        this.activeId = null;
-        this.currentUtterance = null;
-        onError?.();
-      };
-
-      window.speechSynthesis.speak(utterance);
-      return true;
-    } catch {
-      this.stop();
+    if (!this.isSupported()) {
       onError?.();
       return false;
     }
+
+    const generation = ++this.requestSequence;
+    this.activeId = id;
+
+    void (async () => {
+      const audio = await this.requestNeuralAudio(text, lang, generation);
+      if (generation !== this.requestSequence) {
+        audio?.pause();
+        return;
+      }
+
+      if (audio) {
+        const didStart = await new Promise<boolean>((resolve) => {
+          let started = false;
+          let settled = false;
+          const settle = (result: boolean) => {
+            if (settled) return;
+            settled = true;
+            resolve(result);
+          };
+
+          audio.onplaying = () => {
+            if (generation !== this.requestSequence) {
+              audio.pause();
+              settle(false);
+              return;
+            }
+            started = true;
+            this.currentAudio = audio;
+            this.activeId = id;
+            onStart?.();
+            settle(true);
+          };
+          audio.onended = () => {
+            if (generation !== this.requestSequence) return;
+            this.currentAudio = null;
+            this.activeId = null;
+            onEnd?.();
+          };
+          audio.onerror = () => {
+            if (generation !== this.requestSequence) return;
+            this.currentAudio = null;
+            if (started) {
+              this.activeId = null;
+              onError?.();
+            } else {
+              settle(false);
+            }
+          };
+
+          audio.play().catch(() => settle(false));
+          window.setTimeout(() => settle(started), 2_000);
+        });
+
+        if (didStart || generation !== this.requestSequence) return;
+        audio.onplaying = null;
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.removeAttribute('src');
+        audio.load();
+      }
+
+      if (generation !== this.requestSequence) return;
+      this.speakWithSystemVoice(id, text, lang, generation, onStart, onEnd, onError);
+    })().catch(() => {
+      if (generation !== this.requestSequence) return;
+      this.speakWithSystemVoice(id, text, lang, generation, onStart, onEnd, onError);
+    });
+
+    return true;
   }
 }
 

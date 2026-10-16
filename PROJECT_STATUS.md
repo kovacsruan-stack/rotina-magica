@@ -1,47 +1,120 @@
 # PROJECT_STATUS.md — Rotina Mágica
 
-**Data da Auditoria:** 16 de Outubro de 2026  
-**Status Atual do Build:** APROVADO (`npm run build`, `npm run lint`, `npm test`)  
-**Taxa de Aprovação de Testes:** 100% (26 testes automatizados cobrindo regras de negócio, criptografia scrypt, fotos infantis, síntese de voz, rate limiting e auditoria)
+**Auditoria complementar:** 16 de outubro de 2026  
+**Branch de trabalho:** `feat/mission-scheduling-premium-templates-stripe-lumi`  
+**Estado desta branch:** alterações implementadas no repositório, mas build, lint e testes ainda precisam ser executados no ambiente do projeto.
+
+> **Importante sobre a auditoria anterior:** a versão deste documento que estava em `main` registrava build/lint aprovados e 26 testes passando. Esses resultados históricos não foram reproduzidos nesta sessão e não devem ser considerados validação das novas alterações desta branch.
 
 ---
 
-## 1. Resumo Executivo
-O projeto **Rotina Mágica** foi transformado em um produto SaaS moderno, profissional, seguro, acessível e preparado para produção:
-- **Landing Page de Alta Conversão**: Apresentação completa e envolvente para famílias visitantes com demonstração interativa de missão, síntese de voz da raposinha Lumi, 6 pilares pedagógicos de vantagens, tabela transparente de planos destacando o Plano 100% Gratuito (Para Sempre Grátis) e FAQ tira-dúvidas.
-- **Remoção de Conta Demo em Favor do Plano Gratuito Real**: Eliminação de contas de demonstração e dados fictícios; todas as famílias agora criam suas contas reais gratuitamente com 1 clique, recebendo automaticamente um perfil infantil inicial com missões diárias sugeridas, catálogo de recompensas e 10 estrelas de boas-vindas.
-- **Responsividade Real Multi-Dispositivo**: Layouts sob medida para celulares (360px a 430px com áreas de toque ≥ 44px), tablets (768px a 820px sem cortes horizontais ou botões espremidos) e computadores desktop.
-- **Mascote Lumi 2D**: Raposinha mágica desenhada em SVG puro vetorial com 6 expressões emocionais reativas ao progresso infantil (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`), balão de fala interativo e suporte a `prefers-reduced-motion`.
-- **Ouvir Tarefas em Voz Alta**: Síntese de fala acessível via Web Speech API em português e inglês com velocidade calibrada para crianças, controle de interrupção e fallback visual.
-- **Perfis Infantis com Foto Opcional**: Upload de fotos privadas (JPEG, PNG ou WebP) com compressão e redimensionamento no navegador (< 250 KB) e validação estrita no servidor (rejeição de SVG/links/XSS e portabilidade LGPD Art. 14).
-- **Internacionalização (i18n)**: Módulo centralizado com alternância instantânea entre Português (pt-BR) e Inglês (en-US), refletindo no mascote, áudio e todas as telas.
-- **Monetização e Preços Regionais**: Suporte estruturado para BRL (R$ 14,90/mês), USD ($ 4.99/mo) e EUR (€ 4.49/mo) com checkout seguro Stripe.
+## 1. Melhorias implementadas nesta branch
+
+### Liberação de missões por horário
+
+- O cadastro de missão agora inclui um horário opcional de liberação.
+- Missões sem horário permanecem disponíveis durante todo o dia programado.
+- Missões com horário ficam visíveis, mas bloqueadas até atingir o horário local configurado.
+- A tela infantil atualiza o estado de liberação sem exigir recarregar a página.
+- Cada nova missão guarda o fuso IANA do navegador (por exemplo, `America/Sao_Paulo`).
+- A API do servidor valida o formato `HH:MM`, o fuso, o dia programado e a hora real antes de aceitar a conclusão. Isso evita depender apenas do botão desabilitado no frontend.
+- O histórico de conclusão usa a data local da missão, e não a data UTC arbitrária.
+- Foram adicionados três testes unitários focados em disponibilidade durante todo o dia, desbloqueio por horário e data/fuso. Eles ainda precisam ser executados.
+
+**Limitação de dados antigos:** missões salvas antes da introdução do campo `timeZone` não possuem o fuso original. Para elas, a regra usa o fuso local do runtime até que sejam editadas/reconfiguradas.
+
+### Biblioteca de modelos Premium
+
+- Nova biblioteca em `src/domain/templates.ts` com 8 modelos de missões e 6 modelos de recompensas familiares.
+- Os modelos preenchem o formulário para que os responsáveis possam revisar e personalizar título, descrição, estrelas, horário e aprovação antes de salvar.
+- A biblioteca aparece como benefício Premium. O cadastro manual de missões e recompensas continua disponível para o plano gratuito.
+- A comunicação da landing page e a comparação de planos foram ajustadas para mostrar esse benefício sem prometer exportações de relatórios ou suporte prioritário que não foram validados como funcionalidades reais.
+
+### Checkout e confirmação Stripe
+
+- O checkout deixou de devolver o endereço fictício `?checkout=ready`; o servidor agora solicita ao Stripe uma sessão de Checkout real em modo assinatura.
+- O servidor seleciona o Price ID por moeda e ciclo, em vez de confiar em preços enviados pelo navegador.
+- O retorno do checkout é verificado consultando a sessão diretamente no Stripe e conferindo se pertence à família autenticada.
+- O webhook valida a assinatura HMAC do Stripe sobre o corpo bruto e exige um timestamp dentro da tolerância definida.
+- Os IDs dos eventos Stripe são persistidos para evitar processar repetidamente um mesmo evento. A lista é limitada às 10.000 entradas mais recentes.
+- O plano Premium só é ativado por uma sessão de assinatura concluída e paga, ou pela confirmação de uma assinatura ativa/trialing. O retorno à página de sucesso, sozinho, não concede Premium.
+- O checkout usa `APP_URL` e exige HTTPS em produção.
+
+**Ainda não homologado:** não há confirmação de uma cobrança de teste ou produção nesta sessão. Para funcionar no ambiente publicado, o Stripe precisa ter produtos e Price IDs recorrentes configurados, os segredos precisam estar nas variáveis privadas do servidor e o endpoint de webhook precisa estar registrado no Dashboard. Não coloque chaves secretas no frontend nem no Git.
+
+### Voz da Lumi
+
+- A seleção de voz agora dá preferência ao idioma/locale exato e a vozes instaladas que indiquem síntese natural/online.
+- O tom e a velocidade foram moderados para reduzir a impressão metálica em algumas vozes.
+- O texto narrado ficou mais conversacional.
+
+**Limitação:** a Web Speech API usa o catálogo de vozes disponível no navegador/sistema operacional. Portanto, a voz pode continuar robotizada em dispositivos que só tenham vozes básicas. Uma voz realmente consistente e natural exigiria integrar um provedor TTS com voz apropriada, credenciais no servidor, limites de uso e controle de custos.
 
 ---
 
-## 2. Matriz de Entregas e Verificações
+## 2. Variáveis necessárias para o Stripe
 
-| Área | Recurso / Entrega | Status | Validação |
-| :--- | :--- | :--- | :--- |
-| **UX / UI & Responsividade** | Grid responsiva para celulares (360-430px), tablets (768-820px) e desktops sem rolagem horizontal | **CONCLUÍDO** | Aprovado |
-| **Gamificação & Mascote** | Mascote vetorial 2D Lumi com 6 expressões dinâmicas e balões de diálogo | **CONCLUÍDO** | Aprovado |
-| **Acessibilidade Infantil** | Leitura das missões em voz alta (Web Speech API) com controle de reprodução | **CONCLUÍDO** | Aprovado (Testado) |
-| **Perfis Infantis** | Foto de perfil opcional, redimensionamento em Canvas e validação no backend | **CONCLUÍDO** | Aprovado (Testado) |
-| **Internacionalização** | Suporte bilíngue centralizado (pt-BR e en-US) persistente em localStorage | **CONCLUÍDO** | Aprovado |
-| **Segurança e Criptografia** | Senhas em scrypt com salt aleatório, PIN com rate limit progressivo, LGPD compliance | **CONCLUÍDO** | Aprovado (26 testes) |
-| **Área dos Pais** | 7 seções organizadas: Aprovações, Crianças, Missões, Recompensas, Extrato, Planos e Configurações | **CONCLUÍDO** | Aprovado |
+O arquivo `.env.example` lista as variáveis esperadas. Em produção, configure-as no gerenciador de segredos do serviço de hospedagem:
+
+- `APP_URL`: URL pública HTTPS da aplicação.
+- `STRIPE_SECRET_KEY`: chave secreta de teste ou produção, conforme o ambiente.
+- `STRIPE_WEBHOOK_SECRET`: segredo do endpoint de webhook correspondente àquele ambiente.
+- `STRIPE_PRICE_MONTHLY_ID_BRL` / `STRIPE_PRICE_YEARLY_ID_BRL`.
+- `STRIPE_PRICE_MONTHLY_ID_USD` / `STRIPE_PRICE_YEARLY_ID_USD`.
+- `STRIPE_PRICE_MONTHLY_ID_EUR` / `STRIPE_PRICE_YEARLY_ID_EUR`.
+
+As variáveis legadas `STRIPE_PRICE_MONTHLY_ID` e `STRIPE_PRICE_YEARLY_ID` continuam aceitas como fallback para BRL.
+
+Os Price IDs devem corresponder aos valores publicados no produto, incluindo moeda e periodicidade: BRL R$ 14,90/mês e R$ 119,90/ano; USD US$ 4,99/mês e US$ 39,99/ano; EUR € 4,49/mês e € 35,99/ano. Confirme os preços e o desconto anual no Stripe Dashboard antes de vender.
+
+Registre o endpoint HTTPS `/api/billing/webhook` no Stripe e habilite os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` e `customer.subscription.deleted`. Use o `STRIPE_WEBHOOK_SECRET` fornecido especificamente para aquele endpoint e ambiente.
+
+A localização regional só deve depender de cabeçalhos injetados por uma camada confiável de CDN/proxy (Cloudflare ou Vercel). Sem um país confiável, a moeda de fallback é BRL. Confirme como a hospedagem configura esses cabeçalhos antes de liberar vendas internacionais.
 
 ---
 
-## 3. Matriz de Testes Automatizados (`npm test`)
+## 3. Validação pendente
 
-- **26 testes executados, 26 aprovados, 0 falhas** (~1.6s).
-- Cobertura completa de:
-  - Validação estrita de PIN e bloqueio temporário após 5 falhas.
-  - Hashing seguro scrypt e migração transparente de senhas legadas.
-  - Rate limiting composto por IP + E-mail contra força bruta.
-  - Consentimento explícito LGPD Art. 14.
-  - Validação de fotos raster (rejeição de SVG, limites de tamanho e formato).
-  - Geração de texto para síntese de fala em múltiplos idiomas.
-  - Formatação monetária em BRL, USD e EUR.
-  - Máquina de estados de resgate e estorno automático de estrelas.
+Foi feita uma revisão estática das alterações e dos fluxos no código remoto. As verificações de execução abaixo **não foram executadas nesta sessão**:
+
+- `npm test`, incluindo os novos testes de horário.
+- `npm run lint`.
+- `npm run build`.
+- Testes integrados do checkout com Stripe em modo de teste.
+- Testes visuais da liberação de missões e dos formulários nos breakpoints definidos pelo prompt mestre.
+- Homologação de preços para BRL, USD e EUR.
+- Testes de webhook para assinatura inválida, repetição de evento, renovação, atraso e cancelamento de assinatura.
+- Testes reais da qualidade da voz em Chrome/Android, Safari/iOS e outros navegadores suportados.
+
+Antes de considerar a cobrança pronta para produção, executar essas verificações no checkout real do repositório e configurar os segredos no ambiente de deploy.
+
+---
+
+## 4. Próximas oportunidades para o Premium
+
+Estas são **ideias de produto**, não funcionalidades que devam ser anunciadas como prontas até serem implementadas e testadas:
+
+1. Rotinas completas por faixa etária, objetivo e período do dia, com instalação de uma rotina inteira em poucos cliques.
+2. Relatório semanal para os responsáveis: missões feitas, consistência, categorias trabalhadas e evolução sem rankings entre crianças.
+3. Lembretes opcionais para os responsáveis, com janela silenciosa e controles de frequência.
+4. Mais temas visuais e acessórios cosméticos para personalizar a Lumi.
+5. Rotinas duplicáveis e calendários por criança, mantendo limites e permissões aplicados pelo servidor.
+6. Voz natural consistente da Lumi por meio de um serviço de TTS com limites de uso e custo monitorado.
+
+Como o produto trata dados infantis, os lembretes e a gamificação devem continuar opcionais e positivos, sem rankings públicos, culpa ou notificações excessivas.
+
+---
+
+## 5. Estimativa de conclusão do escopo desta tarefa
+
+Percentuais estimados a partir da implementação, configuração e validação necessárias — não da quantidade de arquivos editados:
+
+| Área | Implementação estimada | Testes automatizados/execução real nesta sessão |
+| :--- | :---: | :---: |
+| Regras de horário e fuso das missões | 85% | 0% |
+| Biblioteca de modelos Premium | 90% | 0% |
+| Integração de checkout e webhook Stripe | 75% | 0% |
+| Ajustes de voz da Lumi via navegador | 60% | 0% |
+| **Escopo solicitado, no total** | **78%** | **0%** |
+
+**Não considerar o produto pronto para produção neste momento.** As principais dependências restantes são executar build/lint/test, validar a interface com navegador real, configurar e testar Stripe em modo sandbox e confirmar o comportamento em múltiplos fusos/navegadores.

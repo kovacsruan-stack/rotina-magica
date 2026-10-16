@@ -12,39 +12,8 @@ interface UpgradeModalProps {
 }
 
 export function detectDeviceCurrency(): SupportedCurrency {
-  if (typeof window === 'undefined') return 'BRL';
-  try {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    const userLang = (navigator.language || '').toLowerCase();
-
-    // Se estiver no Brasil ou timezone brasileira ou pt-BR
-    if (
-      userLang === 'pt-br' ||
-      userLang.startsWith('pt') ||
-      timeZone.includes('Sao_Paulo') ||
-      timeZone.includes('Fortaleza') ||
-      timeZone.includes('Recife') ||
-      timeZone.includes('Belem') ||
-      timeZone.includes('Manaus') ||
-      timeZone.includes('Cuiaba') ||
-      timeZone.includes('Bahia') ||
-      timeZone.includes('Maceio') ||
-      timeZone.includes('Campo_Grande') ||
-      timeZone.includes('Porto_Velho') ||
-      timeZone.includes('Noronha')
-    ) {
-      return 'BRL';
-    }
-
-    // Europa
-    if (timeZone.startsWith('Europe/') || ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((l) => userLang.startsWith(l))) {
-      return 'EUR';
-    }
-
-    return 'USD';
-  } catch {
-    return 'BRL';
-  }
+  // The server is authoritative for checkout currency; use the same BRL fallback if geolocation fails.
+  return 'BRL';
 }
 
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, currentTier }) => {
@@ -86,15 +55,39 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
       if (res.configured && res.checkoutUrl) {
         window.location.href = res.checkoutUrl;
       } else {
-        setStripeNotice(
-          res.error ||
-            (lang === 'en-US'
-              ? 'Stripe production keys are awaiting configuration in this environment. On the free plan, your full core access remains 100% active!'
-              : 'As chaves de produção do Stripe ainda não foram configuradas no ambiente. No plano gratuito, seu uso permanece 100% ativo com todos os recursos essenciais!')
-        );
+        const fallbackMessage = lang === 'en-US'
+          ? 'Stripe is not fully configured in this environment. No payment was started; your Free plan remains active.'
+          : 'O Stripe ainda não está totalmente configurado neste ambiente. Nenhuma cobrança foi iniciada e seu Plano Gratuito continua ativo.';
+        const missingConfiguration = res.missingEnvVars?.length
+          ? ` Configurar no servidor: ${res.missingEnvVars.join(', ')}.`
+          : '';
+        setStripeNotice(`${res.error || fallbackMessage}${missingConfiguration}`);
       }
     } catch (err) {
       setStripeNotice(err instanceof Error ? err.message : 'Erro ao iniciar checkout.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleManageSubscription = async () => {
+    setLoading(true);
+    setStripeNotice(null);
+    try {
+      const result = await api.getBillingPortalSession();
+      if (result.configured && result.portalUrl) {
+        window.location.assign(result.portalUrl);
+      } else {
+        setStripeNotice(result.error || (lang === 'en-US'
+          ? 'Subscription management is not available for this account yet.'
+          : 'O gerenciamento da assinatura ainda não está disponível para esta conta.'));
+      }
+    } catch (error) {
+      setStripeNotice(error instanceof Error
+        ? error.message
+        : lang === 'en-US'
+          ? 'Could not open subscription management.'
+          : 'Não foi possível abrir o gerenciamento da assinatura.');
     } finally {
       setLoading(false);
     }
@@ -182,6 +175,37 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             </div>
           </div>
 
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 text-amber-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Ready-made task and reward templates' : 'Modelos prontos de missões e recompensas'}</span>
+            </span>
+            <div className="flex gap-8 pr-2 text-xs font-medium shrink-0">
+              <span className="text-slate-500">{lang === 'en-US' ? 'Manual' : 'Manual'}</span>
+              <span className="text-emerald-600 font-bold">{lang === 'en-US' ? 'Full library' : 'Biblioteca completa'}</span>
+            </div>
+          </div>
+
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <Users className="h-4 w-4 text-sky-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Additional guardian accounts' : 'Acesso de responsáveis adicionais'}</span>
+            </span>
+            <span className="text-emerald-600 font-bold text-xs shrink-0">
+              {lang === 'en-US' ? 'Up to 2' : 'Até 2'}
+            </span>
+          </div>
+
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="h-4 w-4 text-violet-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Weekly family report and CSV export' : 'Relatório semanal familiar e exportação CSV'}</span>
+            </span>
+            <span className="text-emerald-600 font-bold text-xs shrink-0">
+              {lang === 'en-US' ? 'Included' : 'Incluído'}
+            </span>
+          </div>
+
           <div className="p-3 flex items-center justify-between">
             <span className="text-slate-700 flex items-center gap-2">
               <Star className="h-4 w-4 text-slate-400" />
@@ -206,7 +230,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
         </div>
 
         {stripeNotice && (
-          <div className="mb-4 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+          <div role="alert" aria-live="polite" className="mb-4 rounded-2xl bg-amber-50 p-4 border border-amber-200 text-xs text-amber-900 leading-relaxed">
             <span className="font-bold block mb-1">{t('paymentNoticeTitle')}</span>
             {stripeNotice}
           </div>
@@ -226,6 +250,21 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             ? `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.yearly, currency)}/${t('perYear')})`
             : `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.monthly, currency)}/${t('perMonth')})`}
         </button>
+
+        {currentTier === 'premium' && (
+          <button
+            type="button"
+            onClick={handleManageSubscription}
+            disabled={loading}
+            className="mt-3 w-full min-h-[44px] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            {loading
+              ? t('processingCheckout')
+              : lang === 'en-US'
+                ? 'Manage or cancel subscription'
+                : 'Gerenciar ou cancelar assinatura'}
+          </button>
+        )}
 
         <p className="mt-3 text-center text-xs text-slate-400">
           {t('cancelAnytimeNote')}

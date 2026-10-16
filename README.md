@@ -1,51 +1,94 @@
 # Rotina Mágica ✨
 
-Aplicação SaaS para organização lúdica e positiva de rotinas infantis com missões, estrelas auditáveis, recompensas e acompanhamento seguro pelos responsáveis.
+Aplicação para ajudar famílias a organizar rotinas infantis com missões, estrelas, recompensas e acompanhamento pelos responsáveis.
 
----
+## Funcionalidades
 
-## 1. Destaques e Experiência do Usuário
+- Modo Criança com a Lumi, missões, voz, progresso e loja de recompensas.
+- Área dos Responsáveis para gerenciar perfis, missões, aprovações, recompensas e extrato de estrelas.
+- Liberação de missões por horário local e fuso IANA. Missões sem horário ficam disponíveis durante o dia programado.
+- Pacotes de rotinas por idade e período do dia, além de modelos individuais de missões e recompensas no Família Premium.
+- Relatório familiar móvel de sete dias, com resumo por criança, categorias de hábitos e exportação CSV.
+- Lembretes locais opcionais de missões programadas enquanto o aplicativo está aberto e com permissão de notificação concedida.
+- Suporte a preços em BRL, USD e EUR.
+- Integração de checkout, confirmação de sessão, webhooks e portal de assinatura Stripe.
+- PWA instalável com cache limitado ao shell e recursos estáticos. Respostas da API, dados da conta e cobranças nunca são armazenados pelo service worker.
+- Voz neural opcional da Lumi, com fallback para a voz do navegador.
 
-- **Mascote 2D Lumi**: A raposinha mágica vetorial com 6 expressões emocionais reativas ao progresso infantil (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`) e balões de diálogo acolhedores.
-- **Ouvir Tarefas em Voz Alta**: Acessibilidade para crianças que ainda estão aprendendo a ler por meio da Web Speech API nos idiomas Português (`pt-BR`) e Inglês (`en-US`).
-- **Perfis Infantis com Foto Opcional**: Upload de fotos de perfil com compressão e redimensionamento automático no navegador para no máximo 256x256 pixels (< 250 KB), garantindo privacidade e respeitando o Art. 14 da LGPD.
-- **Design Responsivo Avançado**:
-  - **Celulares (360px a 430px)**: Coluna única, áreas de toque de 44 a 48px, botões acessíveis e modais confortáveis.
-  - **Tablets (768px a 820px)**: Navegação em grade compacta sem cortes horizontais, botões em linhas próprias e cards bem distribuídos.
-  - **Computadores**: Painel administrativo amplo, visualização clara de aprovações e extratos.
-- **Internacionalização (i18n)**: Alternância instantânea de idioma entre Português e Inglês com persistência local e adaptação da voz do mascote.
-- **Preços e Moedas Regionais**: Suporte estruturado para Real (`BRL`), Dólar (`USD`) e Euro (`EUR`).
+## Stack
 
----
+- React 19, TypeScript, Vite e Tailwind CSS v4.
+- Servidor Express em `server.ts`.
+- Persistência PostgreSQL opcional no ambiente de produção e armazenamento JSON para desenvolvimento local.
 
-## 2. Arquitetura e Segurança (P0)
+## Desenvolvimento local
 
-- **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Lucide Icons.
-- **Backend / API**: Servidor Express com Vite em `server.ts`.
-- **Criptografia e Autenticação**:
-  - **Senhas**: Hashes derivados usando `scrypt` com salt aleatório independente por conta (`scrypt$salt$derivedHex`).
-  - **PIN Parental**: Hash seguro com bloqueio progressivo após 5 tentativas incorretas.
-  - **Rate Limiting**: Chave composta (`IP + E-mail`) contra ataques de força bruta e DoS em contas legítimas.
-  - **Consentimento LGPD**: Termo afirmativo obrigatório sem pré-marcação para dados infantis.
-  - **Isolamento Multi-Tenant**: Validação estrita por token Bearer com restrição por `familyId`.
-- **Persistência**:
-  - Armazenamento transacional thread-safe em `server/store.ts` (`data/rotina-magica-db.json`) para ambiente de desenvolvimento.
-  - Esquema e preparação para migração relacional PostgreSQL em produção.
-
----
-
-## 3. Validação e Testes
+Requisitos recomendados: Node.js 22 e npm.
 
 ```bash
-# Executar suíte completa de testes (26 testes automatizados)
-npm test
-
-# Verificação estática de tipos TypeScript
-npm run lint
-
-# Execução em desenvolvimento (Porta 3000)
+npm install
 npm run dev
+```
 
-# Compilação e empacotamento de produção
+Por padrão, sem `DATABASE_URL`, o servidor usa `data/rotina-magica-db.json` para desenvolvimento local. O arquivo é atualizado atomicamente usando arquivo temporário e rename, mas **não é adequado para produção multi-instância**.
+
+## PostgreSQL
+
+Em produção, o servidor exige `DATABASE_URL`. Configure o endereço de uma instância PostgreSQL gerenciada e, se necessário, `DATABASE_SSL=true`. Não coloque credenciais em variáveis com prefixo `VITE_` nem no repositório.
+
+A primeira inicialização cria a tabela `rotina_magica_state` e inicializa o estado, se ainda não houver registro. O adaptador usa uma linha JSONB com transações e bloqueio `FOR UPDATE`, garantindo que atualizações de estado concorrentes sejam serializadas entre instâncias.
+
+**Limitação arquitetural atual:** esse armazenamento PostgreSQL é uma etapa de estabilização, não um modelo relacional normalizado. Ele ainda serializa o estado de aplicação como um único documento e pode se tornar gargalo conforme a base cresce. A próxima migração de escala deve transformar famílias, sessões, missões, conclusões, transações, recompensas e membros em tabelas normalizadas com índices, chaves estrangeiras e transações específicas.
+
+### Importar um arquivo JSON existente
+
+Faça backup do arquivo de origem e interrompa o tráfego de escrita durante a migração. Configure `DATABASE_URL` e execute primeiro um dry-run:
+
+```bash
+npm run migrate:postgres -- --dry-run
+```
+
+Quando o destino estiver vazio, execute:
+
+```bash
+npm run migrate:postgres
+```
+
+A ferramenta cancela se o PostgreSQL já contiver dados de famílias, para evitar sobrescrever registros existentes. Para importar dados para uma base não vazia, faça uma migração/reconciliação específica após backup; não tente contornar a proteção apagando dados sem uma estratégia validada.
+
+## Stripe
+
+Configure no servidor:
+
+- `APP_URL` com URL HTTPS em produção.
+- `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET`.
+- Price IDs recorrentes mensais e anuais para cada moeda usada: BRL, USD e EUR.
+- Um endpoint webhook HTTPS em `/api/billing/webhook`.
+
+Configure os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` e `customer.subscription.deleted`. Faça a homologação com chaves e Price IDs de teste antes de habilitar cobranças reais. O portal de clientes exige que um ID de cliente Stripe tenha sido persistido por um evento de checkout/assinatura confirmado.
+
+## Voz neural da Lumi (opcional)
+
+Configure `GOOGLE_CLOUD_TTS_API_KEY` como segredo do servidor e habilite a API Cloud Text-to-Speech no projeto do Google. Restrinja a chave ao serviço TTS no painel do provedor e monitore custos/limites. A voz neural é opcional: se a API estiver ausente ou falhar, o app usa a voz instalada no navegador.
+
+O texto enviado ao serviço é limitado, passa por sanitização e o endpoint exige autenticação e aplica limite por conta. O serviço não deve ser configurado com uma chave exposta ao frontend.
+
+## Lembretes e PWA
+
+Os lembretes usam a API de notificações do navegador, com consentimento do usuário. Eles funcionam apenas enquanto a aplicação está aberta e pode executar o agendador; não são notificações push em segundo plano.
+
+O service worker é registrado apenas em produção. Ele cacheia o shell e recursos estáticos do mesmo domínio, sem armazenar respostas de `/api/`. O suporte offline é limitado; alterações feitas offline não são enfileiradas nem sincronizadas automaticamente.
+
+## Validação
+
+```bash
+npm run lint
+npm test
 npm run build
 ```
+
+A CI tenta executar esses comandos em Pull Requests e push. Confira o resultado mais recente no GitHub Actions; não considere código validado até todos os jobs passarem.
+
+## Estado operacional
+
+O checkout, o PostgreSQL, as notificações, a PWA e a voz neural precisam de configurações e testes no ambiente de deploy. Não declarar vendas reais prontas sem testar contratação, retorno ao app, ativação de plano, renovação, falha, cancelamento e processamento repetido de webhook em modo de teste.

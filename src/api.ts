@@ -178,10 +178,33 @@ export const api = {
     starsReward: number;
     daysOfWeek: DayOfWeek[];
     scheduledTime?: string;
+    timeZone?: string;
     frequency?: MissionFrequency;
     requiresApproval?: boolean;
   }): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>('/api/missions', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
+  async createMissionsFromTemplates(data: {
+    templateIds: string[];
+    childId?: string;
+    timeZone: string;
+    customizations?: Record<string, {
+      scheduledTime?: string | null;
+      starsReward?: number;
+      daysOfWeek?: DayOfWeek[];
+      requiresApproval?: boolean;
+    }>;
+  }): Promise<{
+    snapshot: FamilySnapshot;
+    createdCount: number;
+    skippedCount: number;
+    createdTitles: string[];
+  }> {
+    return request('/api/missions/from-templates', {
       method: 'POST',
       body: JSON.stringify(data)
     });
@@ -266,10 +289,71 @@ export const api = {
   },
 
   // Billing
-  async getCheckoutSession(cycle: 'monthly' | 'yearly'): Promise<any> {
+  async getCheckoutSession(cycle: 'monthly' | 'yearly'): Promise<{
+    configured: boolean;
+    checkoutUrl?: string;
+    sessionId?: string;
+    cycle?: 'monthly' | 'yearly';
+    currency?: 'BRL' | 'USD' | 'EUR';
+    error?: string;
+    missingEnvVars?: string[];
+  }> {
     return request('/api/billing/checkout-session', {
       method: 'POST',
       body: JSON.stringify({ cycle })
+    });
+  },
+
+  async confirmCheckoutSession(sessionId: string): Promise<{
+    confirmed: boolean;
+    snapshot?: FamilySnapshot | null;
+    error?: string;
+  }> {
+    return request('/api/billing/checkout-session/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId })
+    });
+  },
+
+  async getBillingPortalSession(): Promise<{
+    configured: boolean;
+    portalUrl?: string;
+    error?: string;
+  }> {
+    return request('/api/billing/portal-session', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+  },
+
+  async createFamilyInvite(parentPin: string): Promise<{ inviteUrl: string; expiresAt: string }> {
+    return request('/api/family/invites', {
+      method: 'POST',
+      body: JSON.stringify({ parentPin })
+    });
+  },
+
+  async acceptFamilyInvite(data: {
+    token: string;
+    guardianName: string;
+    email: string;
+    password: string;
+  }): Promise<{ token: string; snapshot: FamilySnapshot }> {
+    const result = await request<{ token: string; snapshot: FamilySnapshot }>(
+      '/api/family/invites/accept',
+      {
+        method: 'POST',
+        body: JSON.stringify(data)
+      }
+    );
+    setStoredToken(result.token);
+    return result;
+  },
+
+  async revokeFamilyMember(memberId: string, parentPin: string): Promise<{ snapshot: FamilySnapshot }> {
+    return request(`/api/family/members/${encodeURIComponent(memberId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ parentPin })
     });
   }
 };

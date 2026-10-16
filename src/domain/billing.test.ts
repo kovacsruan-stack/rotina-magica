@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  PREMIUM_PAST_DUE_GRACE_PERIOD_MS,
+  reconcilePastDueEntitlement
+} from './billing.ts';
+
+const now = Date.parse('2026-10-16T12:00:00.000Z');
+
+test('a valid overdue timestamp preserves Premium before the seven-day grace expires', () => {
+  const result = reconcilePastDueEntitlement({
+    planTier: 'premium',
+    stripePastDueSince: new Date(now - PREMIUM_PAST_DUE_GRACE_PERIOD_MS + 1).toISOString()
+  }, now);
+
+  assert.equal(result.planTier, 'premium');
+  assert.equal(result.changed, false);
+});
+
+test('Premium access is downgraded exactly when the seven-day grace period expires', () => {
+  const result = reconcilePastDueEntitlement({
+    planTier: 'premium',
+    stripePastDueSince: new Date(now - PREMIUM_PAST_DUE_GRACE_PERIOD_MS).toISOString()
+  }, now);
+
+  assert.equal(result.planTier, 'free');
+  assert.equal(result.changed, true);
+});
+
+test('legacy overdue records get one recorded grace timestamp instead of being downgraded immediately', () => {
+  const result = reconcilePastDueEntitlement({ planTier: 'premium' }, now);
+
+  assert.equal(result.planTier, 'premium');
+  assert.equal(result.stripePastDueSince, new Date(now).toISOString());
+  assert.equal(result.changed, true);
+});
+
+test('already downgraded overdue families stay on Free after the grace period', () => {
+  const result = reconcilePastDueEntitlement({
+    planTier: 'free',
+    stripePastDueSince: new Date(now - PREMIUM_PAST_DUE_GRACE_PERIOD_MS * 2).toISOString()
+  }, now);
+
+  assert.equal(result.planTier, 'free');
+  assert.equal(result.changed, false);
+});
