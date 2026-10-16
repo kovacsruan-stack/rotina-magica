@@ -137,3 +137,17 @@
 - IDs criados apenas em modo de teste; nenhuma cobrança live foi habilitada.
 - Próximo passo: configurar os seis IDs como variáveis de ambiente no ambiente de homologação, juntamente com `STRIPE_SECRET_KEY=sk_test_...` e o segredo do webhook `whsec_...`; validar checkout/webhook ponta a ponta.
 - Não foi possível executar testes automatizados nem CI nesta operação; a criação dos objetos Stripe foi confirmada pela resposta da API.
+
+
+## Stripe Live — catálogo criado sob autorização explícita (16/10/2026)
+
+- Após pedido explícito do responsável, criado o produto live `Rotina Mágica`: `prod_VS5FtibqdnWQzB`.
+- Criados e confirmados seis preços recorrentes live, todos `active: true` e `livemode: true`:
+  - BR mensal R$ 14,90: `price_1URB5SJKSqr8gbEaaFNn6Pgn`
+  - BR anual R$ 119,90: `price_1URB5XJKSqr8gbEa7xFqT2mM`
+  - EUR mensal € 4,99: `price_1URB5dJKSqr8gbEaeszdU74N`
+  - EUR anual € 39,99: `price_1URB5iJKSqr8gbEaYUi6VZ3R`
+  - USD mensal US$ 4,99: `price_1URB5oJKSqr8gbEaZPKpWwOy`
+  - USD anual US$ 39,99: `price_1URB5uJKSqr8gbEar5RVMOhG`
+- **Atenção:** são preços ativos em produção e poderão ser cobrados caso sejam conectados a um checkout live. Isso não significa que o checkout live esteja habilitado: o código atual bloqueia chaves `sk_live_` e ainda exige homologação completa antes de liberar cobrança real.
+- Não foram criadas nem armazenadas chaves secretas. A integração de checkout/webhook, configuração segura das variáveis de ambiente e testes de ponta a ponta continuam pendentes.
