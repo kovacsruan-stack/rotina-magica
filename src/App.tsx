@@ -25,6 +25,7 @@ export const App: React.FC = () => {
     kind: 'success' | 'info' | 'error';
     message: string;
   } | null>(null);
+  const [pendingCheckoutSessionId, setPendingCheckoutSessionId] = useState<string | null>(null);
 
   useEffect(() => {
     const init = async () => {
@@ -53,6 +54,7 @@ export const App: React.FC = () => {
       const token = getStoredToken();
       if (!token) {
         if (checkoutResult === 'success') {
+          if (checkoutSessionId) setPendingCheckoutSessionId(checkoutSessionId);
           setBillingNotice({
             kind: 'info',
             message: 'Para confirmar sua assinatura, entre na mesma conta familiar utilizada no checkout.'
@@ -112,12 +114,36 @@ export const App: React.FC = () => {
     void init();
   }, []);
 
-  const handleAuthSuccess = (newSnapshot: FamilySnapshot) => {
+  const handleAuthSuccess = async (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
     setMode('kid');
     if (newSnapshot.children.length > 0) {
       setActiveChildId(newSnapshot.children[0].id);
+    }
+
+    // A checkout session can survive a login redirect, but only the authenticated family can confirm it.
+    if (pendingCheckoutSessionId) {
+      const sessionId = pendingCheckoutSessionId;
+      setPendingCheckoutSessionId(null);
+      try {
+        const confirmation = await api.confirmCheckoutSession(sessionId);
+        if (confirmation.snapshot) setSnapshot(confirmation.snapshot);
+        setBillingNotice(confirmation.confirmed
+          ? {
+              kind: 'success',
+              message: 'Assinatura Família Premium confirmada! Seus recursos Premium estão liberados.'
+            }
+          : {
+              kind: 'info',
+              message: 'O pagamento ainda não foi confirmado pelo Stripe. Nenhum recurso Premium foi liberado.'
+            });
+      } catch {
+        setBillingNotice({
+          kind: 'info',
+          message: 'Não foi possível confirmar o checkout agora. Aguarde o webhook do Stripe e confira novamente o plano.'
+        });
+      }
     }
   };
 
