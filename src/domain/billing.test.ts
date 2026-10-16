@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   PREMIUM_PAST_DUE_GRACE_PERIOD_MS,
   isStripeEventStale,
+  resolveStripeSubscriptionFamilyId,
   reconcilePastDueEntitlement
 } from './billing.ts';
 
@@ -52,4 +53,11 @@ test('older Stripe events are ignored while the latest or same-second event rema
   assert.equal(isStripeEventStale(1_800_000_002, 1_800_000_002), false);
   assert.equal(isStripeEventStale(undefined, 1_800_000_002), false);
   assert.equal(isStripeEventStale(1_800_000_002, undefined), false);
+});
+
+
+test('known Stripe subscription ownership takes precedence over event metadata', () => {
+  assert.equal(resolveStripeSubscriptionFamilyId('family-known', 'family-from-metadata'), 'family-known');
+  assert.equal(resolveStripeSubscriptionFamilyId(undefined, 'family-from-metadata'), 'family-from-metadata');
+  assert.equal(resolveStripeSubscriptionFamilyId(undefined, undefined), undefined);
 });
