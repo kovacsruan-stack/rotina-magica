@@ -22,11 +22,20 @@ export function verifySecret(secret: string, storedHash: string): boolean {
     const parts = storedHash.split('$');
     if (parts.length !== 3) return false;
     const [, salt, expectedDerived] = parts;
-    const computed = crypto.scryptSync(secret, salt, 64).toString('hex');
-    const a = Buffer.from(computed, 'hex');
-    const b = Buffer.from(expectedDerived, 'hex');
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
+    // Reject malformed/oversized values before invoking the expensive KDF.
+    // The canonical format uses a 16-byte salt and a 64-byte derived key.
+    if (!/^[a-f0-9]{32}$/i.test(salt) || !/^[a-f0-9]{128}$/i.test(expectedDerived)) {
+      return false;
+    }
+    try {
+      const computed = crypto.scryptSync(secret, salt, 64).toString('hex');
+      const a = Buffer.from(computed, 'hex');
+      const b = Buffer.from(expectedDerived, 'hex');
+      if (a.length !== b.length) return false;
+      return crypto.timingSafeEqual(a, b);
+    } catch {
+      return false;
+    }
   }
 
   // Suporte a formato legado em texto plano (migração transparente sem perda de acesso)
