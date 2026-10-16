@@ -178,6 +178,7 @@ export const api = {
     starsReward: number;
     daysOfWeek: DayOfWeek[];
     scheduledTime?: string;
+    timeZone?: string;
     frequency?: MissionFrequency;
     requiresApproval?: boolean;
   }): Promise<{ snapshot: FamilySnapshot }> {
