@@ -1169,6 +1169,14 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       return;
     }
 
+    const limit = redemptionLimit === undefined || redemptionLimit === null || redemptionLimit === ''
+      ? undefined
+      : Number(redemptionLimit);
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0 || limit > 100000)) {
+      res.status(400).json({ error: 'O limite de resgates deve ser um número inteiro entre 0 e 100000.' });
+      return;
+    }
+
     await dbStore.transact((db) => {
       const targetChildId = authorizedChildId || 'all';
       if (targetChildId !== 'all' && !db.children.some((child) => child.id === targetChildId && child.familyId === familyId)) {
@@ -1184,8 +1192,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
         icon: icon || 'gift',
         costStars: Math.round(cost),
         available: true,
-        redemptionLimit:
-          redemptionLimit && Number(redemptionLimit) > 0 ? Math.round(Number(redemptionLimit)) : undefined,
+        redemptionLimit: limit && limit > 0 ? limit : undefined,
         redemptionsCount: 0,
         createdAt: new Date().toISOString()
       };
