@@ -212,3 +212,10 @@
 - Não houve execução de testes, lint, build ou integração SQL nesta rodada; GitHub Actions não foi acionado por falta de créditos.
 
 - Login: foi mantida a separação entre limite por conta/IP e limite global por IP. Não limpar o limitador compartilhado após login válido evita que autenticações válidas sejam usadas para contornar a proteção contra força bruta; testes recentes ainda precisam ser executados.
+
+## Revisão adicional de validações de domínio/API
+
+- Reforçada a validação de resgate de recompensas: custo em estrelas precisa ser inteiro positivo dentro da faixa segura e o saldo precisa ser inteiro finito e não negativo. Foram adicionados testes para `NaN`, infinito, frações, valores negativos e inteiros fora do limite seguro; execução dos testes ainda pendente.
+- A edição de missões agora verifica que o perfil infantil atribuído pertence à mesma família autenticada, ou que o destino é `all`.
+- Cadastro e edição de recompensas agora validam que o perfil autorizado pertence à família autenticada; o custo editado também respeita o limite de 1 a 1000 estrelas. Testes de integração da API ainda são necessários.
+- Mantida a proteção compartilhada por IP contra força bruta: um login válido não limpa o limitador global do IP, para evitar que autenticações válidas sejam usadas para contornar o limite.
