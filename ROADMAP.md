@@ -84,6 +84,9 @@ Não mesclar a PR nem liberar para famílias reais enquanto persistência compar
 - [x] Adicionar foto de perfil opcional, otimizada no navegador, com opção para remover e voltar ao mascote.
 - [x] Validar a imagem no backend (formatos raster permitidos e limite de tamanho) e incluir o campo nos contratos/schema de referência.
 - [x] Melhorar navegação em tablet para evitar abas cortadas; deixar o menu administrativo em grade adaptável em larguras intermediárias.
+- [x] Reorganizar a página inicial para mostrar o formulário de acesso primeiro em celular/tablet e usar duas colunas somente em telas largas.
+- [x] Adicionar banner responsivo da área dos responsáveis com plano atual e ações principais.
+- [x] Encurtar o seletor PT/EN e localizar rótulos principais no modo criança para reduzir overflow e mistura de idiomas.
 - [x] Adicionar testes unitários para a validação de fotos e testes para o utilitário de auditoria do store JSON.
 - [ ] Executar a suíte completa, lint e build no HEAD atual; revisar eventual incompatibilidade TypeScript/React.
 - [ ] Validar tela de login, modo criança e painel dos responsáveis em dispositivos reais nas larguras 320–1440 px.
