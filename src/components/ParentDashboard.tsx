@@ -730,16 +730,52 @@ export function ParentDashboard({
           ================================================================== */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 font-display">
-                    Painel dos Responsáveis
-                  </h1>
-                  <p className="text-sm text-slate-600">
-                    Acompanhe as missões concluídas, aprove estrelas e gerencie os resgates da família.
-                  </p>
+              <section className="parent-dashboard-hero overflow-hidden rounded-3xl bg-slate-900 p-4 sm:p-6 lg:p-7 text-white shadow-lg shadow-slate-900/10">
+                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+                  <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+                    <div className="mt-0.5 flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-950">
+                      <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.12em] text-amber-300">
+                        {isEnglish ? 'Parent & Guardian Area' : 'Área dos Pais e Responsáveis'}
+                      </p>
+                      <h1 className="mt-1 text-xl sm:text-2xl font-bold leading-tight font-display text-white">
+                        {isEnglish ? 'Manage your family routine' : 'Gerencie a rotina da sua família'}
+                      </h1>
+                      <p className="mt-1.5 max-w-2xl text-xs sm:text-sm leading-relaxed text-slate-300">
+                        {isEnglish
+                          ? 'Review completed missions, approve stars and manage rewards in one place.'
+                          : 'Revise tarefas concluídas, aprove estrelas e acompanhe os resgates em um só lugar.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex min-w-0 flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
+                    <div className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-amber-200">
+                      <Crown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{snapshot.planConfig.name}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleTabChange('plans')}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-300"
+                    >
+                      <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {snapshot.family.planTier === 'premium'
+                        ? (isEnglish ? 'Manage plan' : 'Gerenciar plano')
+                        : (isEnglish ? 'Explore Premium' : 'Conhecer Premium')}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={activeChildren.length === 0}
+                      onClick={() => onEnterChildMode(activeChildren[0]?.id)}
+                      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-600 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isEnglish ? 'Open Child Mode' : 'Voltar ao Modo Criança'}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </section>
 
               {/* 4 Indicadores Reais Persistidos */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
