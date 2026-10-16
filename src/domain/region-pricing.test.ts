@@ -8,9 +8,11 @@ test('regional pricing selects BRL for Brazil and unknown locations', () => {
   assert.deepEqual(getRegionalPricing(undefined), { currency: 'BRL', monthly: 14.90, yearly: 119.90 });
 });
 
-test('regional pricing selects EUR for supported euro-area countries', () => {
+test('regional pricing selects EUR for supported European countries', () => {
   assert.deepEqual(getRegionalPricing('PT'), { currency: 'EUR', monthly: 4.99, yearly: 39.99 });
   assert.deepEqual(getRegionalPricing('DE'), { currency: 'EUR', monthly: 4.99, yearly: 39.99 });
+  assert.deepEqual(getRegionalPricing('GB'), { currency: 'EUR', monthly: 4.99, yearly: 39.99 });
+  assert.deepEqual(getRegionalPricing('CH'), { currency: 'EUR', monthly: 4.99, yearly: 39.99 });
 });
 
 test('regional pricing selects USD for the United States and Canada', () => {
