@@ -1,44 +1,44 @@
 # Rotina Mágica
 
-Aplicação SaaS para organização lúdica e positiva de rotinas infantis com missões, estrelas auditáveis, recompensas e acompanhamento seguro pelos responsáveis.
+Aplicação SaaS para organização lúdica e positiva de rotinas infantis com missões, estrelas auditáveis, recompensas e acompanhamento dos responsáveis.
 
----
+## Stack
 
-## 1. Arquitetura Técnica e Segurança
+- Frontend: React 19, TypeScript, Vite, Tailwind CSS v4 e Lucide.
+- Backend: Express em `server.ts`, com API em `/api/*`.
+- Regras de negócio e segurança: `src/domain/`.
+- Testes: Node.js test runner.
 
-- **Frontend**: React 19 + TypeScript + Tailwind CSS v4 + Lucide Icons.
-- **Backend / API**: Servidor Express em `server.ts` servindo a API `/api/*` e integrado ao Vite.
-- **Segurança e Criptografia (P0)**:
-  - **Senhas**: Hashes derivados usando `scrypt` com salt aleatório criptográfico independente por conta (`scrypt$salt$derivedHex`). Suporta migração transparente de contas legadas com salt fixo no primeiro login.
-  - **PIN Parental**: Hash criptográfico armazenado no servidor com limitação progressiva contra força bruta (5 tentativas máximas antes de bloqueio temporário).
-  - **Recuperação de Senha**: Fluxo seguro via token aleatório de uso único com expiração de 15 minutos, armazenado em hash SHA-256 e sem vazamento de existência de e-mail.
-  - **Isolamento Multi-Tenant**: Validação estrita de sessão (`requireAuth`) por token Bearer com restrição de todas as entidades pelo `familyId` autenticado.
-- **Banco de Dados e Persistência**:
-  - **Ambiente Local**: Store transacional serializado em `server/store.ts` (`data/rotina-magica-db.json`) com fila assíncrona contra concorrência.
-  - **Produção (PostgreSQL / Supabase)**: Esquema relacional pronto com chaves estrangeiras, `ON DELETE CASCADE` e índices em `db/schema.sql`.
-
----
-
-## 2. Regras de Negócio e Monetização
-
-- **Plano Gratuito**: Até 1 perfil infantil ativo e até 10 missões ativas (validadas no backend).
-- **Plano Família Premium**: R$ 14,90/mês ou R$ 119,90/ano para até 10 crianças e 100 missões.
-- **Stripe**: Endpoint de checkout preparado em `/api/billing/checkout-session` e webhook assinado com verificação em `/api/billing/webhook`. Sem simulação de aprovações falsas quando as credenciais não estiverem configuradas.
-
----
-
-## 3. Comandos e Testes
+## Rodar localmente
 
 ```bash
-# Executar testes unitários e de segurança
+npm install
+cp .env.example .env
 npm test
-
-# Verificação de tipos
 npm run lint
-
-# Execução em desenvolvimento
-npm run dev
-
-# Build de produção
 npm run build
+npm run dev
 ```
+
+O servidor de desenvolvimento inicia na porta 3000 por padrão. Configure as variáveis em `.env` conforme o ambiente. Nunca adicione segredos reais ou bancos de dados locais ao Git.
+
+A demonstração compartilhada fica desativada por padrão. Para habilitá-la apenas em desenvolvimento local, configure **ambas** as variáveis `ENABLE_DEMO_MODE=true` e `VITE_ENABLE_DEMO=true`; não habilite isso em produção. Em ambiente sem banco existente, o backend inicia com coleções vazias, exceto quando a demonstração foi explicitamente habilitada no modo development.
+
+## Persistência e produção
+
+O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Esse arquivo é local, não deve ser versionado e não substitui banco persistente gerenciado para produção. `db/schema.sql` e `db/RLS_SECURITY_ARCHITECTURE.md` são materiais de arquitetura; a integração de runtime com PostgreSQL/Supabase e os testes de RLS precisam ser validados separadamente antes do uso comercial.
+
+## Planos
+
+- Gratuito: até 1 perfil infantil ativo e 10 missões ativas.
+- Família Premium: R$ 14,90/mês ou R$ 119,90/ano.
+
+A cobrança Stripe e o webhook permanecem desativados até a implementação completa da integração real. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
+
+## Status e liberação
+
+Consulte [PROJECT_STATUS.md](./PROJECT_STATUS.md) para evidências de CI, limitações conhecidas e bloqueios de produção, e [ROADMAP.md](./ROADMAP.md) para a sequência de entrega. A CI verde valida apenas os comandos automatizados definidos; não significa homologação para produção. O runtime ainda usa JSON local e o Stripe permanece desativado.
+
+## Repositório
+
+Este é o repositório principal de desenvolvimento do Rotina Mágica. Alterações devem ser feitas em branches e revisadas por pull request antes de integrar à `main`.

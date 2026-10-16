@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+    --color-ink: #172033;
+    --color-paper: #fffdf9;
+    --color-surface: #ffffff;
+    --color-border: #e2e8f0;
+    --color-accent: #fbbf24;
+    --shadow-card: 0 8px 28px rgb(15 23 42 / 0.045);
+    color-scheme: light;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    min-height: 100%;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    font-family: var(--font-sans);
+    color: #0f172a;
+    background-color: #f8fafc;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+  }
+
+  button, [role="button"], a {
+    touch-action: manipulation;
+  }
+
+  button, a, input, select, textarea {
+    scroll-margin-block: 1rem;
+  }
+
+  button:focus-visible, a:focus-visible, input:focus-visible,
+  select:focus-visible, textarea:focus-visible {
+    outline: 3px solid #f59e0b;
+    outline-offset: 3px;
+  }
+
+  input, select, textarea {
+    max-width: 100%;
+  }
+
+  img, svg, video, canvas {
+    max-width: 100%;
+  }
+}
+
+/* Mobile-first polish: prevent horizontal page overflow and respect device safe areas. */
+@media (max-width: 767px) {
+  body {
+    overflow-x: clip;
+  }
+
+  #root,
+  #root > * {
+    min-width: 0;
+  }
+
+  .min-h-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  /* Parent workspace: tighter gutters and a single-column layout on phones. */
+  .min-h-screen > header + div {
+    width: 100%;
+    max-width: 100%;
+    padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .min-h-screen > header {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-top: max(.75rem, env(safe-area-inset-top));
+  }
+
+  .min-h-screen > header > div {
+    min-width: 0;
+    gap: .75rem;
+    flex-wrap: wrap;
+  }
+
+  .min-h-screen > header > div > a {
+    font-size: 1rem;
+  }
+
+  .min-h-screen > header button {
+    min-height: 44px;
+  }
+
+  /* The admin sidebar becomes a compact, horizontally scrollable menu. */
+  .min-h-screen > header + div > aside {
+    min-width: 0;
+    display: block;
+  }
+
+  .min-h-screen > header + div > aside > div {
+    padding: 1rem;
+    border-radius: 1rem;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    gap: .5rem;
+    padding: .75rem 0 .25rem;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
+    flex: 0 0 auto;
+    min-height: 44px;
+    min-width: max-content;
+    white-space: nowrap;
+    padding: .75rem;
+  }
+
+  /* Avoid cramped forms and cards in narrow viewports. */
+  .min-h-screen main {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .min-h-screen main .grid {
+    min-width: 0;
+  }
+
+  .min-h-screen main input,
+  .min-h-screen main select,
+  .min-h-screen main textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .min-h-screen main textarea {
+    min-height: 96px;
+  }
+
+  .min-h-screen main button {
+    min-height: 44px;
+  }
+
+  /* Parent dashboard cards and action groups adapt without clipping text. */
+  .min-h-screen > header + div > main section {
+    min-width: 0;
+    padding: 1rem;
+  }
+
+  .min-h-screen > header + div > main section > div.flex.items-center.justify-between,
+  .min-h-screen > header + div > main section > div.flex.items-start.justify-between {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: .75rem;
+  }
+
+  .min-h-screen > header + div > main section .flex.items-center.gap-2.shrink-0 {
+    flex-wrap: wrap;
+  }
+
+  .min-h-screen > header + div > main [role="alert"],
+  .min-h-screen > header + div > main [role="status"] {
+    align-items: flex-start;
+    gap: .75rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Child experience: compact header, readable hero and comfortable touch targets. */
+  .min-h-screen > header + main {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-top: 1rem;
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+  }
+
+  .min-h-screen > header + main section {
+    min-width: 0;
+    padding: 1rem;
+    border-radius: 1.25rem;
+  }
+
+  .min-h-screen > header + main h1 {
+    font-size: clamp(1.45rem, 6vw, 2rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + main button {
+    min-height: 44px;
+  }
+
+  /* Dialogs remain usable above the on-screen keyboard. */
+  [role="dialog"] {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+
+  [role="dialog"] > div {
+    margin-top: auto;
+    margin-bottom: auto;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .min-h-screen > header + div {
+    padding-left: .75rem;
+    padding-right: .75rem;
+  }
+
+  .min-h-screen > header > div {
+    gap: .5rem;
+  }
+
+  .min-h-screen > header button {
+    padding-left: .75rem;
+    padding-right: .75rem;
+    font-size: .75rem;
+  }
+
+  .min-h-screen > header + main {
+    padding-left: .75rem;
+    padding-right: .75rem;
+  }
+
+  .min-h-screen > header + main section {
+    padding: .875rem;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .min-h-screen > header + div {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    gap: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

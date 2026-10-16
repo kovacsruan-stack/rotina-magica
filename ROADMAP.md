@@ -1,24 +1,43 @@
-# ROADMAP — Rotina Mágica
+# Roadmap — Rotina Mágica
 
-## Fase 1: Hardening de Segurança e Conformidade (Concluída ✅)
-- [x] Migração de senhas para `scrypt` com salt aleatório e rehash automático de contas legadas.
-- [x] PIN parental com hash seguro, validação estrita de 4 dígitos e remoção de valores pré-definidos (`1234`).
-- [x] Proteção progressiva contra força bruta no PIN parental.
-- [x] Rate limiting composto (`IP + E-mail`) para evitar travamentos maliciosos de contas legítimas.
-- [x] Consentimento afirmativo LGPD (Art. 14) sem pré-marcação (`defaultChecked` removido) e registro de auditoria.
-- [x] Padronização da política de senhas (mínimo 8 caracteres, números e símbolos) em cadastro e recuperação.
-- [x] Invalidação obrigatória de sessões ativas após redefinição de senha.
-- [x] Sanitização de entradas em missões, perfis infantis e recompensas para mitigar XSS.
-- [x] Suíte de testes automatizados com 21 casos de teste aprovados.
+## Fase 1: Migração e integridade do repositório
+- [x] Definir `rotina-magica` como repositório principal de destino.
+- [x] Criar branch isolada para migração sem sobrescrever `main`.
+- [x] Transferir componentes, domínio, store, schema SQL e documentação essencial.
+- [x] Recuperar arquivos ausentes e alinhar caminhos de imports.
+- [x] Abrir PR em rascunho para revisão isolada.
+- [x] Executar CI de destino: testes, TypeScript e build aprovados no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64).
 
-## Fase 2: Conectividade de Produção e Infraestrutura (Próxima Prioridade 🚀)
-- [ ] Conexão direta com PostgreSQL/Supabase em produção utilizando o esquema e políticas RLS de `db/schema.sql`.
-- [ ] Integração com provedor transacional de e-mail (Resend ou Amazon SES) para envio real de links temporários de recuperação de senha.
-- [ ] Ativação de chaves de produção do Stripe para assinaturas do Plano Família Premium.
-- [ ] Armazenamento persistente de sessões e rate limits em Redis ou tabela relacional para suporte a clusters com múltiplas réplicas.
+## Fase 2: Experiência mobile
+- [ ] Validar breakpoints 320, 360, 375/390, 430, 768, 1024 e 1440 px em navegadores reais.
+- [ ] Ajustar navegação, formulários, cartões, modais e teclado virtual com base nos testes.
+- [ ] Validar acessibilidade, foco, contraste e movimento reduzido.
+- [ ] Executar testes de regressão visual e funcional em desktop e celular.
 
-## Fase 3: Recursos Avançados e Experiência do Usuário (Planejado 📋)
-- [ ] Notificações via Web Push para lembretes de rotinas matinais e noturnas.
-- [ ] Relatórios semanais de evolução e engajamento da rotina para pais no Plano Premium.
-- [ ] Modo offline com sincronização em segundo plano via Service Worker (PWA).
-- [ ] Exportação de relatórios em PDF para acompanhamento pedagógico e familiar.
+## Fase 3: Segurança e qualidade
+- [x] Executar `npm test`, `npm run lint` e `npm run build` via CI.
+- [x] Adicionar cobertura de regressão para valores não finitos no razão de estrelas e limites inválidos na sanitização de texto (execução da CI ainda pendente para os commits atuais).
+- [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
+- [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
+- [x] Adicionar CI para testes, lint e build em pull requests.
+- [x] Gerar lockfile para instalações reproduzíveis (`package-lock.json`) e atualizar CI para `npm ci`; instalação limpa validada localmente.
+- [ ] Adicionar testes de integração da API e de autorização entre famílias.
+- [ ] Adicionar teste de dependências vulneráveis e política de atualização.
+
+## Fase 4: Produção
+- [ ] Integrar runtime com PostgreSQL/Supabase; o runtime atual usa JSON local e o schema SQL é apenas material de arquitetura.
+- [ ] Provar isolamento entre famílias com testes de API/RLS, incluindo tentativas de acesso cruzado.
+- [ ] Configurar provedor transacional de e-mail e validar recuperação com domínio real.
+- [ ] Implementar e testar checkout e webhook Stripe com assinatura real, idempotência e reconciliação; cobrança permanece desativada.
+- [ ] Definir observabilidade, backup, teste de restauração, plano de incidentes e rollback.
+- [ ] Validar consentimento, retenção, exportação e exclusão de dados infantis sob a LGPD.
+- [ ] Homologar HTTPS, cookies/sessão, cabeçalhos e configuração do proxy em ambiente de implantação.
+
+## Fase 5: Recursos avançados
+- [ ] Notificações Web Push para lembretes de rotina.
+- [ ] Relatórios semanais por criança no Premium.
+- [ ] PWA/offline com sincronização.
+- [ ] Exportação de relatórios em PDF.
+
+## Regra de liberação
+Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.

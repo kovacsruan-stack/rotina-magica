@@ -1,4 +1,6 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import Stripe from 'stripe';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
@@ -27,12 +29,14 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  isValidCalendarDateKey,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
 import {
   buildRateLimitKeys,
   generatePasswordResetToken,
   hashResetToken,
+  isValidEmailAddress,
   hashSecretSecure,
   needsSecretRehash,
   RateLimiter,
@@ -40,6 +44,14 @@ import {
   validatePasswordStrength,
   verifySecret
 } from './src/domain/security.ts';
+import {
+  buildStripeCheckoutIdempotencyKey,
+  isBillingCycle,
+  isSafeStripeReturnUrl,
+  isStripeTestSecret,
+  isValidStripeIdempotencyKey,
+  shouldApplyStripeEvent
+} from './src/domain/billing.ts';
 
 const app = express();
 
@@ -47,21 +59,40 @@ const app = express();
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; upgrade-insecure-requests"
+    );
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
 const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
-// Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
+// Rate limiter por IP para evitar criação automatizada de contas e abuso do envio de e-mails.
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
+const registrationRateLimiter = new RateLimiter(10, 60_000, 300_000);
+const passwordResetRateLimiter = new RateLimiter(5, 60_000, 300_000);
+// Limita tentativas de validar o PIN atual durante sua alteração nas configurações.
+const parentPinChangeRateLimiter = new RateLimiter(5, 60_000, 60_000);
 
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
   express.json({
     limit: '1mb',
     verify: (req: Request & { rawBody?: Buffer }, _res, buf) => {
-      req.rawBody = buf;
+      // Preserve the exact payload only for Stripe; retaining every JSON body duplicates
+      // request memory unnecessarily and may keep unrelated personal data alive longer.
+      if (req.originalUrl.split('?')[0] === '/api/billing/webhook') {
+        req.rawBody = buf;
+      }
     }
   })
 );
@@ -72,16 +103,14 @@ interface AuthenticatedRequest extends Request {
 }
 
 function getTodayDateKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function isStripeConfigured(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
@@ -93,6 +122,9 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       passwordHash: _pw,
       parentPinHash: _pin,
       parentPinSalt: _salt,
+      stripeCustomerId: _stripeCustomerId,
+      stripeSubscriptionId: _stripeSubscriptionId,
+      stripeLastEventCreated: _stripeLastEventCreated,
       ...safeFamily
     } = family;
     const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
@@ -101,6 +133,7 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       family: safeFamily,
       planConfig,
       stripeConfigured: isStripeConfigured(),
+      billingPortalAvailable: Boolean(family.stripeCustomerId),
       children: db.children.filter((c) => c.familyId === familyId),
       missions: db.missions.filter((m) => m.familyId === familyId),
       completions: db.completions.filter((c) => c.familyId === familyId),
@@ -142,6 +175,14 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
+    const registrationIp = req.socket.remoteAddress || 'unknown';
+    const registrationCheck = registrationRateLimiter.check(registrationIp);
+    if (!registrationCheck.allowed) {
+      res.status(429).json({ error: `Muitas tentativas de cadastro. Aguarde ${registrationCheck.retryAfterSeconds || 300} segundos.` });
+      return;
+    }
+    registrationRateLimiter.recordFailure(registrationIp);
+
     const {
       familyName,
       guardianName,
@@ -163,8 +204,8 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Informe o nome do responsável.' });
       return;
     }
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail.includes('@') || cleanEmail.length < 5) {
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!isValidEmailAddress(cleanEmail)) {
       res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
       return;
     }
@@ -193,7 +234,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         throw new Error('Já existe uma conta cadastrada com este e-mail.');
       }
 
-      const familyId = `fam-${crypto.randomUUID().slice(0, 8)}`;
+      const familyId = `fam-${crypto.randomUUID()}`;
       const now = new Date().toISOString();
 
       db.families.push({
@@ -232,18 +273,18 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body as Record<string, string>;
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!cleanEmail || !password) {
+    if (!isValidEmailAddress(cleanEmail) || !password) {
       res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar.' });
       return;
     }
 
     // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
-    const clientIp =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    // Não confiar diretamente em X-Forwarded-For: clientes podem falsificar
+    // esse cabeçalho quando a aplicação não está atrás de proxy confiável.
+    // Configure proxy confiável explicitamente antes de usar IP encaminhado.
+    const clientIp = req.socket.remoteAddress || 'unknown';
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
 
     const compositeCheck = loginRateLimiter.check(compositeKey);
@@ -262,7 +303,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    const result = await dbStore.transact((db) => {
+    const result = await dbStore.transact((db): { token?: string; familyId?: string; error?: string } => {
       // Limpeza de sessões expiradas
       const nowIso = new Date().toISOString();
       db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
@@ -271,7 +312,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       if (!family || !verifySecret(password, family.passwordHash)) {
         loginRateLimiter.recordFailure(compositeKey);
         ipRateLimiter.recordFailure(ipKey);
-        throw new Error('E-mail ou senha incorretos.');
+        // Não lançar exceção dentro da transação: isso desfaria a contagem de tentativas.
+        return { error: 'E-mail ou senha incorretos.' };
       }
 
       // Sucesso: reseta tentativas da chave composta
@@ -289,6 +331,11 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return { token, familyId: family.id };
     });
 
+    if (result.error || !result.token || !result.familyId) {
+      res.status(401).json({ error: result.error || 'Falha na autenticação.' });
+      return;
+    }
+
     const snapshot = buildFamilySnapshot(result.familyId);
     res.json({ token: result.token, snapshot });
   } catch (err) {
@@ -298,6 +345,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== 'development' || process.env.ENABLE_DEMO_MODE !== 'true') {
+    res.status(404).json({ error: 'A demonstração compartilhada está desativada. Habilite-a explicitamente apenas em desenvolvimento.' });
+    return;
+  }
   try {
     const result = await dbStore.transact((db) => {
       let demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01');
@@ -342,16 +393,38 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
 // Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
 app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
-    const { email } = req.body as { email?: string };
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const resetIp = req.socket.remoteAddress || 'unknown';
+    const resetCheck = passwordResetRateLimiter.check(resetIp);
+    if (!resetCheck.allowed) {
+      res.status(429).json({ ok: false, message: 'Muitas solicitações de recuperação. Aguarde alguns minutos antes de tentar novamente.' });
+      return;
+    }
+    passwordResetRateLimiter.recordFailure(resetIp);
 
-    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas
+    const allowDevTokens =
+      process.env.NODE_ENV === 'development' &&
+      process.env.ENABLE_DEV_RESET_TOKENS === 'true';
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const emailFrom = process.env.EMAIL_FROM;
+
+    // Fail closed: nunca criar tokens inacessíveis nem afirmar que um e-mail foi enviado.
+    // A exceção é o fluxo local explicitamente habilitado para desenvolvimento.
+    if (!allowDevTokens && (!resendApiKey || !emailFrom)) {
+      res.status(503).json({
+        ok: false,
+        message: 'A recuperação por e-mail ainda não está configurada neste ambiente. Entre em contato com o suporte.'
+      });
+      return;
+    }
+
+    const { email } = req.body as { email?: string };
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     const genericResponse = {
       ok: true,
-      message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
+      message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram enviadas.'
     };
 
-    if (!cleanEmail || !cleanEmail.includes('@')) {
+    if (!isValidEmailAddress(cleanEmail)) {
       res.json(genericResponse);
       return;
     }
@@ -361,37 +434,57 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       if (!family) return null;
 
       const { token, tokenHash } = generatePasswordResetToken();
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
 
-      // Invalida tokens anteriores não usados
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
-      db.passwordResetTokens.push({
-        tokenHash,
-        familyId: family.id,
-        expiresAt,
-        used: false
-      });
-
+      db.passwordResetTokens.push({ tokenHash, familyId: family.id, expiresAt, used: false });
       return { token, email: cleanEmail };
     });
 
-    // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
-    // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
-    const allowDevTokens =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+    if (resetTokenData && allowDevTokens) {
+      res.json({ ...genericResponse, devResetToken: resetTokenData.token });
+      return;
+    }
 
-    res.json({
-      ...genericResponse,
-      ...(allowDevTokens && resetTokenData
-        ? { devResetToken: resetTokenData.token }
-        : {})
-    });
+    if (resetTokenData && resendApiKey && emailFrom) {
+      const emailResponse = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: emailFrom,
+          to: [resetTokenData.email],
+          subject: 'Redefinir senha do Rotina Mágica',
+          text: [
+            'Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.',
+            '',
+            `Seu token de recuperação é: ${resetTokenData.token}`,
+            '',
+            'O token expira em 15 minutos e pode ser usado uma única vez.',
+            'Se você não solicitou esta alteração, ignore esta mensagem.'
+          ].join('\n')
+        })
+      });
+
+      if (!emailResponse.ok) {
+        // Não registrar token nem endereço completo em logs.
+        console.error('Falha no provedor de e-mail de recuperação:', emailResponse.status);
+        res.status(503).json({
+          ok: false,
+          message: 'Não foi possível enviar a recuperação agora. Tente novamente mais tarde.'
+        });
+        return;
+      }
+    }
+
+    res.json(genericResponse);
   } catch {
     res.status(500).json({ error: 'Erro ao processar solicitação de recuperação de senha.' });
   }
 });
-
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
@@ -421,7 +514,6 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       if (!family) {
         throw new Error('Conta familiar associada não encontrada.');
       }
-
       family.passwordHash = hashSecretSecure(newPassword!);
       record.used = true;
 
@@ -447,46 +539,50 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   try {
-    await dbStore.transact((db) => {
+    const outcome = await dbStore.transact((db): { error?: string } => {
       const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+      if (!fam) return { error: 'Família não encontrada.' };
+      if (fam.parentPinResetRequired) {
+        return { error: 'Por segurança, defina um novo PIN nas configurações da família antes de entrar no painel dos responsáveis.' };
+      }
 
       const now = Date.now();
       if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
         const remainingSeconds = Math.ceil(
           (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
         );
-        throw new Error(
-          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
-        );
+        return {
+          error: `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
+        };
       }
 
       const isMatch = verifySecret(cleanPin, fam.parentPinHash);
-
       if (!isMatch) {
         const attempts = (fam.parentPinAttempts || 0) + 1;
         fam.parentPinAttempts = attempts;
 
         if (attempts >= 5) {
-          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
           fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
           fam.parentPinAttempts = 0;
-          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
+          return { error: 'PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.' };
         }
 
-        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
+        // Retornar erro após a transação permitir que a contagem seja persistida.
+        return { error: `PIN incorreto. Tentativa ${attempts} de 5.` };
       }
 
-      // Sucesso: reseta contador de tentativas
       fam.parentPinAttempts = 0;
       fam.parentPinLockedUntil = undefined;
-
-      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
       if (needsSecretRehash(fam.parentPinHash)) {
         fam.parentPinHash = hashSecretSecure(cleanPin);
       }
+      return {};
     });
 
+    if (outcome.error) {
+      res.status(403).json({ error: outcome.error });
+      return;
+    }
     res.json({ ok: true });
   } catch (err) {
     res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
@@ -514,6 +610,16 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
     const safeFamilyName = sanitizeText(familyName || '', 100);
     const safeGuardianName = sanitizeText(guardianName || '', 100);
 
+    if (newPin) {
+      const pinChangeCheck = parentPinChangeRateLimiter.check(familyId);
+      if (!pinChangeCheck.allowed) {
+        res.status(429).json({
+          error: `Muitas tentativas para alterar o PIN. Aguarde ${pinChangeCheck.retryAfterSeconds || 60} segundo(s) antes de tentar novamente.`
+        });
+        return;
+      }
+    }
+
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
@@ -525,13 +631,19 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
         fam.guardianName = safeGuardianName;
       }
       if (newPin) {
-        if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
+        if (!fam.parentPinResetRequired &&
+            (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash))) {
+          parentPinChangeRateLimiter.recordFailure(familyId);
           throw new Error('Para alterar o PIN, informe o PIN atual correto.');
         }
         if (!/^\d{4}$/.test(newPin.trim())) {
           throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
         }
+        parentPinChangeRateLimiter.recordSuccess(familyId);
         fam.parentPinHash = hashSecretSecure(newPin.trim());
+        fam.parentPinResetRequired = false;
+        fam.parentPinAttempts = 0;
+        fam.parentPinLockedUntil = undefined;
       }
     });
 
@@ -621,6 +733,13 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
     }
+    if (birthDate) {
+      const today = getTodayDateKey();
+      if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
+        res.status(400).json({ error: 'Informe uma data de nascimento válida, no formato AAAA-MM-DD, que não seja futura.' });
+        return;
+      }
+    }
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -632,7 +751,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
 
       const newChild: ChildProfile = {
-        id: `child-${crypto.randomUUID().slice(0, 8)}`,
+        id: `child-${crypto.randomUUID()}`,
         familyId,
         name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
@@ -656,6 +775,13 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
     const familyId = req.familyId!;
     const { childId } = req.params;
     const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    if (birthDate !== undefined && birthDate !== '') {
+      const today = getTodayDateKey();
+      if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
+        res.status(400).json({ error: 'Informe uma data de nascimento válida, no formato AAAA-MM-DD, que não seja futura.' });
+        return;
+      }
+    }
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -766,7 +892,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
 
       const newMission: Mission = {
-        id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+        id: `mis-${crypto.randomUUID()}`,
         familyId,
         childId: childId || 'all',
         title: safeTitle,
@@ -871,7 +997,14 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
     const familyId = req.familyId!;
     const { missionId } = req.params;
     const { childId, dateKey } = req.body as { childId?: string; dateKey?: string };
-    const targetDate = dateKey || getTodayDateKey();
+    const targetDate = getTodayDateKey();
+
+    // A data é determinada pelo servidor no fuso operacional do produto.
+    // Não permitir que o cliente escolha datas passadas/futuras para repetir recompensas.
+    if (dateKey !== undefined && dateKey !== targetDate) {
+      res.status(400).json({ error: 'A missão só pode ser concluída na data atual.' });
+      return;
+    }
 
     if (!childId) {
       res.status(400).json({ error: 'Selecione qual criança está concluindo a missão.' });
@@ -880,8 +1013,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
     await dbStore.transact((db) => {
       const mission = db.missions.find((m) => m.id === missionId && m.familyId === familyId);
-      if (!mission) {
-        throw new Error('Missão não encontrada.');
+      if (!mission) {        throw new Error('Missão não encontrada.');
       }
       if (mission.status !== 'active') {
         throw new Error('Esta missão está pausada no momento.');
@@ -901,7 +1033,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
       }
 
       const now = new Date().toISOString();
-      const completionId = `comp-${crypto.randomUUID().slice(0, 8)}`;
+      const completionId = `comp-${crypto.randomUUID()}`;
       const initialStatus = mission.requiresApproval ? 'pending_approval' : 'approved';
 
       const completion: MissionCompletion = {
@@ -920,7 +1052,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
       if (initialStatus === 'approved' && !hasStarRewardForCompletion(db.transactions, completionId)) {
         const tx: StarTransaction = {
-          id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+          id: `tx-${crypto.randomUUID()}`,
           familyId,
           childId: child.id,
           type: 'mission_reward',
@@ -971,7 +1103,7 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
 
       if (decision === 'approved' && !hasStarRewardForCompletion(db.transactions, completion.id)) {
         const tx: StarTransaction = {
-          id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+          id: `tx-${crypto.randomUUID()}`,
           familyId,
           childId: completion.childId,
           type: 'mission_reward',
@@ -1022,7 +1154,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
 
     await dbStore.transact((db) => {
       const reward: Reward = {
-        id: `rew-${crypto.randomUUID().slice(0, 8)}`,
+        id: `rew-${crypto.randomUUID()}`,
         familyId,
         authorizedChildId: authorizedChildId || 'all',
         title: safeTitle,
@@ -1121,7 +1253,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
       }
 
       const now = new Date().toISOString();
-      const redemptionId = `red-${crypto.randomUUID().slice(0, 8)}`;
+      const redemptionId = `red-${crypto.randomUUID()}`;
 
       const redemption: RewardRedemption = {
         id: redemptionId,
@@ -1139,7 +1271,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
       reward.redemptionsCount += 1;
 
       const debitTx: StarTransaction = {
-        id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+        id: `tx-${crypto.randomUUID()}`,
         familyId,
         childId: child.id,
         type: 'reward_redemption',
@@ -1196,7 +1328,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
         );
         if (!alreadyRefunded) {
           db.transactions.push({
-            id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+            id: `tx-${crypto.randomUUID()}`,
             familyId,
             childId: redemption.childId,
             type: 'redemption_refund',
@@ -1224,50 +1356,276 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 // 5. PLANOS E MONETIZAÇÃO STRIPE
 // ============================================================================
 
-app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
-  const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
+function getStripeClient(): Stripe | null {
+  const secret = process.env.STRIPE_SECRET_KEY?.trim();
+  // Durante a homologação, bloquear explicitamente chaves live.
+  if (!isStripeTestSecret(secret)) return null;
+  return new Stripe(secret);
+}
 
-  if (!isStripeConfigured()) {
+function isStripeConfigured(): boolean {
+  return Boolean(
+    getStripeClient() &&
+    process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_') &&
+    process.env.STRIPE_PRICE_MONTHLY_ID?.trim().startsWith('price_') &&
+    process.env.STRIPE_PRICE_YEARLY_ID?.trim().startsWith('price_')
+  );
+}
+
+function stripeSubscriptionStatus(status: Stripe.Subscription.Status): 'inactive' | 'active' | 'past_due' | 'canceled' {
+  if (status === 'active' || status === 'trialing') return 'active';
+  if (status === 'past_due' || status === 'unpaid' || status === 'incomplete') return 'past_due';
+  if (status === 'canceled' || status === 'incomplete_expired') return 'canceled';
+  return 'inactive';
+}
+
+app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const cycle = req.body?.cycle;
+  if (!isBillingCycle(cycle)) {
+    res.status(400).json({ configured: false, error: 'Ciclo de cobrança inválido. Escolha mensal ou anual.' });
+    return;
+  }
+  const billingCycle = cycle;
+  const requestIdempotencyKey = req.body?.idempotencyKey;
+  if (!isValidStripeIdempotencyKey(requestIdempotencyKey)) {
+    res.status(400).json({ configured: false, error: 'Chave de idempotência inválida. Tente novamente.' });
+    return;
+  }
+  const priceId = billingCycle === 'yearly'
+    ? process.env.STRIPE_PRICE_YEARLY_ID
+    : process.env.STRIPE_PRICE_MONTHLY_ID;
+  const stripe = getStripeClient();
+  const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_'));
+
+  // Never start a paid checkout unless the signed webhook can update entitlements.
+  // Otherwise a family could pay successfully while the app remains unaware of the subscription.
+  if (!stripe || !webhookConfigured || !priceId?.startsWith('price_')) {
     res.status(200).json({
       configured: false,
-      error:
-        'Provedor de pagamentos (Stripe) ainda não configurado neste ambiente. Conforme as diretrizes de segurança, pagamentos aprovados não são simulados e o aplicativo permanece 100% funcional no Plano Gratuito.',
+      error: 'Stripe não configurado integralmente para homologação. O plano gratuito continua disponível e nenhuma cobrança foi simulada.',
       missingEnvVars: [
-        'STRIPE_SECRET_KEY',
-        'STRIPE_WEBHOOK_SECRET',
-        billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'
+        ...(!stripe ? ['STRIPE_SECRET_KEY (sk_test_)'] : []),
+        ...(!webhookConfigured ? ['STRIPE_WEBHOOK_SECRET'] : []),
+        ...(!priceId?.startsWith('price_') ? [billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'] : [])
       ],
       selectedPlan: {
         cycle: billingCycle,
-        priceBrl:
-          billingCycle === 'yearly'
-            ? PLAN_CONFIGS.premium.yearlyPriceBrl
-            : PLAN_CONFIGS.premium.monthlyPriceBrl
+        priceBrl: billingCycle === 'yearly' ? PLAN_CONFIGS.premium.yearlyPriceBrl : PLAN_CONFIGS.premium.monthlyPriceBrl
       }
     });
     return;
   }
 
-  res.json({
-    configured: true,
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready`
-  });
+  try {
+    const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+    if (!family) {
+      res.status(401).json({ configured: false, error: 'Conta familiar não encontrada.' });
+      return;
+    }
+    if (family.stripeSubscriptionId && ['active', 'past_due'].includes(family.stripeSubscriptionStatus || '')) {
+      res.status(409).json({
+        configured: false,
+        error: family.stripeSubscriptionStatus === 'active'
+          ? 'Sua família já possui uma assinatura ativa. Use Gerenciar assinatura para alterar pagamento ou cancelamento.'
+          : 'Sua assinatura possui pagamento pendente. Use Gerenciar assinatura para atualizar a forma de pagamento.'
+      });
+      return;
+    }
+
+    let customerId = family.stripeCustomerId;
+    if (customerId) {
+      try {
+        const customer = await stripe.customers.retrieve(customerId);
+        if ('deleted' in customer && customer.deleted) customerId = undefined;
+      } catch {
+        customerId = undefined;
+      }
+    }
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: family.email,
+        name: family.guardianName,
+        metadata: { familyId: family.id }
+      }, { idempotencyKey: `rotina-magica-customer-${family.id}` });
+      customerId = customer.id;
+      await dbStore.transact((db) => {
+        const current = db.families.find((item) => item.id === family.id);
+        if (current) current.stripeCustomerId = customer.id;
+      });
+    }
+
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
+    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
+      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
+      res.status(503).json({
+        configured: false,
+        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
+        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
+      });
+      return;
+    }
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      customer: customerId,
+      line_items: [{ price: priceId, quantity: 1 }],
+      client_reference_id: family.id,
+      metadata: { familyId: family.id, billingCycle },
+      subscription_data: { metadata: { familyId: family.id, billingCycle } },
+      success_url: successUrl,
+      cancel_url: cancelUrl,
+      integration_identifier: `rotina_magica_checkout_${randomStripeIntegrationSuffix()}`
+    } as Stripe.Checkout.SessionCreateParams & { integration_identifier: string }, {
+      idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey)
+    });
+
+    if (!session.url) {
+      res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL de checkout.' });
+      return;
+    }
+    res.json({ configured: true, url: session.url, sessionId: session.id });
+  } catch (error) {
+    console.error('Falha ao criar sessão de checkout Stripe:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(502).json({ configured: false, error: 'Não foi possível iniciar o checkout. Tente novamente mais tarde.' });
+  }
 });
 
-// Endpoint com validação criptográfica de assinatura de webhook do Stripe
-app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
-  const signature = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!webhookSecret || !signature) {
-    res.status(400).json({
-      error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
-    });
+app.post('/api/billing/customer-portal', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const stripe = getStripeClient();
+  if (!stripe) {
+    res.status(503).json({ configured: false, error: 'Stripe Portal indisponível: configure uma chave de teste.' });
+    return;
+  }
+  const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+  if (!family) {
+    res.status(401).json({ configured: false, error: 'Conta familiar não encontrada.' });
+    return;
+  }
+  if (!family.stripeCustomerId) {
+    res.status(409).json({ configured: false, error: 'Ainda não existe cliente Stripe para esta família.' });
     return;
   }
 
-  res.json({ received: true });
+  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\\/$/, '');
+  const returnUrl = `${appUrl}/billing/manage`;
+  if (!isSafeStripeReturnUrl(returnUrl, appUrl, process.env.NODE_ENV)) {
+    res.status(503).json({ configured: false, error: 'Configure APP_URL com a origem pública HTTPS da aplicação.' });
+    return;
+  }
+
+  try {
+    const portal = await stripe.billingPortal.sessions.create({
+      customer: family.stripeCustomerId,
+      return_url: returnUrl
+    });
+    if (!portal.url) {
+      res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL do portal de cobrança.' });
+      return;
+    }
+    res.json({ configured: true, url: portal.url });
+  } catch {
+    res.status(502).json({ configured: false, error: 'Não foi possível abrir o portal de cobrança. Verifique a configuração do Customer Portal no Stripe.' });
+  }
+});
+
+function randomStripeIntegrationSuffix(): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+  const bytes = crypto.randomBytes(8);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+}
+
+function getInvoiceSubscriptionId(invoice: Record<string, any>): string | undefined {
+  if (typeof invoice.subscription === 'string') return invoice.subscription;
+  if (typeof invoice.subscription?.id === 'string') return invoice.subscription.id;
+  const nested = invoice.parent?.subscription_details?.subscription;
+  if (typeof nested === 'string') return nested;
+  if (typeof nested?.id === 'string') return nested.id;
+  return undefined;
+}
+
+// Webhook só processa eventos com assinatura válida; eventos repetidos são ignorados.
+app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
+  const signature = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const stripe = getStripeClient();
+  if (!stripe || !webhookSecret?.startsWith('whsec_') || typeof signature !== 'string' || !req.rawBody) {
+    res.status(503).json({ received: false, error: 'Webhook Stripe não está configurado para homologação.' });
+    return;
+  }
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(req.rawBody, signature, webhookSecret);
+  } catch {
+    res.status(400).json({ received: false, error: 'Assinatura do webhook inválida.' });
+    return;
+  }
+
+  try {
+    await dbStore.transact((db) => {
+      const processed = db.processedStripeEventIds ?? (db.processedStripeEventIds = []);
+      if (processed.includes(event.id)) return;
+
+      const object = event.data.object as unknown as Record<string, any>;
+      const metadataFamilyId = typeof object.metadata?.familyId === 'string' ? object.metadata.familyId : undefined;
+      const customerId = typeof object.customer === 'string' ? object.customer : object.customer?.id;
+      const family = db.families.find((item) =>
+        (metadataFamilyId && item.id === metadataFamilyId) ||
+        (customerId && item.stripeCustomerId === customerId)
+      );
+      const isSubscriptionEvent = event.type.startsWith('customer.subscription.');
+      const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
+      const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
+
+      if (family && isSubscriptionEvent) {
+        const subscription = object as unknown as Stripe.Subscription;
+        if (shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+          family.stripeSubscriptionId = subscription.id;
+          family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
+          family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
+          family.stripeLastEventCreated = eventCreated;
+        } else if (!family.stripeSubscriptionId && subscription.id) {
+          // An older event may still supply the ID when an invoice event arrived first,
+          // but it must never roll back newer subscription status.
+          family.stripeSubscriptionId = subscription.id;
+        }
+      } else if (family && isInvoiceEvent
+        && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+        const invoiceSubscriptionId = getInvoiceSubscriptionId(object);
+        const belongsToCurrentSubscription = Boolean(invoiceSubscriptionId)
+          && (!family.stripeSubscriptionId || invoiceSubscriptionId === family.stripeSubscriptionId);
+        // A late invoice must not reactivate a canceled subscription.
+        if (belongsToCurrentSubscription && family.stripeSubscriptionStatus !== 'canceled') {
+          if (!family.stripeSubscriptionId && invoiceSubscriptionId) {
+            family.stripeSubscriptionId = invoiceSubscriptionId;
+          }
+          if (event.type === 'invoice.paid') {
+            family.stripeSubscriptionStatus = 'active';
+            family.planTier = 'premium';
+          } else {
+            family.stripeSubscriptionStatus = 'past_due';
+            family.planTier = 'free';
+          }
+        }
+        // Record the event time even when the subscription is terminal, preventing
+        // older events from being replayed as a newer state transition.
+        family.stripeLastEventCreated = eventCreated;
+      }
+
+      processed.push(event.id);
+      if (processed.length > 5000) processed.splice(0, processed.length - 5000);
+    });
+    res.json({ received: true });
+  } catch (error) {
+    console.error('Falha ao processar evento Stripe:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(500).json({ received: false, error: 'Falha interna ao processar evento.' });
+  }
+});
+
+// Rotas API desconhecidas retornam JSON 404, nunca a página SPA com status 200.
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'Rota da API não encontrada.' });
 });
 
 // ============================================================================
@@ -1286,7 +1644,7 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*all', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

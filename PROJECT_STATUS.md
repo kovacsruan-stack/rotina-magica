@@ -1,45 +1,91 @@
-# PROJECT_STATUS.md — Rotina Mágica
+# Status do Projeto — Rotina Mágica
 
-**Data da Auditoria:** 15 de Outubro de 2026  
-**Status Atual do Build:** APROVADO (`npm run build`, `npm run lint`, `npm test`)  
-**Taxa de Aprovação de Testes:** 100% (22 testes unitários, de integração de segurança e de migração aprovados)
+**Atualização:** 16 de outubro de 2026
 
----
+## Estado geral
 
-## 1. Resumo Executivo
-O projeto **Rotina Mágica** passou por um ciclo abrangente de auditoria de segurança, refatoração e alinhamento de conformidade. Todas as inconsistências críticas levantadas foram inspecionadas, corrigidas e validadas por meio de testes automatizados reais no ambiente de execução, incluindo migração automática idempotente para contas existentes.
+- Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
+- Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso, mas não valida commits posteriores. As execuções recentes, incluindo #38896229735 (HEAD `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`, tentativa 2), falharam antes de iniciar etapas: o job `validate` veio com `runner_id: 0` e `steps: []`; os logs retornam `BlobNotFound`. O rerun foi solicitado e falhou da mesma forma. Isso indica um bloqueio de execução/runner no GitHub Actions; a causa operacional exata não está disponível e não deve ser confundida com um resultado de teste de código.
+- A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
----
+## Internacionalização
 
-## 2. Status das Inconsistências Auditadas
+- Adicionado seletor de idioma Português (Brasil) / English na página inicial, painel dos responsáveis e experiência infantil.
+- Preferência salva no `localStorage` do navegador e reutilizada ao navegar entre as áreas.
+- Atualizado `document.documentElement.lang` para `pt-BR` ou `en`, apoiando acessibilidade e ferramentas do navegador.
+- Traduções iniciais cobrem navegação, ações comuns, estados e mensagens da experiência infantil, autenticação, segurança e painel familiar. A tradução ainda não é integral: textos secundários, mensagens dinâmicas e conteúdos criados pelo usuário podem permanecer no idioma original.
 
-| Item | Área | Status | Evidência Técnica |
-| :--- | :--- | :--- | :--- |
-| **1. PIN Parental e Migração** | Autenticação / UX | **CONCLUÍDO** | Removido qualquer valor padrão do formulário de cadastro; exigido PIN de 4 dígitos escolhido pelo responsável; validação estrita no backend (`/^\d{4}$/`); hash `scrypt` com salt aleatório antes de salvar no banco; rotina de migração `migrateExistingUsersPin` para contas existentes e script SQL `db/migrations/0002_parent_pin_security_migration.sql`. |
-| **2. Consentimento LGPD** | Privacidade / Compliance | **CONCLUÍDO** | Removido `defaultChecked`; exigido consentimento afirmativo explícito antes do registro; metadados de auditoria gravados na conta (`lgpdConsent.consented`, `consentedAt`, `noticeVersion: 2026-v1`); sem declarações enganosas de conformidade automática. |
-| **3. Política de Senha** | Segurança / Validação | **CONCLUÍDO** | Regra unificada (mínimo de 8 caracteres com pelo menos um número ou símbolo) padronizada no cadastro (`/api/auth/register`), no formulário e na redefinição (`/api/auth/reset-password`). |
-| **4. Rate Limiting** | Segurança / DoS | **CONCLUÍDO** | Implementada chave composta (`ip_acc:IP:email`) combinada com limitador global por IP (`ip:IP`). Impede que um atacante provoque negação de serviço em contas de terceiros e mitiga credential stuffing em lote. |
-| **5. PostgreSQL/Supabase e RLS** | Banco de Dados / Tenant | **CONCLUÍDO** | Inspecionadas as 8 tabelas e suas políticas RLS em `db/schema.sql`. Documentadas em `db/RLS_SECURITY_ARCHITECTURE.md` as estratégias de injeção de contexto via JWT (`auth.uid()`) e pooling de conexão via variáveis de sessão (`set_config`). |
-| **6. Recuperação de Senha** | Segurança / Sessões | **CONCLUÍDO** | Token aleatório de 256 bits gerado com `crypto.randomBytes(32)`; armazenado exclusivamente em hash SHA-256 com validade de 15 minutos; uso único; invalidação de todas as sessões ativas da família após redefinição; tokens de desenvolvimento protegidos fora de produção. |
-| **7. Testes de Regressão** | QA / Automação | **CONCLUÍDO** | Criada suíte `src/domain/audit_security.test.ts` e integrada ao `npm test`. 22 testes aprovados cobrindo cada problema auditado e a migração de dados. |
-| **8. Preservação e Rastreabilidade** | Engenharia / DevOps | **CONCLUÍDO** | Código preservado integralmente, sem reescritas destrutivas; branch `feature/production-readiness-and-evolution` ativa; tipos TypeScript 100% válidos sem supressão. |
+## Alterações e proteções presentes na branch
 
----
+- Recuperados `server/store.ts` e `src/domain/audit_security.test.ts`.
+- Removida a sessão de demonstração automática; demonstração compartilhada exige configuração explícita e ambiente development.
+- Novas instalações começam vazias por padrão; JSON ilegível ou com estrutura inesperada interrompe a inicialização em vez de apagar dados.
+- Migração de PIN legado para hash scrypt; PIN ausente exige redefinição autenticada e não recebe PIN padrão conhecido.
+- Rate limiting em login, cadastro e solicitação de recuperação de senha.
+- Recuperação por e-mail via Resend com timeout; sem configuração, o endpoint informa indisponibilidade. Token visível só pode ser habilitado em development com flag específica.
+- Stripe: Checkout Sessions em modo subscription implementado no endpoint real, com cliente Stripe associado à família, preços mensais/anuais via variáveis de ambiente, URLs configuráveis, idempotency keys e webhook com verificação criptográfica de assinatura. O runtime rejeita intencionalmente chaves `sk_live_` nesta fase de homologação. Em `3fc2c73`, a captura do corpo bruto foi limitada à rota de webhook (reduzindo retenção de payloads JSON de outros endpoints) e o checkout passou a falhar fechado quando o segredo de webhook não está configurado, evitando iniciar uma assinatura que não possa sincronizar o plano. Essa alteração ainda aguarda validação executável de CI e sandbox.
+- Webhook Stripe: tratamento de eventos de assinatura (`customer.subscription.*`) e faturas (`invoice.paid`/`invoice.payment_failed`), atualização do plano da família e deduplicação persistida por ID de evento (limitada a 5.000 IDs no store JSON local). A idempotência em produção deve migrar para armazenamento transacional gerenciado.
+- Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
+- Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
+- Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings. Durante esta revisão, corrigido também o escape da expressão regular no validador de datas para que reconheça dígitos corretamente; a CI do commit de correção ainda precisa confirmar os testes.
+- Validação de datas do domínio no fuso `America/Sao_Paulo`.
+- Workflow CI cobre testes de domínio/segurança, TypeScript e build; agora também é disparado por push na branch de trabalho, além da `main`, para facilitar a validação de alterações antes do merge.
+- `verifySecret` compara o tamanho real em bytes UTF-8 no caminho de compatibilidade com segredos legados antes de chamar `timingSafeEqual`, evitando exceção quando duas strings têm o mesmo número de caracteres, mas comprimentos em bytes diferentes. Foi adicionado teste de regressão para esse caso.
+- `sanitizeText` normaliza limites de tamanho inválidos e negativos para impedir comportamento inesperado ao limitar entradas; foram adicionados testes para limite negativo e `NaN`.
+- `calculateChildStarBalance` ignora valores de transação não finitos (`NaN`/`Infinity`) para que dados numéricos corrompidos não contaminem o saldo; foi adicionado teste de regressão. Isso é uma defesa de domínio e não substitui validação de integridade na persistência.
+- Validação centralizada e conservadora de e-mail aplicada ao cadastro, login e recuperação de senha, com testes para espaços, `@` duplicado, domínio sem ponto, rótulos inválidos, limites de comprimento e formatos comuns. A confirmação de posse do endereço ainda depende de verificação por e-mail.
 
-## 3. Matriz de Validação Efetiva
+## Evidência de validação
 
-- **`npm test`**: 22 testes executados, 22 aprovados, 0 falhas (tempo: ~1.05s).
-- **`npm run lint`**: 0 erros (`tsc --noEmit`).
-- **`npm run build`**: Compilação Vite e empacotamento concluídos com sucesso.
-- **Porta 3000 & Dev Server**: Inicialização limpa e integrada via `tsx server.ts`.
+- A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
+- A verificação de hashes scrypt rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; há testes para hash excessivamente longo, caracteres inválidos, chave derivada truncada e comparação UTF-8 legada. A CI dos commits recentes ainda precisa confirmar todos os testes.
 
----
+- GitHub Actions CI #38830607601: sucesso no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; instalação, testes, tipagem e build finalizaram com sucesso. Commits posteriores aguardam validação.
+- Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
 
-## 4. Riscos Remanescentes e Mitigações
+## Bloqueios críticos para produção
 
-1. **Serviço de Envio de E-mail (SMTP / Transacional)**:
-   - *Risco:* Em produção, a recuperação de senha depende de um provedor SMTP confiável (ex.: Resend, SendGrid, Amazon SES).
-   - *Mitigação:* As rotas já utilizam envelope genérico que previne enumeração de e-mails cadastrados. Quando as variáveis de ambiente SMTP forem configuradas no painel de implantação, o serviço transacional enviará o link com segurança.
-2. **Ambiente com Múltiplas Instâncias de Servidor (Cluster/Kubernetes)**:
-   - *Risco:* O store local e o RateLimiter em memória são ideais para instâncias únicas; em clusters com múltiplas réplicas, o rate limiting em memória não é compartilhado.
-   - *Mitigação:* A arquitetura permite substituir o backend do `RateLimiter` por Redis ou por consultas atômicas na tabela `rate_limits` do PostgreSQL documentada na arquitetura.
+1. **Persistência:** `server/store.ts` grava JSON local em `data/rotina-magica-db.json`. Não é banco compartilhado gerenciado e não é adequado a múltiplas instâncias.
+2. **Isolamento:** regras e testes de domínio existem, mas faltam evidências de testes de integração de todos os endpoints com duas famílias reais e tentativas de acesso cruzado.
+3. **Dependências:** não foi encontrado lockfile na raiz da branch; a instalação por intervalos semver não é totalmente reproduzível.
+4. **Cobrança:** checkout e webhook foram implementados para homologação, mas ainda não estão validados por CI nem com eventos reais do Stripe em sandbox. É necessário configurar `sk_test_`, `whsec_`, dois Price IDs de teste e URLs, validar o ciclo completo e migrar idempotência/persistência para banco transacional antes de produção.
+5. **E-mail:** validar Resend, domínio verificado, entregabilidade, expiração e uso único em ambiente real.
+6. **Operação:** ainda falta prova de backup/restauração, monitoramento, alertas, rollback, política de retenção e resposta a incidentes.
+7. **Mobile/acessibilidade:** ainda faltam testes visuais e funcionais reais nos breakpoints e dispositivos definidos no roadmap.
+8. **LGPD infantil:** revisar consentimento, minimização, retenção, exportação e exclusão de dados com evidência operacional.
+
+## Próxima sequência técnica
+
+1. Criar lockfile e trocar CI para instalação reproduzível.
+2. Substituir o JSON store por PostgreSQL gerenciado com migrações e transações; manter exportação/backup e plano de migração de dados.
+3. Adicionar testes de API com duas famílias, sessões expiradas, autorização por recurso, resgate de recompensas concorrente e repetição de requisições.
+4. Configurar catálogo/Prices no Stripe Sandbox, credenciais de teste e endpoint de webhook; validar checkout, renovação, falha de pagamento, cancelamento e eventos duplicados.
+5. Fazer QA mobile/acessibilidade, backup/restauração e ensaio de rollback.
+
+## Regra de liberação
+
+**Não mesclar a PR #1 nem liberar para famílias reais** até os bloqueios críticos serem resolvidos, a CI do commit candidato estar verde e a revisão manual ser concluída.
+
+
+## Stripe — homologação pendente (16/10/2026)
+
+- Conta Stripe listada pelo plugin: `linktr.ee`, contexto `acct_1UR8d5JKSqr8gbEa`, modo de testes.
+- O plugin retornou `link_id must identify an eligible linked account` ao tentar executar o planejador e a busca de operações; nenhuma chamada de escrita Stripe foi concluída e nenhum produto/preço foi criado na conta.
+- Código atualizado na branch de trabalho para usar Checkout Sessions + Billing, sem Connect, pois o Rotina Mágica vende sua própria assinatura SaaS e não distribui pagamentos a terceiros.
+- O endpoint não simula pagamentos. Se faltarem credenciais ou IDs de preços de teste, retorna indisponibilidade com a lista de configuração ausente. Chaves `sk_live_` são bloqueadas.
+- A sessão de checkout agora é criada com Stripe SDK e o webhook valida assinatura sobre o corpo bruto, deduplica IDs de evento e sincroniza status/plano quando encontra a família. Isso ainda não foi validado com eventos reais no sandbox.
+- Commits desta rodada: `e0a9d33` implementa Checkout Sessions/webhook; `fba8ca4` corrige o narrowing do tipo de cliente excluído do Stripe.
+- A CI do HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56` falhou (run #38894274737); o download dos logs retornou 404/`BlobNotFound`, impedindo identificar a etapa exata. A branch continua não pronta para produção.
+
+
+## Atualização técnica — 16/10/2026 (validação local)
+
+- HEAD de código validado: `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`.
+- Corrigida uma expressão regular malformada na normalização de `APP_URL`, que impedia a análise TypeScript do servidor.
+- Corrigido `src/domain/security.ts`: havia um trecho de verificação de segredo legado truncado e um bloco duplicado de utilitários, causando erros de sintaxe e declarações duplicadas. A verificação scrypt moderna, o hash legado com salt fixo e a compatibilidade legada em texto puro agora têm caminhos distintos e comparação de bytes em tempo constante.
+- Stripe: o corpo bruto é retido apenas para `/api/billing/webhook`; checkout não inicia quando falta `STRIPE_WEBHOOK_SECRET`; URLs de retorno são validadas contra a origem configurada e HTTPS em produção; redirecionamento do frontend aceita apenas `https://checkout.stripe.com`; eventos antigos são filtrados por timestamp para reduzir regressões de estado.
+- Adicionado `package-lock.json` e CI atualizado para `npm ci`. O script de testes inclui os testes de billing.
+- Validação executada no ambiente de trabalho com Node.js 25.9.0 e dependências instaladas por `npm ci --no-audit --no-fund`: `npm test` passou com 35/35 testes; `npm run lint` passou; `npm run build` passou. O build emite apenas o aviso conhecido de uso de `__dirname` na configuração Vite.
+- GitHub Actions permanece bloqueado: a tentativa de rerun #38896229735 terminou em falha com `runner_id: 0` e `steps: []`; não foi possível executar os comandos no runner do GitHub. A validação local não substitui a CI oficial.
+- Nenhuma chave Stripe live foi habilitada. Checkout/webhook real em sandbox, persistência PostgreSQL/Supabase, testes de integração da API, isolamento completo entre famílias, Resend real, backup/restauração e homologação LGPD/UX continuam pendentes.
