@@ -57,11 +57,11 @@ function getTodayDateKey(): string {
 }
 
 function getPreviousDateKey(daysAgo: number): string {
-  const dt = new Date();
-  dt.setDate(dt.getDate() - daysAgo);
-  const y = dt.getFullYear();
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const d = String(dt.getDate()).padStart(2, '0');
+  const dt = new Date(`${getTodayDateKey()}T12:00:00.000Z`);
+  dt.setUTCDate(dt.getUTCDate() - daysAgo);
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
 
