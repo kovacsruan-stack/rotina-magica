@@ -30,11 +30,15 @@ export function getTrustedCountryFromRequestHeaders(
   headers: Record<string, string | string[] | undefined>
 ): string | null {
   // Do not trust generic headers such as X-Country-Code: clients can set them.
-  const candidate = headers['x-vercel-ip-country'] ?? headers['cf-ipcountry'];
-  const value = Array.isArray(candidate) ? candidate[0] : candidate;
-  if (typeof value !== 'string' || value.trim().toUpperCase() === 'XX') return null;
-  const normalized = value.trim().toUpperCase();
-  return /^[A-Z]{2}$/.test(normalized) ? normalized : null;
+  // Validate each trusted provider header independently so one malformed value
+  // cannot mask a valid value supplied by the other configured proxy.
+  for (const candidate of [headers['x-vercel-ip-country'], headers['cf-ipcountry']]) {
+    const value = Array.isArray(candidate) ? candidate[0] : candidate;
+    if (typeof value !== 'string') continue;
+    const normalized = value.trim().toUpperCase();
+    if (normalized !== 'XX' && /^[A-Z]{2}$/.test(normalized)) return normalized;
+  }
+  return null;
 }
 
 /** Safe server-side fallback when no recognized proxy country header exists. */
