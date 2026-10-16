@@ -1498,9 +1498,8 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       metadata: { familyId: family.id, billingCycle },
       subscription_data: { metadata: { familyId: family.id, billingCycle } },
       success_url: successUrl,
-      cancel_url: cancelUrl,
-      integration_identifier: `rotina_magica_checkout_${randomStripeIntegrationSuffix()}`
-    } as Stripe.Checkout.SessionCreateParams & { integration_identifier: string }, {
+      cancel_url: cancelUrl
+    }, {
       idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey)
     });
 
@@ -1552,12 +1551,6 @@ app.post('/api/billing/customer-portal', requireAuth, async (req: AuthenticatedR
     res.status(502).json({ configured: false, error: 'Não foi possível abrir o portal de cobrança. Verifique a configuração do Customer Portal no Stripe.' });
   }
 });
-
-function randomStripeIntegrationSuffix(): string {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz';
-  const bytes = crypto.randomBytes(8);
-  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
-}
 
 function getInvoiceSubscriptionId(invoice: Record<string, any>): string | undefined {
   if (typeof invoice.subscription === 'string') return invoice.subscription;
