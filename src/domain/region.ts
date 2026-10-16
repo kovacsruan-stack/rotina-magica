@@ -38,3 +38,13 @@ export function currencyForCountry(country?: string): SupportedCurrency {
   if (!country || country.trim().toUpperCase() === 'BR') return 'BRL';
   return EURO_CURRENCY_COUNTRIES.has(country.trim().toUpperCase()) ? 'EUR' : 'USD';
 }
+
+
+export type SupportedLanguage = 'pt-BR' | 'en-US';
+
+/** Regional default for users who have not explicitly selected a language. */
+export function languageForCountry(country?: string): SupportedLanguage | undefined {
+  if (!country || !/^[A-Za-z]{2}$/.test(country.trim())) return undefined;
+  const normalizedCountry = country.trim().toUpperCase();
+  return normalizedCountry === 'BR' || normalizedCountry === 'PT' ? 'pt-BR' : 'en-US';
+}
