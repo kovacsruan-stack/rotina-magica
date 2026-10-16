@@ -104,7 +104,7 @@ test('verifySecret rejeita valores vazios e hashes scrypt malformados sem lança
   assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
   assert.equal(verifySecret('Senha123!', ''), false);
   assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
-  assert.equal(verifySecret('Senha123!', `scrypt${'a'.repeat(100_000)}${'b'.repeat(128)}`), false);
-  assert.equal(verifySecret('Senha123!', `scrypt${'z'.repeat(32)}${'b'.repeat(128)}`), false);
-  assert.equal(verifySecret('Senha123!', `scrypt${'a'.repeat(32)}${'b'.repeat(12)}`), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
 });
