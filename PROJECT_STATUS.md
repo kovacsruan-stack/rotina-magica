@@ -224,3 +224,5 @@ Configuração antes de homologar recuperação de senha:
 - [ ] Testar token válido, expirado, reutilizado, envio recusado e login após redefinição.
 - [ ] Confirmar que o token não fica na barra de endereço/histórico e que sessões antigas são invalidadas.
 - [ ] Rodar lint, testes e build depois de recuperar runner/logs.
+
+- A construção de links e validação de tokens de recuperação foram extraídas para um módulo de domínio reutilizável e receberam testes unitários. O script `npm test` inclui agora essa nova suíte; não afirmar aprovação até execução com logs.
