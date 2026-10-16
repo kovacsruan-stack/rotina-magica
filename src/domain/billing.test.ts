@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildStripeCheckoutIdempotencyKey,
   isBillingCycle,
+  isSafeStripeCheckoutUrl,
   isSafeStripeReturnUrl,
   isStripeTestSecret,
   isValidStripeIdempotencyKey,
@@ -50,4 +51,12 @@ test('Stripe webhook event ordering ignores stale events while allowing newer an
   assert.equal(shouldApplyStripeEvent(0, 1), true);
   assert.equal(shouldApplyStripeEvent(100, Number.NaN), false);
   assert.equal(shouldApplyStripeEvent(100, '101'), false);
+});
+
+test('Checkout redirects accept only the Stripe-hosted HTTPS checkout domain', () => {
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_test_example'), true);
+  assert.equal(isSafeStripeCheckoutUrl('http://checkout.stripe.com/c/pay/cs_test_example'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://evil.example/checkout'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://user:pass@checkout.stripe.com/c/pay/cs_test_example'), false);
+  assert.equal(isSafeStripeCheckoutUrl('not-a-url'), false);
 });
