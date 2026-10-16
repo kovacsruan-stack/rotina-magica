@@ -34,6 +34,7 @@ import { currencyForCountry, getTrustedCountry } from './src/domain/region.ts';
 import {
   calculateChildStarBalance,
   isValidBirthDate,
+  isValidTimeZone,
   isValidDaysOfWeek,
   canActivateChildProfile,
   canActivateMission,
@@ -1645,9 +1646,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     const requestedTimeZone = typeof timeZone === 'string' && timeZone.trim()
       ? timeZone.trim()
       : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
-    } catch {
+    if (!isValidTimeZone(requestedTimeZone)) {
       res.status(400).json({ error: 'Fuso horário inválido. Selecione novamente o horário da missão.' });
       return;
     }
@@ -1969,14 +1968,11 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
       if (updates.timeZone !== undefined) {
         const requestedTimeZone = typeof updates.timeZone === 'string' ? updates.timeZone.trim() : '';
-        if (requestedTimeZone) {
-          try {
-            new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
-          } catch {
-            throw new Error('Fuso horário inválido.');
-          }
+        if (requestedTimeZone && !isValidTimeZone(requestedTimeZone)) {
+          throw new Error('Fuso horário inválido.');
         }
-        mission.timeZone = requestedTimeZone || undefined;
+        // Avoid silently falling back to the server's timezone when a client clears the field.
+        mission.timeZone = requestedTimeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
       }
       if (updates.frequency !== undefined) {
         if (!['daily', 'weekly', 'custom'].includes(updates.frequency)) {
