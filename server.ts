@@ -40,7 +40,8 @@ import {
   isMissionScheduledForToday,
   isMissionUnlockedAt,
   validateProfilePhoto,
-  validateRewardRedemptionRequest
+  validateRewardRedemptionRequest,
+  validateRewardRedemptionLimit
 } from './src/domain/rules.ts';
 import {
   buildRateLimitKeys,
@@ -2177,11 +2178,10 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       return;
     }
 
-    if (redemptionLimit !== undefined && redemptionLimit !== null && redemptionLimit !== 0) {
-      if (!Number.isInteger(redemptionLimit) || redemptionLimit < 1 || redemptionLimit > 1000) {
-        res.status(400).json({ error: 'O limite de resgates deve ser um número inteiro entre 1 e 1000.' });
-        return;
-      }
+    const redemptionLimitCheck = validateRewardRedemptionLimit(redemptionLimit, 0);
+    if (!redemptionLimitCheck.valid) {
+      res.status(400).json({ error: redemptionLimitCheck.reason });
+      return;
     }
 
     await dbStore.transact((db) => {
@@ -2201,7 +2201,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
         icon: icon || 'gift',
         costStars: Math.round(cost),
         available: true,
-        redemptionLimit: redemptionLimit || undefined,
+        redemptionLimit: redemptionLimitCheck.redemptionLimit,
         redemptionsCount: 0,
         createdAt: new Date().toISOString()
       };
@@ -2248,20 +2248,9 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       const redemptionLimit = (updates as unknown as Record<string, unknown>).redemptionLimit;
       if (redemptionLimit !== undefined) {
-        if (redemptionLimit === null || redemptionLimit === 0) {
-          reward.redemptionLimit = undefined;
-        } else if (
-          typeof redemptionLimit !== 'number' ||
-          !Number.isInteger(redemptionLimit) ||
-          redemptionLimit < 1 ||
-          redemptionLimit > 1000
-        ) {
-          throw new Error('O limite de resgates deve ser um número inteiro entre 1 e 1000, ou zero para remover o limite.');
-        } else if (redemptionLimit < reward.redemptionsCount) {
-          throw new Error('O limite não pode ser inferior à quantidade de resgates já realizados.');
-        } else {
-          reward.redemptionLimit = redemptionLimit;
-        }
+        const limitCheck = validateRewardRedemptionLimit(redemptionLimit, reward.redemptionsCount);
+        if (!limitCheck.valid) throw new Error(limitCheck.reason);
+        reward.redemptionLimit = limitCheck.redemptionLimit;
       }
       if (typeof updates.available === 'boolean') {
         reward.available = updates.available;
