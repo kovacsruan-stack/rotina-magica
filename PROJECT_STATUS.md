@@ -261,3 +261,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 | **Implementação estimada** | **100%** | | **72,75% ≈ 73%** |
 
 **Prontidão para lançamento: aproximadamente 40%, mantida.** A diferença para implementação é intencional: os incrementos ainda não passaram por execução de testes, CI com logs válidos, homologação Stripe, validação de migração/backup nem testes reais em navegador/dispositivo.
+
+- Exportação de dados: endpoint e interface agora reservam a exportação completa ao titular da família, mantendo a regra no servidor e evitando expor dados familiares completos por uma conta convidada.
