@@ -104,35 +104,72 @@ export class RateLimiter {
   readonly maxAttempts: number;
   readonly windowMs: number;
   readonly lockoutMs: number;
+  readonly maxEntries: number;
   private records = new Map<string, AttemptRecord>();
+  private lastPruneAt = 0;
 
   constructor(
     maxAttempts: number,
     windowMs: number,
-    lockoutMs: number
+    lockoutMs: number,
+    maxEntries = 10_000
   ) {
     this.maxAttempts = maxAttempts;
     this.windowMs = windowMs;
     this.lockoutMs = lockoutMs;
+    this.maxEntries = Math.max(1, Math.floor(maxEntries));
+  }
+
+  private pruneExpired(now: number, force = false): void {
+    // Periodic sweeping avoids an O(n) scan on every authentication attempt.
+    if (!force && now - this.lastPruneAt < 30_000) return;
+    this.lastPruneAt = now;
+
+    for (const [key, record] of this.records) {
+      const expiresAt = Math.max(
+        record.firstFailureTime + this.windowMs,
+        record.lockedUntil ?? 0
+      );
+      if (expiresAt <= now) this.records.delete(key);
+    }
+  }
+
+  private secondsUntilCapacityAvailable(now: number): number {
+    let earliestExpiry = Number.POSITIVE_INFINITY;
+    for (const record of this.records.values()) {
+      earliestExpiry = Math.min(
+        earliestExpiry,
+        Math.max(record.firstFailureTime + this.windowMs, record.lockedUntil ?? 0)
+      );
+    }
+    return Number.isFinite(earliestExpiry)
+      ? Math.max(1, Math.ceil((earliestExpiry - now) / 1000))
+      : 1;
   }
 
   check(key: string): { allowed: boolean; retryAfterSeconds?: number } {
     const now = Date.now();
-    const record = this.records.get(key);
+    this.pruneExpired(now);
+    let record = this.records.get(key);
 
-    if (!record) {
-      return { allowed: true };
+    // Bound memory under attacks that generate arbitrarily many distinct IP/email keys.
+    // Unknown keys fail closed if capacity is exhausted; existing lockouts are never evicted.
+    if (!record && this.records.size >= this.maxEntries) {
+      this.pruneExpired(now, true);
+      record = this.records.get(key);
+      if (!record && this.records.size >= this.maxEntries) {
+        return { allowed: false, retryAfterSeconds: this.secondsUntilCapacityAvailable(now) };
+      }
     }
+
+    if (!record) return { allowed: true };
 
     if (record.lockedUntil && record.lockedUntil > now) {
-      const retryAfterSeconds = Math.ceil((record.lockedUntil - now) / 1000);
-      return { allowed: false, retryAfterSeconds };
+      return { allowed: false, retryAfterSeconds: Math.ceil((record.lockedUntil - now) / 1000) };
     }
 
-    // Reset se a janela expirou
     if (now - record.firstFailureTime > this.windowMs) {
       this.records.delete(key);
-      return { allowed: true };
     }
 
     return { allowed: true };
@@ -140,13 +177,15 @@ export class RateLimiter {
 
   recordFailure(key: string): void {
     const now = Date.now();
+    this.pruneExpired(now);
     const record = this.records.get(key);
 
     if (!record || now - record.firstFailureTime > this.windowMs) {
-      this.records.set(key, {
-        failures: 1,
-        firstFailureTime: now
-      });
+      if (this.records.size >= this.maxEntries) {
+        this.pruneExpired(now, true);
+        if (this.records.size >= this.maxEntries) return;
+      }
+      this.records.set(key, { failures: 1, firstFailureTime: now });
       return;
     }
 
@@ -162,5 +201,6 @@ export class RateLimiter {
 
   clear(): void {
     this.records.clear();
+    this.lastPruneAt = 0;
   }
 }
