@@ -1,15 +1,9 @@
 name: CI
 
+# Manual-only while the repository has no Actions budget.
+# Do not spend hosted runner minutes on pushes or PR updates.
 on:
-  push:
-    branches:
-      - main
-      - migration/full-project-from-google-studio
-      - feature/regional-pricing-language
-  pull_request:
-    branches:
-      - main
-      - migration/full-project-from-google-studio
+  workflow_dispatch:
 
 permissions:
   contents: read
