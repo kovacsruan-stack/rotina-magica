@@ -54,20 +54,20 @@ test('timed missions remain locked until their scheduled local minute', () => {
 });
 
 test('mission day and completion date are calculated in the configured timezone', () => {
-  const mission = scheduleTestMission({
-    daysOfWeek: [5],
+  const now = new Date('2026-10-16T02:00:00.000Z');
+  const thursdayMission = scheduleTestMission({
+    daysOfWeek: [4],
     timeZone: 'America/Sao_Paulo'
   });
-  const now = new Date('2026-10-16T02:00:00.000Z');
 
-  assert.equal(isMissionScheduledForToday(mission, now), true);
-  assert.equal(getMissionDateKey(mission, now), '2026-10-15');
+  assert.equal(isMissionScheduledForToday(thursdayMission, now), true);
+  assert.equal(getMissionDateKey(thursdayMission, now), '2026-10-15');
   assert.equal(
     isMissionScheduledForToday(
-      scheduleTestMission({ daysOfWeek: [4], timeZone: 'America/Sao_Paulo' }),
+      scheduleTestMission({ daysOfWeek: [5], timeZone: 'America/Sao_Paulo' }),
       now
     ),
-    true
+    false
   );
 });
 
