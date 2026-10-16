@@ -27,6 +27,7 @@ test('country header selection only uses trusted hosting country headers', () =>
   assert.equal(getTrustedCountryFromRequestHeaders({ 'x-country-code': 'US' }), null);
   assert.equal(getTrustedCountryFromRequestHeaders({ 'cf-ipcountry': 'PT' }), 'PT');
   assert.equal(getTrustedCountryFromRequestHeaders({ 'x-vercel-ip-country': 'XX', 'cf-ipcountry': 'PT' }), 'PT');
+  assert.equal(getTrustedCountryFromRequestHeaders({ 'x-vercel-ip-country': ['XX', 'US'] }), 'US');
   assert.equal(getTrustedCountryFromRequestHeaders({ 'cf-ipcountry': 'not-a-country' }), null);
 });
 
