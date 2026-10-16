@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api, clearStoredToken, getStoredToken } from './api.ts';
 import type { ChildProfile, FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
+import { isValidPasswordResetToken } from './domain/password-reset.ts';
 import { LandingPage } from './components/LandingPage.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { KidView } from './components/KidView.tsx';
@@ -46,7 +47,7 @@ export const App: React.FC = () => {
           hashResetParams.delete('resetToken');
           currentUrl.hash = hashResetParams.toString() ? `#${hashResetParams.toString()}` : '';
         }
-        if (typeof resetTokenParam === 'string' && /^[a-f0-9]{64}$/i.test(resetTokenParam)) {
+        if (isValidPasswordResetToken(resetTokenParam)) {
           clearStoredToken();
           setInitialResetToken(resetTokenParam);
           setAuthModalMode('forgot');
