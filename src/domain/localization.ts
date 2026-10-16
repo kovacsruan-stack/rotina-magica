@@ -1,4 +1,4 @@
-import { Mission, MissionCategory, Reward } from './types.ts';
+import type { Mission, MissionCategory, Reward } from './types.ts';
 
 // Dicionário de tradução bidirecional para missões e hábitos padrão
 interface RoutineTranslation {
