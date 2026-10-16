@@ -194,14 +194,16 @@ export function ParentDashboard({
 
   const [checkoutPending, setCheckoutPending] = useState(false);
   const checkoutIdempotencyKeys = useRef<Partial<Record<'monthly' | 'yearly', string>>>({});
+  const checkoutLock = useRef(false);
 
   const handleStartCheckout = async (cycle: 'monthly' | 'yearly') => {
-    if (checkoutPending) return;
+    if (checkoutLock.current) return;
+    checkoutLock.current = true;
     setCheckoutPending(true);
     setBillingFeedback(null);
-    const idempotencyKey = checkoutIdempotencyKeys.current[cycle] ?? crypto.randomUUID();
-    checkoutIdempotencyKeys.current[cycle] = idempotencyKey;
     try {
+      const idempotencyKey = checkoutIdempotencyKeys.current[cycle] ?? crypto.randomUUID();
+      checkoutIdempotencyKeys.current[cycle] = idempotencyKey;
       const result = await onStartCheckout(cycle, idempotencyKey);
       if (!result.configured) {
         setBillingFeedback({
@@ -222,6 +224,7 @@ export function ParentDashboard({
     } catch {
       setBillingFeedback({ message: 'Não foi possível iniciar o checkout. Verifique sua conexão e tente novamente.' });
     } finally {
+      checkoutLock.current = false;
       setCheckoutPending(false);
     }
   };
