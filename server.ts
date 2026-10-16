@@ -56,14 +56,6 @@ import {
 
 const app = express();
 
-// Use only trusted hosting-proxy country headers; never infer country from a raw IP client-side.
-app.get('/api/region', (req: Request, res: Response) => {
-  const country = getTrustedCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
-  res.setHeader('Cache-Control', 'private, no-store');
-  // Null tells the browser to retain its locale-based fallback when the host has no geo headers.
-  res.json({ country, pricing: country ? getRegionalPricing(country) : null });
-});
-
 // Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -81,6 +73,14 @@ app.use((_req, res, next) => {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
   next();
+});
+
+// Use only trusted hosting-proxy country headers; never infer country from a raw IP client-side.
+app.get('/api/region', (req: Request, res: Response) => {
+  const country = getTrustedCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
+  res.setHeader('Cache-Control', 'private, no-store');
+  // Null tells the browser to retain its locale-based fallback when the host has no geo headers.
+  res.json({ country, pricing: country ? getRegionalPricing(country) : null });
 });
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
