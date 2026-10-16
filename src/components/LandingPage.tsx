@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sparkles,
   Star,
@@ -21,6 +21,7 @@ import { LumiMascot } from './LumiMascot.tsx';
 import { useI18n, Language } from '../i18n/index.ts';
 import { speechManager } from '../utils/speech.ts';
 import { PLAN_CONFIGS } from '../domain/types.ts';
+import type { SupportedCurrency } from '../domain/types.ts';
 import { formatCurrencyPrice } from '../domain/rules.ts';
 
 interface LandingPageProps {
@@ -31,10 +32,34 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
   const { lang, changeLanguage } = useI18n();
 
   // Interactive sample mission state in Hero
+  const [currency, setCurrency] = useState<SupportedCurrency>('BRL');
   const [sampleDone, setSampleDone] = useState(false);
   const [sampleStars, setSampleStars] = useState(25);
   const [sampleSpeaking, setSampleSpeaking] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    fetch('/api/geo-currency')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { currency?: string } | null) => {
+        if (
+          isMounted &&
+          data &&
+          (data.currency === 'BRL' || data.currency === 'USD' || data.currency === 'EUR')
+        ) {
+          setCurrency(data.currency);
+        }
+      })
+      .catch(() => {
+        // BRL is the explicit fallback when trusted regional data is unavailable.
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const toggleLanguage = () => {
     const nextLang: Language = lang === 'pt-BR' ? 'en-US' : 'pt-BR';
@@ -595,11 +620,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                   {PLAN_CONFIGS.premium.name}
                 </h3>
                 <div className="mt-3 text-3xl sm:text-4xl font-black text-amber-700 font-mono-numbers">
-                  R$ 14,90
-                  <span className="text-xs font-medium text-slate-500"> / mês</span>
+                  {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].monthly, currency)}
+                  <span className="text-xs font-medium text-slate-500">
+                    {lang === 'en-US' ? ' / month' : ' / mês'}
+                  </span>
                 </div>
                 <p className="text-xs font-bold text-emerald-700 mt-1">
-                  ou R$ 119,90 no plano anual (33% OFF)
+                  {lang === 'en-US'
+                    ? `or ${formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].yearly, currency)} per year (33% OFF)`
+                    : `ou ${formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].yearly, currency)} no plano anual (33% OFF)`}
                 </p>
 
                 <ul className="mt-6 space-y-3 text-xs sm:text-sm text-slate-800">
