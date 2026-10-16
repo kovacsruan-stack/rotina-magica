@@ -649,7 +649,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       a.href = url;
       a.download = `rotina-magica-export-${snapshot.family.id}.json`;
       a.click();
-      window.URL.revokeObjectURL(url);
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1_000);
     } catch (err) {
       setError('Falha ao exportar arquivo.');
     }
