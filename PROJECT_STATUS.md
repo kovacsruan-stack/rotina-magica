@@ -112,3 +112,6 @@
 - Não foi realizada homologação de checkout/webhook Stripe em sandbox e nenhum Price ID foi criado na conta Stripe nesta rodada.
 
 - A tentativa de reexecução da CI #38903085926 também falhou antes das etapas (tentativa 2, sem runner e sem steps); não foi possível obter evidência executável para os commits atuais.
+
+- Continuação (16/10/2026): fixtures dos testes regionais corrigidas para usar formato Stripe realista (`price_` seguido apenas de caracteres alfanuméricos), compatível com a validação estrita do resolver. Também foi ajustado o parser para tentar o cabeçalho Cloudflare confiável caso o cabeçalho Vercel exista, mas seja inválido.
+- A CI ainda falha antes de executar qualquer etapa: a execução #38903400756 terminou com `runner_id: 0` e `steps: []`. O resultado não representa falha de teste do código; é necessário resolver a disponibilidade/configuração do runner para validar testes, lint e build.
