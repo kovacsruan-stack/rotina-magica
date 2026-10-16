@@ -106,3 +106,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Validação de fuso horário IANA foi centralizada no domínio e testada para São Paulo, Lisboa, UTC e valores inválidos. Ao limpar o fuso no endpoint de edição, a API grava o fuso local resolvido em vez de depender silenciosamente do fuso do servidor.
 
 - Exclusão de conta agora usa uma regra de domínio testável: se o estado de cobrança indica assinatura ativa/em atraso sem ID Stripe, a exclusão falha de forma segura; se existe assinatura não terminal, o servidor exige cancelamento confirmado antes de remover os dados.
+
+- Idioma inicial: se não houver escolha manual salva, a aplicação usa o país retornado por metadados de borda confiáveis para selecionar português em Brasil/Portugal e inglês nos demais países. Se a geolocalização não estiver habilitada/disponível, mantém o fallback do idioma do navegador; uma escolha explícita do usuário nunca é sobrescrita.
