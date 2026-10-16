@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import Stripe from 'stripe';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
@@ -497,7 +498,6 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       if (!family) {
         throw new Error('Conta familiar associada não encontrada.');
       }
-
       family.passwordHash = hashSecretSecure(newPassword!);
       record.used = true;
 
@@ -997,8 +997,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
     await dbStore.transact((db) => {
       const mission = db.missions.find((m) => m.id === missionId && m.familyId === familyId);
-      if (!mission) {
-        throw new Error('Missão não encontrada.');
+      if (!mission) {        throw new Error('Missão não encontrada.');
       }
       if (mission.status !== 'active') {
         throw new Error('Esta missão está pausada no momento.');
@@ -1341,51 +1340,164 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 // 5. PLANOS E MONETIZAÇÃO STRIPE
 // ============================================================================
 
-app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
-  const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
+function getStripeClient(): Stripe | null {
+  const secret = process.env.STRIPE_SECRET_KEY?.trim();
+  // Durante a homologação, bloquear explicitamente chaves live.
+  if (!secret || !secret.startsWith('sk_test_')) return null;
+  return new Stripe(secret);
+}
 
-  if (!isStripeConfigured()) {
+function isStripeConfigured(): boolean {
+  return Boolean(
+    getStripeClient() &&
+    process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') &&
+    process.env.STRIPE_PRICE_MONTHLY_ID?.startsWith('price_') &&
+    process.env.STRIPE_PRICE_YEARLY_ID?.startsWith('price_')
+  );
+}
+
+function stripeSubscriptionStatus(status: Stripe.Subscription.Status): 'inactive' | 'active' | 'past_due' | 'canceled' {
+  if (status === 'active' || status === 'trialing') return 'active';
+  if (status === 'past_due' || status === 'unpaid' || status === 'incomplete') return 'past_due';
+  if (status === 'canceled' || status === 'incomplete_expired') return 'canceled';
+  return 'inactive';
+}
+
+app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const cycle = req.body?.cycle;
+  if (cycle !== 'monthly' && cycle !== 'yearly') {
+    res.status(400).json({ configured: false, error: 'Ciclo de cobrança inválido. Escolha mensal ou anual.' });
+    return;
+  }
+  const billingCycle = cycle;
+  const priceId = billingCycle === 'yearly'
+    ? process.env.STRIPE_PRICE_YEARLY_ID
+    : process.env.STRIPE_PRICE_MONTHLY_ID;
+  const stripe = getStripeClient();
+
+  if (!stripe || !priceId?.startsWith('price_')) {
     res.status(200).json({
       configured: false,
-      error:
-        'Provedor de pagamentos (Stripe) ainda não configurado neste ambiente. Conforme as diretrizes de segurança, pagamentos aprovados não são simulados e o aplicativo permanece 100% funcional no Plano Gratuito.',
+      error: 'Stripe não configurado para homologação. O plano gratuito continua disponível e nenhuma cobrança foi simulada.',
       missingEnvVars: [
-        'STRIPE_SECRET_KEY',
-        'STRIPE_WEBHOOK_SECRET',
-        billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'
+        ...(!stripe ? ['STRIPE_SECRET_KEY (sk_test_)'] : []),
+        ...(!process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') ? ['STRIPE_WEBHOOK_SECRET'] : []),
+        ...(!priceId?.startsWith('price_') ? [billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'] : [])
       ],
       selectedPlan: {
         cycle: billingCycle,
-        priceBrl:
-          billingCycle === 'yearly'
-            ? PLAN_CONFIGS.premium.yearlyPriceBrl
-            : PLAN_CONFIGS.premium.monthlyPriceBrl
+        priceBrl: billingCycle === 'yearly' ? PLAN_CONFIGS.premium.yearlyPriceBrl : PLAN_CONFIGS.premium.monthlyPriceBrl
       }
     });
     return;
   }
 
-  // Não simular checkout: só habilitar quando houver criação real de sessão Stripe.
-  res.status(503).json({
-    configured: false,
-    error: 'Checkout ainda não implementado. A cobrança permanece desativada para evitar pagamentos ou assinaturas inconsistentes.'
-  });
+  try {
+    const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+    if (!family) {
+      res.status(401).json({ configured: false, error: 'Conta familiar não encontrada.' });
+      return;
+    }
+
+    let customerId = family.stripeCustomerId;
+    if (customerId) {
+      try {
+        const customer = await stripe.customers.retrieve(customerId);
+        if (customer.deleted) customerId = undefined;
+      } catch {
+        customerId = undefined;
+      }
+    }
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: family.email,
+        name: family.guardianName,
+        metadata: { familyId: family.id }
+      }, { idempotencyKey: `rotina-magica-customer-${family.id}` });
+      customerId = customer.id;
+      await dbStore.transact((db) => {
+        const current = db.families.find((item) => item.id === family.id);
+        if (current) current.stripeCustomerId = customer.id;
+      });
+    }
+
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const session = await stripe.checkout.sessions.create({
+      mode: 'subscription',
+      customer: customerId,
+      line_items: [{ price: priceId, quantity: 1 }],
+      client_reference_id: family.id,
+      metadata: { familyId: family.id, billingCycle },
+      subscription_data: { metadata: { familyId: family.id, billingCycle } },
+      success_url: process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: process.env.STRIPE_CANCEL_URL || `${appUrl}/pricing`
+    }, { idempotencyKey: `rotina-magica-checkout-${family.id}-${billingCycle}-${Math.floor(Date.now() / 60000)}` });
+
+    if (!session.url) {
+      res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL de checkout.' });
+      return;
+    }
+    res.json({ configured: true, url: session.url, sessionId: session.id });
+  } catch (error) {
+    console.error('Falha ao criar sessão de checkout Stripe:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(502).json({ configured: false, error: 'Não foi possível iniciar o checkout. Tente novamente mais tarde.' });
+  }
 });
 
-// Endpoint com validação criptográfica de assinatura de webhook do Stripe
-app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
+// Webhook só processa eventos com assinatura válida; eventos repetidos são ignorados.
+app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
   const signature = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const stripe = getStripeClient();
+  if (!stripe || !webhookSecret?.startsWith('whsec_') || typeof signature !== 'string' || !req.rawBody) {
+    res.status(503).json({ received: false, error: 'Webhook Stripe não está configurado para homologação.' });
+    return;
+  }
 
-  // Não aceitar eventos até validar a assinatura criptograficamente e processar
-  // os eventos com idempotência. Presença de cabeçalho/segredo não autentica webhook.
-  void webhookSecret;
-  void signature;
-  res.status(503).json({
-    received: false,
-    error: 'Webhook Stripe desativado até a validação criptográfica e o processamento idempotente serem implementados.'
-  });
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(req.rawBody, signature, webhookSecret);
+  } catch {
+    res.status(400).json({ received: false, error: 'Assinatura do webhook inválida.' });
+    return;
+  }
+
+  try {
+    await dbStore.transact((db) => {
+      const processed = db.processedStripeEventIds ?? (db.processedStripeEventIds = []);
+      if (processed.includes(event.id)) return;
+
+      const object = event.data.object as unknown as Record<string, any>;
+      const metadataFamilyId = typeof object.metadata?.familyId === 'string' ? object.metadata.familyId : undefined;
+      const customerId = typeof object.customer === 'string' ? object.customer : object.customer?.id;
+      const family = db.families.find((item) =>
+        (metadataFamilyId && item.id === metadataFamilyId) ||
+        (customerId && item.stripeCustomerId === customerId)
+      );
+
+      if (family) {
+        if (event.type.startsWith('customer.subscription.')) {
+          const subscription = object as unknown as Stripe.Subscription;
+          family.stripeSubscriptionId = subscription.id;
+          family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
+          family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
+        } else if (event.type === 'invoice.paid') {
+          family.stripeSubscriptionStatus = 'active';
+          family.planTier = 'premium';
+        } else if (event.type === 'invoice.payment_failed') {
+          family.stripeSubscriptionStatus = 'past_due';
+          family.planTier = 'free';
+        }
+      }
+
+      processed.push(event.id);
+      if (processed.length > 5000) processed.splice(0, processed.length - 5000);
+    });
+    res.json({ received: true });
+  } catch (error) {
+    console.error('Falha ao processar evento Stripe:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(500).json({ received: false, error: 'Falha interna ao processar evento.' });
+  }
 });
 
 // Rotas API desconhecidas retornam JSON 404, nunca a página SPA com status 200.
