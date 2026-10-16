@@ -31,7 +31,7 @@ export function getTrustedCountry(
 const EURO_CURRENCY_COUNTRIES = new Set([
   'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR',
   'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI',
-  'ES', 'ME', 'XK'
+  'ES', 'ME', 'XK', 'AD', 'MC', 'SM', 'VA'
 ]);
 
 export function currencyForCountry(country?: string): SupportedCurrency {
