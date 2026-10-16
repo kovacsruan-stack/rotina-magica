@@ -224,3 +224,4 @@
 - Limites de resgate de recompensas são validados como inteiros finitos não negativos antes de persistir, evitando `Infinity` ou valores malformados no JSON local.
 - A regra de resgate agora rejeita contadores e limites de resgates que não sejam inteiros finitos não negativos, com testes de regressão adicionais. Os testes ainda não foram executados nesta sessão.
 - `needsSecretRehash` agora só considera atual o formato scrypt canônico, com salt hexadecimal de 16 bytes e chave derivada de 64 bytes; formatos incompletos ou malformados são marcados para migração. Foram adicionados testes de regressão. Os testes ainda precisam ser executados em ambiente de CI funcional.
+- Recuperação de senha: quando o provedor de e-mail retorna falha, o token recém-criado é invalidado por hash e família antes de responder erro, evitando deixar ativo um token que não foi entregue. A alteração ainda precisa de teste de integração com falha simulada do provedor.
