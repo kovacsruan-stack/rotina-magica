@@ -122,3 +122,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Estimativa de implementação atualizada para aproximadamente 75% após reforços de UX, autorização, cobrança e exclusão LGPD com reautenticação. Prontidão de lançamento continua em 40% porque nenhum teste/build está comprovadamente aprovado e a homologação real permanece pendente.
 
 - Exclusão de conta agora tem ação explícita na área de privacidade, disponível apenas ao titular, com reautenticação por senha, confirmação exata do nome familiar e limite de tentativas no servidor. A sessão local só é removida após resposta de sucesso; a homologação com Stripe continua obrigatória.
+
+- A regra de exclusão não presume que `inactive` significa assinatura terminal quando um ID Stripe ainda está associado; nesse caso, exige cancelamento confirmado antes de remover dados. Cobertura unitária adicionada, execução pendente.
