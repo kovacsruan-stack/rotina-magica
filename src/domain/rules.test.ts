@@ -102,6 +102,25 @@ test('mission day and completion date are calculated in the configured timezone'
   );
 });
 
+test('timed missions remain deterministic across daylight-saving transitions', () => {
+  const springForwardMission = scheduleTestMission({
+    scheduledTime: '02:30',
+    timeZone: 'America/New_York'
+  });
+
+  // New York jumps from 01:59 to 03:00 on 2026-03-08; a 02:30 task unlocks at the first later local minute.
+  assert.equal(isMissionUnlockedAt(springForwardMission, new Date('2026-03-08T06:59:00.000Z')), false);
+  assert.equal(isMissionUnlockedAt(springForwardMission, new Date('2026-03-08T07:00:00.000Z')), true);
+  assert.equal(getMissionDateKey(springForwardMission, new Date('2026-03-08T07:00:00.000Z')), '2026-03-08');
+
+  const fallBackMission = scheduleTestMission({
+    scheduledTime: '01:30',
+    timeZone: 'America/New_York'
+  });
+  assert.equal(isMissionUnlockedAt(fallBackMission, new Date('2026-11-01T05:30:00.000Z')), true);
+  assert.equal(isMissionUnlockedAt(fallBackMission, new Date('2026-11-01T06:30:00.000Z')), true);
+});
+
 test('calculateChildStarBalance computes accurate star sums and debits', () => {
   const transactions: StarTransaction[] = [
     {
