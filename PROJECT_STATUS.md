@@ -105,6 +105,36 @@ Como o produto trata dados infantis, os lembretes e a gamificação devem contin
 
 ---
 
+## 6. Integração Pointsy e hardening complementar
+
+Branch: `integration/pointsy-ledger-isolation`  
+Pull Request: https://github.com/kovacsruan-stack/rotina-magica/pull/4
+
+### Alterações adicionais nesta branch
+
+- Teste de isolamento do ledger: transações de outra família com o mesmo identificador de criança não alteram o saldo.
+- Validação compartilhada de seleção de dias da semana e data de nascimento, com novos testes unitários.
+- Remoção da data de nascimento fictícia no cadastro inicial; a data é opcional e validada quando fornecida.
+- Bloqueio para que membros convidados não excluam toda a família.
+- Exclusão de conta remove membros convidados, convites pendentes, sessões e tokens de recuperação; quando existe uma assinatura Stripe potencialmente ativa, o servidor tenta cancelá-la antes de excluir os dados.
+- Exportação omite hashes/estado interno do PIN e identificadores internos de cliente/assinatura Stripe.
+- Validação de associação de crianças ao criar/editar missões e recompensas; rejeita crianças de outra família ou arquivadas.
+- Validação de dias e frequência da missão e limites de resgate/custo de recompensa.
+- Rate limiting deixou de ler diretamente `X-Forwarded-For`. O servidor usa `req.ip`; configure `TRUST_PROXY_HOPS` somente após verificar a topologia do proxy no deploy.
+- CI passou a disparar para branches `integration/**` e PRs direcionados a elas.
+
+### Validação da integração
+
+O GitHub Actions criou execuções, mas os jobs terminaram imediatamente com `runner_id: 0`, sem steps ou logs acessíveis. Portanto, lint, testes e build permanecem **não verificados**. Não interprete o status de falha como diagnóstico do código: o runner não forneceu informação suficiente para determinar a causa.
+
+Antes de mesclar:
+- [ ] Recuperar a execução do GitHub Actions com runner/logs disponíveis.
+- [ ] Executar `npm run lint`, `npm test` e `npm run build`.
+- [ ] Testar exclusão de conta com assinatura Stripe de teste e sem assinatura.
+- [ ] Testar autorização de titular versus membro convidado.
+- [ ] Testar tentativas de atribuir missões/recompensas a IDs de outra família.
+- [ ] Confirmar `TRUST_PROXY_HOPS` com a topologia real do deploy.
+
 ## 5. Estimativa de conclusão do escopo desta tarefa
 
 Percentuais estimados a partir da implementação, configuração e validação necessárias — não da quantidade de arquivos editados:
