@@ -182,7 +182,15 @@ export function ParentDashboard({
   const [billingFeedback, setBillingFeedback] = useState<{
     message: string;
     missingVars?: string[];
-  } | null>(null);
+  } | null>(() => {
+    if (window.location.pathname === '/billing/success' && new URLSearchParams(window.location.search).has('session_id')) {
+      return { message: 'Retorno do checkout recebido. O plano Premium só será ativado após a confirmação do webhook Stripe.' };
+    }
+    if (window.location.pathname === '/billing/cancelled') {
+      return { message: 'Checkout cancelado. Nenhuma nova assinatura foi ativada.' };
+    }
+    return null;
+  });
 
   const [checkoutPending, setCheckoutPending] = useState(false);
   const checkoutIdempotencyKeys = useRef<Partial<Record<'monthly' | 'yearly', string>>>({});
