@@ -70,6 +70,11 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   next();
 });
 
@@ -139,6 +144,9 @@ interface AuthenticatedRequest extends Request {
 
 // Refresh the PostgreSQL snapshot before API handlers read it. Fail closed instead of serving stale account data.
 app.use('/api', async (_req: Request, res: Response, next: NextFunction) => {
+  // Family snapshots and child data must never be stored by shared or browser caches.
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
   try {
     await dbStore.refresh();
 
@@ -908,7 +916,7 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
 
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
 
-    if (!token || typeof token !== 'string') {
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
       res.status(400).json({ error: 'Token de recuperação inválido ou ausente.' });
       return;
     }
