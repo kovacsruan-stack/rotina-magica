@@ -8,6 +8,8 @@
 
 ## 1. Resumo Executivo
 O projeto **Rotina Mágica** foi transformado em um produto SaaS moderno, profissional, seguro, acessível e preparado para produção:
+- **Landing Page de Alta Conversão**: Apresentação completa e envolvente para famílias visitantes com demonstração interativa de missão, síntese de voz da raposinha Lumi, 6 pilares pedagógicos de vantagens, tabela transparente de planos destacando o Plano 100% Gratuito (Para Sempre Grátis) e FAQ tira-dúvidas.
+- **Remoção de Conta Demo em Favor do Plano Gratuito Real**: Eliminação de contas de demonstração e dados fictícios; todas as famílias agora criam suas contas reais gratuitamente com 1 clique, recebendo automaticamente um perfil infantil inicial com missões diárias sugeridas, catálogo de recompensas e 10 estrelas de boas-vindas.
 - **Responsividade Real Multi-Dispositivo**: Layouts sob medida para celulares (360px a 430px com áreas de toque ≥ 44px), tablets (768px a 820px sem cortes horizontais ou botões espremidos) e computadores desktop.
 - **Mascote Lumi 2D**: Raposinha mágica desenhada em SVG puro vetorial com 6 expressões emocionais reativas ao progresso infantil (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`), balão de fala interativo e suporte a `prefers-reduced-motion`.
 - **Ouvir Tarefas em Voz Alta**: Síntese de fala acessível via Web Speech API em português e inglês com velocidade calibrada para crianças, controle de interrupção e fallback visual.

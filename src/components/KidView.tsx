@@ -249,10 +249,10 @@ export const KidView: React.FC<KidViewProps> = ({
                 <Sparkles className="h-3.5 w-3.5" />
                 {t('kidMode')}
               </div>
-              <h2 className="text-2xl md:text-3xl font-black mt-1 font-heading">
+              <h2 className="text-xl sm:text-2xl md:text-3xl font-black mt-1 font-heading leading-tight break-words text-balance">
                 {t('hello')}, {activeChild.name}! ✨
               </h2>
-              <p className="text-xs md:text-sm text-amber-100 font-medium max-w-md mt-0.5">
+              <p className="text-xs md:text-sm text-amber-100 font-medium max-w-md mt-0.5 text-pretty">
                 {t('readyForMissions')}
               </p>
             </div>
@@ -301,11 +301,11 @@ export const KidView: React.FC<KidViewProps> = ({
       </div>
 
       {actionError && (
-        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-700 flex items-center justify-between">
-          <span>{actionError}</span>
+        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-700 flex items-center justify-between gap-3">
+          <span className="break-words">{actionError}</span>
           <button
             onClick={() => setActionError(null)}
-            className="text-xs font-bold uppercase hover:underline"
+            className="text-xs font-bold uppercase hover:underline shrink-0 min-h-[36px] px-2"
           >
             OK
           </button>
@@ -325,14 +325,14 @@ export const KidView: React.FC<KidViewProps> = ({
             </p>
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
+          {/* Category Filter Pills (Responsive scrollable) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full -mx-4 px-4 sm:mx-0 sm:px-0">
             {categoryOptions.map((cat) => (
               <button
                 key={cat.key}
                 type="button"
                 onClick={() => setSelectedCategory(cat.key)}
-                className={`py-1.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition ${
+                className={`min-h-[38px] sm:min-h-[40px] py-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold whitespace-nowrap active:scale-95 transition shrink-0 ${
                   selectedCategory === cat.key
                     ? 'bg-amber-500 text-white shadow-xs'
                     : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
@@ -377,7 +377,7 @@ export const KidView: React.FC<KidViewProps> = ({
               return (
                 <div
                   key={mission.id}
-                  className={`relative flex flex-col justify-between rounded-3xl border p-5 transition-all duration-200 ${
+                  className={`relative flex flex-col justify-between rounded-3xl border p-4 sm:p-5 transition-all duration-200 ${
                     isSpeaking
                       ? 'ring-2 ring-amber-400 border-amber-300 bg-amber-50/40 shadow-md'
                       : isCompleted && !isPending
@@ -389,12 +389,12 @@ export const KidView: React.FC<KidViewProps> = ({
                 >
                   <div>
                     {/* Top Row: Category, Time, Audio Read Button */}
-                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mb-2.5">
                       <span className="inline-flex items-center rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
                         {mission.category}
                       </span>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {mission.scheduledTime && (
                           <span className="flex items-center gap-1 text-[11px] font-mono text-slate-400">
                             <Clock className="h-3 w-3" />
@@ -408,7 +408,7 @@ export const KidView: React.FC<KidViewProps> = ({
                           onClick={() => handlePlayAudio(mission)}
                           title={isSpeaking ? t('stopListening') : t('listenTask')}
                           aria-label={`${t('listenTask')}: ${mission.title}`}
-                          className={`flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold transition min-h-[34px] ${
+                          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition min-h-[36px] shrink-0 ${
                             isSpeaking
                               ? 'bg-amber-500 text-white animate-pulse shadow-sm'
                               : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
@@ -429,41 +429,41 @@ export const KidView: React.FC<KidViewProps> = ({
                       </div>
                     </div>
 
-                    <h4 className="text-base font-bold text-slate-800 font-heading">
+                    <h4 className="text-base font-bold text-slate-800 font-heading leading-snug break-words">
                       {mission.title}
                     </h4>
                     {mission.description && (
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed break-words">
                         {mission.description}
                       </p>
                     )}
                   </div>
 
                   {/* Bottom Row: Stars & Completion Action */}
-                  <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-1.5 text-amber-500 font-black text-sm font-mono-numbers">
+                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-1.5 text-amber-500 font-black text-sm font-mono-numbers shrink-0">
                       <Star className="h-4 w-4 fill-amber-500" />
                       <span>+{mission.starsReward}</span>
                     </div>
 
                     {isCompleted && !isPending ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs">
-                        <Check className="h-3.5 w-3.5" />
-                        {t('completedBadge')}
+                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs whitespace-nowrap min-h-[40px]">
+                        <Check className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t('completedBadge')}</span>
                       </div>
                     ) : isPending ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs animate-pulse">
-                        <Clock className="h-3.5 w-3.5" />
-                        {t('awaitingApproval')}
+                      <div className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white shadow-xs animate-pulse whitespace-nowrap min-h-[40px]">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>{t('awaitingApproval')}</span>
                       </div>
                     ) : (
                       <button
                         type="button"
                         disabled={loadingMissionId === mission.id}
                         onClick={() => handleComplete(mission)}
-                        className="min-h-[44px] py-2 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-600 active:scale-95 transition flex items-center gap-1.5 disabled:opacity-50"
+                        className="min-h-[44px] py-2 px-3.5 sm:px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-600 active:scale-95 transition flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
                       >
-                        <Sparkles className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
                         <span>{loadingMissionId === mission.id ? '...' : t('completeMission')}</span>
                       </button>
                     )}

@@ -146,6 +146,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     const {
       familyName,
       guardianName,
+      childName,
       email,
       password,
       parentPin,
@@ -212,6 +213,113 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
           consentedAt: now,
           noticeVersion: typeof lgpdNoticeVersion === 'string' ? lgpdNoticeVersion : '2026-v1'
         },
+        createdAt: now
+      });
+
+      // Inicializa o primeiro perfil infantil com nome informado ou acolhedor
+      const childId = `child-${crypto.randomUUID().slice(0, 8)}`;
+      const rawChildName = typeof childName === 'string' && childName.trim().length > 0
+        ? childName.trim()
+        : 'Meu Pequeno Campeão';
+      const safeChildName = sanitizeText(rawChildName, 50);
+
+      db.children.push({
+        id: childId,
+        familyId,
+        name: safeChildName,
+        birthDate: '2019-01-01',
+        avatarId: 'fox',
+        themeColor: 'amber',
+        status: 'active',
+        createdAt: now
+      });
+
+      // Missões iniciais do dia a dia
+      db.missions.push(
+        {
+          id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId: 'all',
+          title: 'Escovar os dentes pela manhã e à noite',
+          description: 'Cuidar do sorriso com carinho e escovação caprichada!',
+          category: 'Higiene',
+          icon: 'sparkles',
+          starsReward: 5,
+          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+          frequency: 'daily',
+          requiresApproval: true,
+          status: 'active',
+          createdAt: now
+        },
+        {
+          id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId: 'all',
+          title: 'Arrumar a cama e guardar os brinquedos',
+          description: 'Deixar o quarto arrumadinho para o dia!',
+          category: 'Organização',
+          icon: 'box',
+          starsReward: 5,
+          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+          frequency: 'daily',
+          requiresApproval: true,
+          status: 'active',
+          createdAt: now
+        },
+        {
+          id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId: 'all',
+          title: 'Momento de leitura ou dever de casa',
+          description: 'Ler uma historinha ou praticar tarefas escolares com foco!',
+          category: 'Estudos',
+          icon: 'book',
+          starsReward: 10,
+          daysOfWeek: [1, 2, 3, 4, 5],
+          frequency: 'daily',
+          requiresApproval: true,
+          status: 'active',
+          createdAt: now
+        }
+      );
+
+      // Recompensas combinadas em família
+      db.rewards.push(
+        {
+          id: `rew-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          authorizedChildId: 'all',
+          title: 'Sessão de Cinema em Família com Pipoca',
+          description: 'Escolher o filme da noite e curtir juntos com muita pipoca quentinha!',
+          costStars: 30,
+          icon: 'tv',
+          available: true,
+          redemptionsCount: 0,
+          createdAt: now
+        },
+        {
+          id: `rew-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          authorizedChildId: 'all',
+          title: 'Passeio no Parque ou Pracinha Favorita',
+          description: 'Uma tarde especial ao ar livre para correr e brincar bastante!',
+          costStars: 50,
+          icon: 'bike',
+          available: true,
+          redemptionsCount: 0,
+          createdAt: now
+        }
+      );
+
+      // Estrelas mágicas de boas-vindas
+      db.transactions.push({
+        id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+        familyId,
+        childId,
+        type: 'manual_adjustment',
+        amount: 10,
+        description: 'Estrelas mágicas de boas-vindas à Rotina Mágica!',
+        referenceId: 'welcome-seed',
         createdAt: now
       });
 
@@ -298,38 +406,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
-  try {
-    const result = await dbStore.transact((db) => {
-      let demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01');
-      if (!demoFamily) {
-        demoFamily = {
-          id: 'fam-oliveira-01',
-          familyName: 'Família Oliveira',
-          guardianName: 'Mariana Oliveira',
-          email: 'familia.oliveira@exemplo.com.br',
-          passwordHash: hashSecretSecure('Rotina123!'),
-          parentPinHash: hashSecretSecure('1234'),
-          parentPinAttempts: 0,
-          planTier: 'free',
-          stripeSubscriptionStatus: 'inactive',
-          createdAt: new Date().toISOString()
-        };
-        db.families.push(demoFamily);
-      }
-      const token = crypto.randomBytes(32).toString('hex');
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
-      db.sessions.push({ token, familyId: demoFamily.id, expiresAt });
-      return { token, familyId: demoFamily.id };
-    });
 
-    const snapshot = buildFamilySnapshot(result.familyId);
-    res.json({ token: result.token, snapshot });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erro ao iniciar sessão demonstrativa.';
-    res.status(500).json({ error: message });
-  }
-});
 
 app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const authHeader = req.headers.authorization || '';

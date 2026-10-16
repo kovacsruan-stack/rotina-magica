@@ -31,7 +31,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
       } else {
         setStripeNotice(
           res.error ||
-            'Em ambiente de demonstração, as transações reais do Stripe aguardam chaves de produção. O aplicativo permanece 100% utilizável!'
+            'As chaves de produção do Stripe ainda não foram configuradas no ambiente. No plano gratuito, seu uso permanece 100% ativo com todos os recursos essenciais!'
         );
       }
     } catch (err) {
@@ -61,7 +61,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 font-heading">
             {t('upgradeModalTitle')}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto text-balance">
             {t('upgradeModalSubtitle')}
           </p>
 
@@ -72,7 +72,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
                 key={cur}
                 type="button"
                 onClick={() => setCurrency(cur)}
-                className={`py-1 px-2.5 rounded-lg text-xs font-bold transition ${
+                className={`min-h-[36px] py-1 px-3 rounded-lg text-xs font-bold transition ${
                   currency === cur
                     ? 'bg-slate-800 text-white'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -83,26 +83,26 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             ))}
           </div>
 
-          {/* Billing cycle selector */}
-          <div className="mt-4 inline-flex rounded-2xl bg-slate-100 p-1">
+          {/* Billing cycle selector (Responsive stack on mobile, row on tablet) */}
+          <div className="mt-4 flex flex-col sm:flex-row w-full max-w-md mx-auto rounded-2xl bg-slate-100 p-1 gap-1">
             <button
               type="button"
               onClick={() => setCycle('monthly')}
-              className={`min-h-[40px] py-1.5 px-4 text-xs font-bold rounded-xl transition ${
+              className={`min-h-[42px] sm:min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center text-center ${
                 cycle === 'monthly' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              {t('monthlyCycle')} ({formatCurrencyPrice(currentPrices.monthly, currency)}/mês)
+              <span>{t('monthlyCycle')} ({formatCurrencyPrice(currentPrices.monthly, currency)}/mês)</span>
             </button>
             <button
               type="button"
               onClick={() => setCycle('yearly')}
-              className={`min-h-[40px] py-1.5 px-4 text-xs font-bold rounded-xl transition flex items-center gap-1.5 ${
+              className={`min-h-[42px] sm:min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-center ${
                 cycle === 'yearly' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <span>{t('yearlyCycle')} ({formatCurrencyPrice(currentPrices.yearly, currency)}/ano)</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 font-black uppercase">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 font-black uppercase shrink-0">
                 {t('offBadge')}
               </span>
             </button>

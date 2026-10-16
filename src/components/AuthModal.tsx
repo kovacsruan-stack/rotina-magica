@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Sparkles,
   ShieldCheck,
@@ -11,7 +11,9 @@ import {
   Users,
   Eye,
   EyeOff,
-  Globe
+  Globe,
+  Smile,
+  X
 } from 'lucide-react';
 import { api } from '../api.ts';
 import type { FamilySnapshot } from '../domain/types.ts';
@@ -19,13 +21,21 @@ import { useI18n, Language } from '../i18n/index.ts';
 import { LumiMascot } from './LumiMascot.tsx';
 
 interface AuthModalProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  initialMode?: 'login' | 'register' | 'forgot';
   onSuccess: (snapshot: FamilySnapshot) => void;
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
+export const AuthModal: React.FC<AuthModalProps> = ({
+  isOpen = true,
+  onClose,
+  initialMode = 'register',
+  onSuccess
+}) => {
   const { lang, changeLanguage, t } = useI18n();
 
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -36,31 +46,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [familyName, setFamilyName] = useState('');
   const [guardianName, setGuardianName] = useState('');
+  const [childName, setChildName] = useState('');
   const [parentPin, setParentPin] = useState('');
-  const [lgpdConsent, setLgpdConsent] = useState(false); // MUST be false initially
+  const [lgpdConsent, setLgpdConsent] = useState(false); // MUST be false initially per LGPD
 
   // Forgot password states
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    setMode(initialMode);
+    setError(null);
+    setSuccessMsg(null);
+  }, [initialMode, isOpen]);
+
+  if (!isOpen) return null;
+
   const toggleLanguage = () => {
     const nextLang: Language = lang === 'pt-BR' ? 'en-US' : 'pt-BR';
     changeLanguage(nextLang);
-  };
-
-  const handleDemoLogin = async () => {
-    if (loading) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.demoSession();
-      onSuccess(res.snapshot);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Falha ao entrar como visitante.');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -100,6 +105,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
       const res = await api.register({
         familyName,
         guardianName,
+        childName: childName.trim() || undefined,
         email,
         password,
         parentPin: parentPin.trim(),
@@ -152,10 +158,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-amber-50 via-slate-50 to-sky-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-xl border border-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
+      <div className="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border border-slate-100 my-auto">
+        {/* Close Button */}
+        {onClose && (
+          <button
+            onClick={onClose}
+            aria-label="Fechar"
+            className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center z-10"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        )}
+
         {/* Top Header with Language Switcher */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between mb-4 pr-10">
           <div className="flex items-center gap-2">
             <LumiMascot expression="happy" size="sm" />
             <span className="font-extrabold text-slate-800 text-sm font-heading">
@@ -166,64 +183,44 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
           <button
             type="button"
             onClick={toggleLanguage}
-            className="px-2.5 py-1 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 min-h-[36px]"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 min-h-[40px]"
           >
             <Globe className="h-3.5 w-3.5" />
-            <span>{lang === 'pt-BR' ? 'Português' : 'English'}</span>
+            <span>{lang === 'pt-BR' ? 'PT' : 'EN'}</span>
           </button>
         </div>
 
         {/* Brand & Purpose Title */}
-        <div className="text-center mb-6">
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight font-heading">
-            {t('loginTitle')}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-            {t('loginSubtitle')}
+        <div className="text-center mb-5">
+          <h2 className="text-2xl font-black text-slate-800 tracking-tight font-heading">
+            {mode === 'register' ? t('tabRegister') : t('loginTitle')}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto text-balance">
+            {mode === 'register'
+              ? 'Comece gratuitamente com 1 perfil infantil e até 10 missões ativas!'
+              : t('loginSubtitle')}
           </p>
-        </div>
-
-        {/* Single Highlighted Demo Access Action */}
-        <div className="mb-6">
-          <button
-            type="button"
-            onClick={handleDemoLogin}
-            disabled={loading}
-            className="w-full min-h-[48px] py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs sm:text-sm shadow-md hover:from-amber-600 hover:to-orange-600 active:scale-98 transition flex items-center justify-center gap-2 disabled:opacity-50"
-          >
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span>{t('demoBtn')}</span>
-          </button>
-
-          {/* Clean Single-line Divider */}
-          <div className="relative my-4 flex items-center justify-center">
-            <div className="border-t border-slate-200 w-full" />
-            <span className="bg-white px-3 text-[11px] uppercase tracking-wider text-slate-400 font-bold whitespace-nowrap">
-              {t('orUseAccount')}
-            </span>
-            <div className="border-t border-slate-200 w-full" />
-          </div>
         </div>
 
         {/* Navigation tabs */}
         <div className="flex rounded-2xl bg-slate-100 p-1 mb-5">
           <button
             type="button"
+            onClick={() => { setMode('register'); setError(null); setSuccessMsg(null); }}
+            className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-xl transition flex items-center justify-center text-center ${
+              mode === 'register' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {t('tabRegister')} (Grátis)
+          </button>
+          <button
+            type="button"
             onClick={() => { setMode('login'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl transition ${
+            className={`flex-1 min-h-[44px] py-2 text-xs font-bold rounded-xl transition flex items-center justify-center text-center ${
               mode === 'login' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             {t('tabLogin')}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setMode('register'); setError(null); setSuccessMsg(null); }}
-            className={`flex-1 min-h-[40px] py-2 text-xs font-bold rounded-xl transition ${
-              mode === 'register' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            {t('tabRegister')}
           </button>
         </div>
 
@@ -340,6 +337,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({ onSuccess }) => {
                   className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                Nome do Primeiro Filho(a) (opcional)
+              </label>
+              <div className="relative">
+                <Smile className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Ex: Arthur, Sofia, Lucas..."
+                  value={childName}
+                  onChange={(e) => setChildName(e.target.value)}
+                  className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
+                />
+              </div>
+              <p className="mt-1 text-[11px] text-slate-400">
+                Criaremos missões diárias prontas para começar a rotina mágica!
+              </p>
             </div>
 
             <div>

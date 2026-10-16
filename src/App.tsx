@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api, getStoredToken } from './api.ts';
 import type { ChildProfile, FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
+import { LandingPage } from './components/LandingPage.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { KidView } from './components/KidView.tsx';
 import { GuardianView } from './components/GuardianView.tsx';
@@ -18,6 +19,8 @@ export const App: React.FC = () => {
   // Modals
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
 
   useEffect(() => {
     const init = async () => {
@@ -45,6 +48,7 @@ export const App: React.FC = () => {
 
   const handleAuthSuccess = (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
+    setIsAuthModalOpen(false);
     setMode('kid');
     if (newSnapshot.children.length > 0) {
       setActiveChildId(newSnapshot.children[0].id);
@@ -85,7 +89,22 @@ export const App: React.FC = () => {
   }
 
   if (!snapshot) {
-    return <AuthModal onSuccess={handleAuthSuccess} />;
+    return (
+      <>
+        <LandingPage
+          onOpenAuth={(targetMode) => {
+            setAuthModalMode(targetMode);
+            setIsAuthModalOpen(true);
+          }}
+        />
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          initialMode={authModalMode}
+          onClose={() => setIsAuthModalOpen(false)}
+          onSuccess={handleAuthSuccess}
+        />
+      </>
+    );
   }
 
   const activeChild =

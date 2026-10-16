@@ -64,6 +64,7 @@ export const api = {
   async register(params: {
     familyName: string;
     guardianName: string;
+    childName?: string;
     email: string;
     password: string;
     parentPin: string;
@@ -78,13 +79,7 @@ export const api = {
     return data;
   },
 
-  async demoSession(): Promise<{ token: string; snapshot: FamilySnapshot }> {
-    const data = await request<{ token: string; snapshot: FamilySnapshot }>('/api/auth/demo-session', {
-      method: 'POST'
-    });
-    setStoredToken(data.token);
-    return data;
-  },
+
 
   async logout(): Promise<void> {
     try {

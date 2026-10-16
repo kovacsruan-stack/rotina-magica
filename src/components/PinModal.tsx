@@ -128,7 +128,7 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
         </div>
 
         <p className="mt-4 text-xs text-slate-400">
-          {t('demoPinHint')}
+          {t('pinModalHelp')}
         </p>
       </div>
     </div>

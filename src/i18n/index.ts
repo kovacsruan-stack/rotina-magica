@@ -127,7 +127,7 @@ export const translations = {
     parentAccessTitle: 'Acesso Parental',
     parentAccessSubtitle: 'Digite seu PIN de 4 dígitos para gerenciar configurações e aprovações.',
     clearDigit: 'Apagar',
-    demoPinHint: 'Dica de demonstração: o PIN inicial é 1234',
+    pinModalHelp: 'Digite o PIN de 4 dígitos configurado pelo responsável.',
 
     // Upgrade Modal
     upgradeModalTitle: 'Evolua para o Plano Família Premium',
@@ -268,7 +268,7 @@ export const translations = {
     parentAccessTitle: 'Parental Access',
     parentAccessSubtitle: 'Enter your 4-digit PIN to manage settings and approvals.',
     clearDigit: 'Clear',
-    demoPinHint: 'Demo hint: the initial PIN is 1234',
+    pinModalHelp: 'Enter the 4-digit PIN configured by the guardian.',
 
     // Upgrade Modal
     upgradeModalTitle: 'Upgrade to Family Premium Plan',
