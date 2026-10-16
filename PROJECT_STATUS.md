@@ -6,7 +6,7 @@
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
 - Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build, mas não valida commits posteriores. As execuções recentes #38894398529 (HEAD `66f7f4deac2d15384cfb61c618a92f52e5a9150c`) e #38895564954 (HEAD `3fc2c73b9665950ed2c0d46c02c14473b81c1cc5`) falharam antes de iniciar etapas: o job `validate` veio com `runner_id: 0` e `steps: []`. O endpoint de logs retorna `BlobNotFound`; portanto, não há evidência de que a falha tenha ocorrido em testes ou build, nem resultado verde para o HEAD atual.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso, mas não valida commits posteriores. As execuções recentes, incluindo #38896229735 (HEAD `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`, tentativa 2), falharam antes de iniciar etapas: o job `validate` veio com `runner_id: 0` e `steps: []`; os logs retornam `BlobNotFound`. O rerun foi solicitado e falhou da mesma forma. Isso indica um bloqueio de execução/runner no GitHub Actions; a causa operacional exata não está disponível e não deve ser confundida com um resultado de teste de código.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
 ## Internacionalização
@@ -79,8 +79,13 @@
 - A CI do HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56` falhou (run #38894274737); o download dos logs retornou 404/`BlobNotFound`, impedindo identificar a etapa exata. A branch continua não pronta para produção.
 
 
-## Atualização técnica — 16/10/2026
+## Atualização técnica — 16/10/2026 (validação local)
 
-- HEAD verificado da branch: `3fc2c73b9665950ed2c0d46c02c14473b81c1cc5` (commit `Harden Stripe checkout readiness and webhook body capture`).
-- CI #38895564954 falhou em 3 segundos com `runner_id: 0` e nenhuma etapa reportada; os logs não estão disponíveis (`BlobNotFound`). Isso sugere falha antes da execução do job, mas a causa operacional exata não pôde ser confirmada. Não interpretar como teste de código aprovado ou reprovado.
-- Não foram executados testes de checkout/webhook com Stripe Sandbox nesta sessão. Nenhuma chave live foi habilitada e nenhuma cobrança real foi realizada.
+- HEAD de código validado: `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`.
+- Corrigida uma expressão regular malformada na normalização de `APP_URL`, que impedia a análise TypeScript do servidor.
+- Corrigido `src/domain/security.ts`: havia um trecho de verificação de segredo legado truncado e um bloco duplicado de utilitários, causando erros de sintaxe e declarações duplicadas. A verificação scrypt moderna, o hash legado com salt fixo e a compatibilidade legada em texto puro agora têm caminhos distintos e comparação de bytes em tempo constante.
+- Stripe: o corpo bruto é retido apenas para `/api/billing/webhook`; checkout não inicia quando falta `STRIPE_WEBHOOK_SECRET`; URLs de retorno são validadas contra a origem configurada e HTTPS em produção; redirecionamento do frontend aceita apenas `https://checkout.stripe.com`; eventos antigos são filtrados por timestamp para reduzir regressões de estado.
+- Adicionado `package-lock.json` e CI atualizado para `npm ci`. O script de testes inclui os testes de billing.
+- Validação executada no ambiente de trabalho com Node.js 25.9.0 e dependências instaladas por `npm ci --no-audit --no-fund`: `npm test` passou com 35/35 testes; `npm run lint` passou; `npm run build` passou. O build emite apenas o aviso conhecido de uso de `__dirname` na configuração Vite.
+- GitHub Actions permanece bloqueado: a tentativa de rerun #38896229735 terminou em falha com `runner_id: 0` e `steps: []`; não foi possível executar os comandos no runner do GitHub. A validação local não substitui a CI oficial.
+- Nenhuma chave Stripe live foi habilitada. Checkout/webhook real em sandbox, persistência PostgreSQL/Supabase, testes de integração da API, isolamento completo entre famílias, Resend real, backup/restauração e homologação LGPD/UX continuam pendentes.
