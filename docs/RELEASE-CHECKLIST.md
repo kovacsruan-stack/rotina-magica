@@ -107,3 +107,5 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que a falha ao cancelar uma assinatura Stripe preserva todos os dados familiares.
 
 - [ ] Confirmar que status local `inactive` com ID Stripe persistido exige cancelamento antes da exclusão; status sem ID não deve tentar cancelar assinatura desconhecida.
+
+- [ ] Executar a suíte `src/domain/migration-validation.test.ts` e confirmar que cada snapshot inconsistente é rejeitado sem iniciar a transação de importação.
