@@ -313,3 +313,44 @@ test('migrateExistingUsersPin converte PINs legados para hash scrypt seguro e pr
   assert.equal(secondRun.migratedCount, 0, 'Segunda execução da migração deve ser estritamente idempotente');
 });
 
+
+
+test('PIN ausente nunca recebe valor padrão conhecido e exige redefinição autenticada', async () => {
+  const { migrateExistingUsersPin } = await import('../../server/store.ts');
+  const db: any = {
+    families: [{
+      id: 'fam-no-pin',
+      familyName: 'Família sem PIN',
+      guardianName: 'Responsável',
+      email: 'sem-pin@example.com',
+      passwordHash: hashSecretSecure('Senha123!'),
+      createdAt: new Date().toISOString()
+    }],
+    children: [],
+    missions: [],
+    completions: [],
+    transactions: [],
+    rewards: [],
+    redemptions: [],
+    sessions: [],
+    passwordResetTokens: []
+  };
+
+  const result = migrateExistingUsersPin(db);
+  assert.equal(result.migratedCount, 1);
+  assert.equal(db.families[0].parentPinResetRequired, true);
+  assert.equal(db.families[0].parentPinHash.startsWith('scrypt$'), true);
+  assert.equal(verifySecret('0000', db.families[0].parentPinHash), false);
+  assert.equal(migrateExistingUsersPin(db).migratedCount, 0);
+});
+
+test('createEmptyDatabase não provisiona famílias ou dados de demonstração', async () => {
+  const { createEmptyDatabase } = await import('../../server/store.ts');
+  const db = createEmptyDatabase();
+  for (const key of [
+    'families', 'children', 'missions', 'completions', 'transactions',
+    'rewards', 'redemptions', 'sessions', 'passwordResetTokens'
+  ] as const) {
+    assert.deepEqual(db[key], [], `A coleção ${key} deve iniciar vazia`);
+  }
+});
