@@ -84,3 +84,10 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - GitHub Actions foi observado falhando antes de iniciar os steps, com `runner_id: 0` e sem logs. A causa não foi determinada; não é evidência de teste aprovado nem prova de falha do código.
 - Nesta sessão não foi possível executar `npm run lint`, `npm test` ou `npm run build` em um ambiente local.
 - A prontidão para lançamento só deve ser recalculada após resultados reproduzíveis e homologação end-to-end.
+
+
+### Recompensas e portabilidade
+- [ ] Confirmar que recompensas esgotadas aparecem desabilitadas na loja infantil e que o servidor rejeita tentativas diretas.
+- [ ] Confirmar que perfis arquivados não podem concluir missões nem solicitar resgates.
+- [ ] Validar que quantidades fracionárias de estrelas/custos e ícones muito longos são rejeitados/normalizados.
+- [ ] Verificar exportação de portabilidade com responsáveis ativos/inativos e confirmar que hashes, PIN, sessões, tokens e identificadores Stripe não são exportados.
