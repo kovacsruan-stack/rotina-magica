@@ -92,3 +92,6 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Regras de cabeçalho geográfico e seleção BRL/EUR/USD extraídas para `src/domain/region.ts`, com testes para proxy não confiável, valores malformados e fallback de moeda. A suíte está listada em `npm test`, mas continua sem execução confirmada.
 
 - Webhooks de assinatura guardam o timestamp do último evento aplicado e ignoram eventos antigos ou vinculados a uma assinatura anterior, para reduzir downgrades por entrega fora de ordem. A confirmação do checkout consulta o Stripe diretamente e persiste os IDs da assinatura/cliente para que o portal fique disponível mesmo antes da chegada do webhook. Homologação de eventos fora de ordem continua pendente.
+
+- A moeda regional também reconhece os microestados europeus (Andorra, Mónaco, San Marino e Vaticano) que usam oficialmente o euro; testes cobrem esses códigos além da adoção búlgara de 2026.
+- O endpoint de configurações agora impede responsáveis convidados de alterar o nome/identidade da família ou o PIN parental; essas alterações ficam reservadas ao titular.
