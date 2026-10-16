@@ -256,7 +256,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
           !isMissionScheduledForToday(mission, now)
         ) continue;
 
-        const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.exec(mission.scheduledTime);
+        const match = /^(?:([01]\d|2[0-3])):([0-5]\d)$/.exec(mission.scheduledTime);
         if (!match) continue;
         const scheduledMinute = Number(match[1]) * 60 + Number(match[2]);
         const localContext = getMissionLocalContext(mission, now);
