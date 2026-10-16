@@ -22,6 +22,8 @@ npm run dev
 
 O servidor de desenvolvimento inicia na porta 3000 por padrão. Configure as variáveis em `.env` conforme o ambiente. Nunca adicione segredos reais ou bancos de dados locais ao Git.
 
+A demonstração compartilhada fica desativada por padrão. Para habilitá-la apenas em desenvolvimento local, configure **ambas** as variáveis `ENABLE_DEMO_MODE=true` e `VITE_ENABLE_DEMO=true`; não habilite isso em produção. Em ambiente sem banco existente, o backend inicia com coleções vazias, exceto quando a demonstração foi explicitamente habilitada no modo development.
+
 ## Persistência e produção
 
 O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Esse arquivo é local, não deve ser versionado e não substitui banco persistente gerenciado para produção. `db/schema.sql` e `db/RLS_SECURITY_ARCHITECTURE.md` são materiais de arquitetura; a integração de runtime com PostgreSQL/Supabase e os testes de RLS precisam ser validados separadamente antes do uso comercial.
@@ -31,7 +33,7 @@ O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Es
 - Gratuito: até 1 perfil infantil ativo e 10 missões ativas.
 - Família Premium: R$ 14,90/mês ou R$ 119,90/ano.
 
-A cobrança Stripe e o envio real de recuperação por e-mail dependem de configuração e validação das integrações no ambiente de produção.
+A cobrança Stripe e o webhook permanecem desativados até a implementação completa da integração real. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
 
 ## Repositório
 
