@@ -30,7 +30,7 @@
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
 - Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings. Durante esta revisão, corrigido também o escape da expressão regular no validador de datas para que reconheça dígitos corretamente; a CI do commit de correção ainda precisa confirmar os testes.
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
-- Workflow CI cobre testes de domínio/segurança, TypeScript e build; agora também é disparado por push na branch de trabalho, além da `main`, para facilitar a validação de alterações antes do merge.
+- Workflow CI cobre auditoria de dependências, testes de domínio/segurança, TypeScript e build, mas está configurado apenas para execução manual (`workflow_dispatch`) enquanto não há orçamento disponível para Actions. Nenhuma execução nova deve ser presumida a partir de commits ou atualizações da PR.
 - `verifySecret` compara o tamanho real em bytes UTF-8 no caminho de compatibilidade com segredos legados antes de chamar `timingSafeEqual`, evitando exceção quando duas strings têm o mesmo número de caracteres, mas comprimentos em bytes diferentes. Foi adicionado teste de regressão para esse caso.
 - `sanitizeText` normaliza limites de tamanho inválidos e negativos para impedir comportamento inesperado ao limitar entradas; foram adicionados testes para limite negativo e `NaN`.
 - `calculateChildStarBalance` ignora valores de transação não finitos (`NaN`/`Infinity`) para que dados numéricos corrompidos não contaminem o saldo; foi adicionado teste de regressão. Isso é uma defesa de domínio e não substitui validação de integridade na persistência.
@@ -38,12 +38,12 @@
 
 ## Evidência de validação
 
-- Em `feature/regional-pricing-language`, o workflow de CI foi ajustado para remover gatilhos de push duplicados. O workflow continua executando `npm ci`, testes, TypeScript e build; não foi possível confirmar uma execução nova para os commits mais recentes nesta revisão.
+- Em `feature/regional-pricing-language`, o workflow de CI está configurado somente para disparo manual (`workflow_dispatch`) para evitar consumo automático de GitHub Actions. O workflow contém `npm ci`, auditoria de dependências, testes, TypeScript e build, mas esses comandos não foram executados nesta rodada.
 
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
 - A verificação de hashes scrypt rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; há testes para hash excessivamente longo, caracteres inválidos, chave derivada truncada e comparação UTF-8 legada. A CI dos commits recentes ainda precisa confirmar todos os testes.
 
-- GitHub Actions CI #38830607601: sucesso no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; instalação, testes, tipagem e build finalizaram com sucesso. Commits posteriores aguardam validação.
+- Há um registro histórico de CI bem-sucedida no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; ele não valida o HEAD atual `d9a74a773833137e047e9f3d98a502cc6fcb39e0` nem as alterações posteriores. O HEAD atual segue sem validação executável confirmada.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
 
 ## Bloqueios críticos para produção
@@ -59,7 +59,7 @@
 
 ## Próxima sequência técnica
 
-1. Criar lockfile e trocar CI para instalação reproduzível.
+1. Com orçamento de Actions disponível, executar manualmente a CI no commit candidato e registrar os resultados; confirmar que o lockfile está sincronizado com `package.json`.
 2. Substituir o JSON store por PostgreSQL gerenciado com migrações e transações; manter exportação/backup e plano de migração de dados.
 3. Adicionar testes de API com duas famílias, sessões expiradas, autorização por recurso, resgate de recompensas concorrente e repetição de requisições.
 4. Configurar catálogo/Prices no Stripe Sandbox, credenciais de teste e endpoint de webhook; validar checkout, renovação, falha de pagamento, cancelamento e eventos duplicados.
