@@ -122,3 +122,7 @@ Esses endpoints não substituem alertas de disponibilidade, métricas de banco, 
 ### Ordenação de eventos Stripe
 
 Os webhooks têm deduplicação por ID e mantêm um timestamp por família para ignorar eventos assinados entregues fora de ordem. A confirmação do checkout consulta o Stripe diretamente e grava os IDs da assinatura e do cliente. Ainda é obrigatório testar eventos repetidos e fora de ordem em sandbox antes de usar chaves live.
+
+## Checklist de lançamento
+
+Consulte [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) para os critérios de homologação de contas e isolamento, missões, livro-razão de estrelas, Stripe em modo de teste, migração PostgreSQL, PWA e operação. Os itens só devem ser marcados após evidência reproduzível.
