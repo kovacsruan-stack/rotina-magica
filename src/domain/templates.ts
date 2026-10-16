@@ -188,3 +188,93 @@ export const REWARD_TEMPLATES: RewardTemplate[] = [
     costStars: 35
   }
 ];
+
+
+export type RoutinePackId =
+  | 'morning-ages-3-5'
+  | 'morning-ages-6-8'
+  | 'after-school-ages-6-8'
+  | 'after-school-ages-9-12'
+  | 'evening-family'
+  | 'weekend-family';
+
+export interface RoutinePack {
+  id: RoutinePackId;
+  title: string;
+  titleEn: string;
+  description: string;
+  descriptionEn: string;
+  ageLabel: string;
+  ageLabelEn: string;
+  period: 'morning' | 'after-school' | 'evening' | 'weekend';
+  missionTemplateIds: string[];
+}
+
+export const ROUTINE_PACKS: RoutinePack[] = [
+  {
+    id: 'morning-ages-3-5',
+    title: 'Manhã tranquila • 3 a 5 anos',
+    titleEn: 'Gentle morning • ages 3–5',
+    description: 'Uma rotina curta, com passos simples e acompanhamento dos responsáveis.',
+    descriptionEn: 'A short routine with simple steps and parent guidance.',
+    ageLabel: '3 a 5 anos',
+    ageLabelEn: 'Ages 3–5',
+    period: 'morning',
+    missionTemplateIds: ['morning-hygiene', 'make-the-bed', 'drink-water']
+  },
+  {
+    id: 'morning-ages-6-8',
+    title: 'Começo do dia • 6 a 8 anos',
+    titleEn: 'Start the day • ages 6–8',
+    description: 'Higiene, organização e um lembrete de hidratação para começar bem.',
+    descriptionEn: 'Hygiene, organization and a hydration reminder to start the day well.',
+    ageLabel: '6 a 8 anos',
+    ageLabelEn: 'Ages 6–8',
+    period: 'morning',
+    missionTemplateIds: ['morning-hygiene', 'make-the-bed', 'drink-water']
+  },
+  {
+    id: 'after-school-ages-6-8',
+    title: 'Depois da escola • 6 a 8 anos',
+    titleEn: 'After school • ages 6–8',
+    description: 'Um bloco simples para estudar, guardar os brinquedos e se movimentar.',
+    descriptionEn: 'A simple block for homework, putting toys away and moving around.',
+    ageLabel: '6 a 8 anos',
+    ageLabelEn: 'Ages 6–8',
+    period: 'after-school',
+    missionTemplateIds: ['homework', 'put-away-toys', 'family-movement']
+  },
+  {
+    id: 'after-school-ages-9-12',
+    title: 'Autonomia depois da escola • 9 a 12 anos',
+    titleEn: 'After-school independence • ages 9–12',
+    description: 'Estudos, atividade física e leitura com mais autonomia.',
+    descriptionEn: 'Study, physical activity and reading with more independence.',
+    ageLabel: '9 a 12 anos',
+    ageLabelEn: 'Ages 9–12',
+    period: 'after-school',
+    missionTemplateIds: ['homework', 'family-movement', 'read-together']
+  },
+  {
+    id: 'evening-family',
+    title: 'Noite tranquila • todas as idades',
+    titleEn: 'A calm evening • all ages',
+    description: 'Organizar o ambiente, desacelerar com uma história e cuidar da higiene bucal.',
+    descriptionEn: 'Tidy up, wind down with a story and complete bedtime hygiene.',
+    ageLabel: 'Todas as idades',
+    ageLabelEn: 'All ages',
+    period: 'evening',
+    missionTemplateIds: ['put-away-toys', 'read-together', 'evening-hygiene']
+  },
+  {
+    id: 'weekend-family',
+    title: 'Fim de semana em família',
+    titleEn: 'Family weekend',
+    description: 'Hidratação, movimento e pequenos momentos de leitura sem horários rígidos.',
+    descriptionEn: 'Hydration, movement and short reading moments without a rigid schedule.',
+    ageLabel: 'Todas as idades',
+    ageLabelEn: 'All ages',
+    period: 'weekend',
+    missionTemplateIds: ['drink-water', 'family-movement', 'read-together']
+  }
+];
