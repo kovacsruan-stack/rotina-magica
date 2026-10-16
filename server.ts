@@ -2930,6 +2930,9 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
             family.planTier = 'free';
             family.stripeSubscriptionStatus = 'inactive';
             family.stripePastDueSince = undefined;
+            if (isStripeSubscriptionTerminalStatus(status)) {
+              family.stripeSubscriptionId = undefined;
+            }
           }
         }
       }
