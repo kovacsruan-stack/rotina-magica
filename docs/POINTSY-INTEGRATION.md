@@ -136,3 +136,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - O acesso ao `localStorage` usado para a sessão foi protegido contra exceções do navegador: leitura bloqueada não derruba a inicialização, a remoção durante logout não interrompe a limpeza do estado e falhas ao persistir um novo token retornam uma mensagem acionável. A validação manual em navegadores com storage bloqueado continua pendente.
 
 - A regra monotônica de versão do snapshot foi extraída para `src/domain/persistence.ts` e coberta por teste unitário; refreshes e commits usam a mesma regra.
+
+- A preferência de idioma também é resiliente a falhas de `localStorage`: o app continua com o idioma do navegador e mantém a mudança em memória mesmo quando não pode persistir a escolha. A detecção regional opcional não falha se a leitura de storage estiver bloqueada.
