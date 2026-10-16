@@ -29,6 +29,22 @@ export interface DatabaseState {
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
 
+/** Estado realmente vazio para produção: nunca provisionar contas ou dados de demonstração. */
+export function createEmptyDatabase(): DatabaseState {
+  return {
+    families: [],
+    children: [],
+    missions: [],
+    completions: [],
+    transactions: [],
+    rewards: [],
+    redemptions: [],
+    sessions: [],
+    passwordResetTokens: []
+  };
+}
+
+
 function getTodayDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -443,8 +459,11 @@ export function migrateExistingUsersPin(db: DatabaseState): MigrationResult {
 
     // 3. Se parentPinHash estiver ausente ou vazio
     if (!family.parentPinHash || typeof family.parentPinHash !== 'string' || family.parentPinHash.trim() === '') {
-      family.parentPinHash = hashSecretSecure('0000');
-      details.push(`Família ${family.id}: PIN ausente inicializado com hash scrypt seguro.`);
+      // Nunca usar PIN padrão conhecido. O PIN aleatório força uma recuperação
+      // controlada em vez de conceder acesso parental com 0000.
+      const temporaryUnknownPin = String(crypto.randomInt(0, 10_000)).padStart(4, '0');
+      family.parentPinHash = hashSecretSecure(temporaryUnknownPin);
+      details.push(`Família ${family.id}: PIN ausente substituído por um PIN aleatório não divulgado; acesso parental deve ser recuperado pelo fluxo administrativo.`);
       changed = true;
     }
 
@@ -471,19 +490,24 @@ class PersistentStore {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
     if (fs.existsSync(DB_FILE)) {
+      // Falha fechada: nunca sobrescrever automaticamente um banco ilegível,
+      // pois isso poderia destruir dados reais de famílias.
+      const raw = fs.readFileSync(DB_FILE, 'utf-8');
       try {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
         this.state = JSON.parse(raw) as DatabaseState;
-        const migration = migrateExistingUsersPin(this.state);
-        if (migration.migratedCount > 0) {
-          this.flushToDisk();
-        }
       } catch {
-        this.state = createInitialDatabase();
+        throw new Error(
+          'O arquivo de dados do Rotina Mágica está inválido. Inicialização interrompida para preservar os dados; restaure um backup válido.'
+        );
+      }
+      const migration = migrateExistingUsersPin(this.state);
+      if (migration.migratedCount > 0) {
         this.flushToDisk();
       }
     } else {
-      this.state = createInitialDatabase();
+      this.state = process.env.NODE_ENV === 'production'
+        ? createEmptyDatabase()
+        : createInitialDatabase();
       this.flushToDisk();
     }
   }
