@@ -1340,11 +1340,15 @@ app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Resp
     return {
       exportMetadata: {
         appName: 'Rotina Mágica',
+        schemaVersion: 1,
         exportDate: new Date().toISOString(),
         compliance: 'LGPD (Lei Geral de Proteção de Dados - Lei nº 13.709/2018, Art. 18 - Portabilidade)',
         childDataProtection: 'Dados restritos exclusivamente ao responsável legal autenticado (Art. 14 da LGPD)'
       },
       family: safeFamily,
+      familyMembers: db.familyMembers
+        .filter((member) => member.familyId === familyId && member.status === 'active')
+        .map(({ passwordHash: _passwordHash, ...member }) => member),
       children: db.children.filter((c) => c.familyId === familyId),
       missions: db.missions.filter((m) => m.familyId === familyId),
       completions: db.completions.filter((c) => c.familyId === familyId),
