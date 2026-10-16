@@ -178,7 +178,7 @@ export function AuthAndLanding({
               <h1 className="text-3xl md:text-5xl font-bold text-slate-900 font-display leading-tight">
                 Transforme os hábitos diários das crianças em conquistas cheias de estrelas.
               </h1>
-              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">{
+              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
                 {isEnglish ? "With Rotina Mágica, parents organize schedules, missions and rewards in a PIN-protected dashboard while children enjoy a positive journey without distractions or punishment." : "Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo protegido por PIN, enquanto as crianças vivenciam uma jornada positiva, sem distrações ou punições."}
               </p>
 
@@ -246,7 +246,7 @@ export function AuthAndLanding({
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
-                >{
+                >
                   {isEnglish ? "Log In" : "Entrar"}
                 </button>
                 <button
