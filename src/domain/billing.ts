@@ -102,3 +102,20 @@ export function checkFamilyDeletionBillingState(
     requiresCancellation: Boolean(subscriptionId?.trim() && !terminalStatuses.has(normalizedStatus))
   };
 }
+
+
+export type CheckoutSubscriptionBlockReason = 'active' | 'past_due' | 'pending';
+
+/**
+ * Do not create a second subscription while a previously created Stripe subscription ID
+ * remains attached to the family, even if its webhook status is not yet reconciled.
+ */
+export function getCheckoutSubscriptionBlockReason(
+  status: string | undefined,
+  subscriptionId: string | undefined
+): CheckoutSubscriptionBlockReason | undefined {
+  if (!subscriptionId?.trim()) return undefined;
+  if (status === 'active') return 'active';
+  if (status === 'past_due') return 'past_due';
+  return 'pending';
+}
