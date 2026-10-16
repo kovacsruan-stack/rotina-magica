@@ -136,8 +136,12 @@
     overscroll-behavior-x: contain;
     gap: .5rem;
     padding: .75rem 0 .25rem;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"]::-webkit-scrollbar {
+    display: none;
   }
 
   .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
