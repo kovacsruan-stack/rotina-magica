@@ -2871,6 +2871,35 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
   }
 });
 
+// Normalize JSON parser/body-size failures to a safe API response without leaking stack traces or request data.
+app.use((error: unknown, req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  const details = error && typeof error === 'object'
+    ? error as { status?: unknown; statusCode?: unknown }
+    : {};
+  const candidateStatus = typeof details.statusCode === 'number'
+    ? details.statusCode
+    : details.status;
+  const status = candidateStatus === 413 ? 413 : candidateStatus === 400 ? 400 : 500;
+  const message = status === 413
+    ? 'O corpo da requisição excede o limite permitido.'
+    : status === 400
+      ? 'O corpo JSON da requisição é inválido.'
+      : 'Ocorreu um erro interno. Tente novamente.';
+
+  console.warn(JSON.stringify({
+    event: 'http_error',
+    requestId: res.getHeader('X-Request-ID') || null,
+    path: req.path,
+    statusCode: status
+  }));
+  res.status(status).json({ error: message });
+});
+
 // ============================================================================
 // INICIALIZAÇÃO DO SERVIDOR EXPRESS + VITE
 // ============================================================================
