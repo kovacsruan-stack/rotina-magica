@@ -27,6 +27,8 @@ import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
 import {
   calculateChildStarBalance,
+  isValidBirthDate,
+  isValidDaysOfWeek,
   canActivateChildProfile,
   canActivateMission,
   evaluateRedemptionTransition,
@@ -61,13 +63,6 @@ if (configuredTrustProxyHops) {
     throw new Error('TRUST_PROXY_HOPS deve ser um inteiro entre 0 e 5.');
   }
   app.set('trust proxy', trustProxyHops);
-}
-
-function isValidBirthDate(value: unknown): value is string {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
-  return value <= new Date().toISOString().slice(0, 10);
 }
 
 // Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
@@ -1432,13 +1427,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
-    if (
-      !Array.isArray(daysOfWeek) ||
-      daysOfWeek.length < 1 ||
-      daysOfWeek.length > 7 ||
-      !daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
-      new Set(daysOfWeek).size !== daysOfWeek.length
-    ) {
+    if (!isValidDaysOfWeek(daysOfWeek)) {
       res.status(400).json({ error: 'Selecione entre 1 e 7 dias únicos e válidos para a missão.' });
       return;
     }
@@ -1764,13 +1753,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.starsReward = Math.round(stars);
       }
       if (updates.daysOfWeek !== undefined) {
-        if (
-          !Array.isArray(updates.daysOfWeek) ||
-          updates.daysOfWeek.length < 1 ||
-          updates.daysOfWeek.length > 7 ||
-          !updates.daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
-          new Set(updates.daysOfWeek).size !== updates.daysOfWeek.length
-        ) {
+        if (!isValidDaysOfWeek(updates.daysOfWeek)) {
           throw new Error('Selecione entre 1 e 7 dias únicos e válidos para a missão.');
         }
         mission.daysOfWeek = [...updates.daysOfWeek];
