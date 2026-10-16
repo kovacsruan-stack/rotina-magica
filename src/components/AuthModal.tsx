@@ -25,6 +25,7 @@ interface AuthModalProps {
   onClose?: () => void;
   initialMode?: 'login' | 'register' | 'forgot';
   initialResetToken?: string | null;
+  onResetComplete?: () => void;
   onSuccess: (snapshot: FamilySnapshot) => void;
 }
 
@@ -33,6 +34,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   initialMode = 'register',
   initialResetToken = null,
+  onResetComplete,
   onSuccess
 }) => {
   const { lang, changeLanguage, t } = useI18n();
@@ -154,9 +156,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await api.resetPassword(resetToken, newPassword);
       setSuccessMsg(res.message);
+      setResetToken('');
+      setNewPassword('');
       setMode('login');
       setPassword('');
       setDevTokenNotice(null);
+      onResetComplete?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar nova senha.');
     } finally {
