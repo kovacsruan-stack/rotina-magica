@@ -1689,8 +1689,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         title: safeTitle,
         description: safeDescription,
         category: validCategory,
-        icon: icon || 'sparkles',
-        starsReward: Math.round(stars),
+        icon: sanitizeText(icon || 'sparkles', 16) || 'sparkles',
+        starsReward: stars,
         daysOfWeek,
         scheduledTime: normalizedScheduledTime,
         timeZone: requestedTimeZone,
@@ -1951,7 +1951,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.category = updates.category;
       }
       if (typeof updates.icon === 'string') {
-        mission.icon = updates.icon;
+        mission.icon = sanitizeText(updates.icon, 16) || 'sparkles';
       }
       if (updates.starsReward !== undefined) {
         const stars = Number(updates.starsReward);
@@ -2209,8 +2209,8 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
         authorizedChildId: normalizedAuthorizedChildId,
         title: safeTitle,
         description: safeDescription,
-        icon: icon || 'gift',
-        costStars: Math.round(cost),
+        icon: sanitizeText(icon || '🎁', 16) || '🎁',
+        costStars: cost,
         available: true,
         redemptionLimit: redemptionLimitCheck.redemptionLimit,
         redemptionsCount: 0,
@@ -2248,7 +2248,7 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
         reward.description = sanitizeText(updates.description, 400);
       }
       if (typeof updates.icon === 'string') {
-        reward.icon = updates.icon;
+        reward.icon = sanitizeText(updates.icon, 16) || '🎁';
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
