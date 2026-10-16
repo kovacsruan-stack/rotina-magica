@@ -10,9 +10,16 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 
 ## O que foi integrado nesta branch
 
-- Reforçado o teste de saldo de estrelas em `src/domain/rules.test.ts`.
-- O teste agora inclui uma transação de outra família com o mesmo `childId` e um valor alto.
-- O saldo da família consultada precisa continuar inalterado. Isso protege contra vazamento entre tenants na regra de cálculo do ledger.
+- Reforçado o teste de saldo de estrelas em `src/domain/rules.test.ts`: uma transação de outra família com o mesmo `childId` e valor alto não pode alterar o saldo consultado.
+- Ajustado o CI em `.github/workflows/ci.yml` para executar em pushes e PRs das branches `integration/**`, além de `main` e `feat/**`.
+- Endurecidas as rotas em `server.ts`: um responsável convidado não pode excluir toda a família; exclusão remove membros e convites órfãos e tenta cancelar uma assinatura Stripe potencialmente ativa antes de apagar os dados.
+- Corrigida a exportação de dados para omitir hashes/estado interno de PIN e identificadores internos do Stripe.
+- Removida a data de nascimento fictícia inserida automaticamente no primeiro perfil infantil.
+- Adicionada validação de data de nascimento real, idade, avatar e tema visual dos perfis infantis.
+- Endurecida a validação de dias e frequência ao criar/editar missões.
+- Bloqueada a reatribuição de missões e recompensas a crianças de outra família ou arquivadas.
+- Limitado o custo de recompensa editada e validado o limite de resgates.
+- Nenhuma tela ou stack foi substituída; a integração mantém o produto atual e minimiza mudanças estruturais.
 
 ## Mapeamento de arquitetura
 
@@ -37,10 +44,11 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 
 ## Limitações desta entrega
 
-- Esta branch adiciona uma proteção de regressão no domínio e documenta o plano de adoção.
 - Não copia a aplicação Pointsy, não instala Drizzle/Next.js e não altera o schema de produção.
-- Os testes não foram executados neste ambiente remoto; a mudança ainda precisa passar pelo CI.
-- O checkout Stripe, a autorização das rotas e a persistência PostgreSQL continuam precisando de homologação end-to-end.
+- O GitHub Actions iniciou as execuções, mas os jobs terminaram em falha em cerca de três segundos com `runner_id: 0` e sem steps/logs disponíveis. Isso não comprova falha de código nem aprovação de testes; a causa de infraestrutura/runner permanece indeterminada.
+- Não foi possível executar `npm test`, `npm run lint` ou `npm run build` num ambiente local nesta sessão.
+- A chamada de cancelamento Stripe na exclusão de conta foi implementada, mas não testada contra uma conta Stripe de sandbox.
+- O checkout Stripe, autorização de todas as rotas e persistência PostgreSQL ainda precisam de homologação end-to-end.
 
 ## Critérios de aceite
 
