@@ -1530,30 +1530,33 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
       const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
 
-      if (family && (isSubscriptionEvent || isInvoiceEvent)
+      if (family && isSubscriptionEvent
         && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
-        if (isSubscriptionEvent) {
-          const subscription = object as unknown as Stripe.Subscription;
-          family.stripeSubscriptionId = subscription.id;
-          family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
-          family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
-        } else {
-          const invoiceSubscriptionId = getInvoiceSubscriptionId(object);
-          const belongsToCurrentSubscription = !family.stripeSubscriptionId
-            || !invoiceSubscriptionId
-            || invoiceSubscriptionId === family.stripeSubscriptionId;
-          // A late invoice event must not reactivate a subscription already canceled.
-          if (belongsToCurrentSubscription && family.stripeSubscriptionStatus !== 'canceled') {
-            if (event.type === 'invoice.paid') {
-              family.stripeSubscriptionStatus = 'active';
-              family.planTier = 'premium';
-            } else {
-              family.stripeSubscriptionStatus = 'past_due';
-              family.planTier = 'free';
-            }
+        const subscription = object as unknown as Stripe.Subscription;
+        family.stripeSubscriptionId = subscription.id;
+        family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
+        family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
+        // Order subscription state by the provider event creation time, not delivery time.
+        family.stripeLastEventCreated = eventCreated;
+      } else if (family && isInvoiceEvent
+        && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+        const invoiceSubscriptionId = getInvoiceSubscriptionId(object);
+        const belongsToCurrentSubscription = Boolean(invoiceSubscriptionId)
+          && (!family.stripeSubscriptionId || invoiceSubscriptionId === family.stripeSubscriptionId);
+        // Invoice events may arrive before customer.subscription.created. Remember the
+        // subscription reference, but let subscription events remain authoritative for ordering.
+        if (belongsToCurrentSubscription && family.stripeSubscriptionStatus !== 'canceled') {
+          if (!family.stripeSubscriptionId && invoiceSubscriptionId) {
+            family.stripeSubscriptionId = invoiceSubscriptionId;
+          }
+          if (event.type === 'invoice.paid') {
+            family.stripeSubscriptionStatus = 'active';
+            family.planTier = 'premium';
+          } else {
+            family.stripeSubscriptionStatus = 'past_due';
+            family.planTier = 'free';
           }
         }
-        family.stripeLastEventCreated = eventCreated;
       }
 
       processed.push(event.id);
