@@ -950,7 +950,14 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
     const familyId = req.familyId!;
     const { missionId } = req.params;
     const { childId, dateKey } = req.body as { childId?: string; dateKey?: string };
-    const targetDate = dateKey || getTodayDateKey();
+    const targetDate = getTodayDateKey();
+
+    // A data é determinada pelo servidor no fuso operacional do produto.
+    // Não permitir que o cliente escolha datas passadas/futuras para repetir recompensas.
+    if (dateKey !== undefined && dateKey !== targetDate) {
+      res.status(400).json({ error: 'A missão só pode ser concluída na data atual.' });
+      return;
+    }
 
     if (!childId) {
       res.status(400).json({ error: 'Selecione qual criança está concluindo a missão.' });
