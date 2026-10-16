@@ -29,9 +29,8 @@
 
 ## Validação automatizada
 
-- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit `bbda345a43be430cbde98fa1631458ab88336126`.
-- Há alterações posteriores àquele commit. A CI dos commits mais recentes precisa terminar com sucesso antes de considerar a validação atual concluída.
-- Não foram executados testes de API ponta a ponta, isolamento multi-tenant em runtime, testes visuais em navegador, recuperação por e-mail com credenciais reais ou restauração de backup.
+- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit `ea4c50462dd0747a94d11b3077d3322bec688efe` (execução #61).
+- A CI cobre testes de domínio/segurança, tipagem e build, mas não substitui testes de API ponta a ponta, isolamento multi-tenant em runtime, testes visuais em navegador, recuperação por e-mail com credenciais reais ou restauração de backup.
 
 ## Pendências bloqueadoras para produção
 
