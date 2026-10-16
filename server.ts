@@ -3016,9 +3016,44 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`Rotina Mágica rodando em http://0.0.0.0:${PORT}`);
   });
+
+  let shutdownStarted = false;
+  const shutdown = (signal: 'SIGINT' | 'SIGTERM') => {
+    if (shutdownStarted) return;
+    shutdownStarted = true;
+    console.info(JSON.stringify({ event: 'server_shutdown_started', signal }));
+
+    const shutdownTimeout = setTimeout(() => {
+      console.error('[Server] Encerramento gracioso excedeu 10 segundos; fechando conexões restantes.');
+      server.closeAllConnections();
+      void dbStore.close().catch(() => undefined).finally(() => {
+        process.exitCode = 1;
+      });
+    }, 10_000);
+    shutdownTimeout.unref();
+
+    server.close((error) => {
+      clearTimeout(shutdownTimeout);
+      void dbStore.close().then(() => {
+        if (error) {
+          console.error('[Server] Erro ao encerrar o servidor HTTP:', error.message);
+          process.exitCode = 1;
+        }
+      }).catch((closeError: unknown) => {
+        console.error(
+          '[Server] Erro ao encerrar o pool PostgreSQL:',
+          closeError instanceof Error ? closeError.message : 'erro desconhecido'
+        );
+        process.exitCode = 1;
+      });
+    });
+  };
+
+  process.once('SIGINT', () => shutdown('SIGINT'));
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 startServer().catch((error: unknown) => {
