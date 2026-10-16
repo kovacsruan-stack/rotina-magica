@@ -80,7 +80,11 @@ app.use(
   express.json({
     limit: '1mb',
     verify: (req: Request & { rawBody?: Buffer }, _res, buf) => {
-      req.rawBody = buf;
+      // Preserve the exact payload only for Stripe; retaining every JSON body duplicates
+      // request memory unnecessarily and may keep unrelated personal data alive longer.
+      if (req.originalUrl.split('?')[0] === '/api/billing/webhook') {
+        req.rawBody = buf;
+      }
     }
   })
 );
@@ -1374,14 +1378,17 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     ? process.env.STRIPE_PRICE_YEARLY_ID
     : process.env.STRIPE_PRICE_MONTHLY_ID;
   const stripe = getStripeClient();
+  const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_'));
 
-  if (!stripe || !priceId?.startsWith('price_')) {
+  // Never start a paid checkout unless the signed webhook can update entitlements.
+  // Otherwise a family could pay successfully while the app remains unaware of the subscription.
+  if (!stripe || !webhookConfigured || !priceId?.startsWith('price_')) {
     res.status(200).json({
       configured: false,
-      error: 'Stripe não configurado para homologação. O plano gratuito continua disponível e nenhuma cobrança foi simulada.',
+      error: 'Stripe não configurado integralmente para homologação. O plano gratuito continua disponível e nenhuma cobrança foi simulada.',
       missingEnvVars: [
         ...(!stripe ? ['STRIPE_SECRET_KEY (sk_test_)'] : []),
-        ...(!process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') ? ['STRIPE_WEBHOOK_SECRET'] : []),
+        ...(!webhookConfigured ? ['STRIPE_WEBHOOK_SECRET'] : []),
         ...(!priceId?.startsWith('price_') ? [billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'] : [])
       ],
       selectedPlan: {
