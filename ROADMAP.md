@@ -60,3 +60,15 @@
 Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.
 
 - [x] Declarar runtime mínimo de Node.js (`>=20.19.0`) e padronizar instalação reproduzível com `npm ci` a partir do lockfile; execução real de instalação e validação ainda pendente.
+
+
+## Reutilização open source e próximo lote técnico (16/10/2026)
+- [x] Revisar Pointsy como referência de produto e arquitetura; registrar compatibilidade, licença declarada, limites e padrões que fazem sentido em `docs/OPEN_SOURCE_REUSE_REVIEW.md`.
+- [x] Documentar padrões úteis: ledger append-only, isolamento por família, validação nas fronteiras, testes E2E/acessibilidade e sequência segura para PWA.
+- [ ] Inventariar todas as leituras/escritas de `PersistentStore` e definir o contrato de repositório antes de alterar runtime.
+- [ ] Escolher explicitamente driver/migrações: opção inicial recomendada `pg` + `node-pg-migrate`; avaliar Drizzle como alternativa, não instalar os dois caminhos sem justificativa.
+- [ ] Criar esquema de desenvolvimento compatível com IDs string atuais, sessões, tokens de recuperação e eventos Stripe; incluir constraints de tenant e operações idempotentes.
+- [ ] Implementar export/import dry-run com relatório de órfãos, duplicidades, contagens e checksums; não importar dados reais até validação.
+- [ ] Implementar adaptador PostgreSQL e testes de integração sem remover o store JSON de desenvolvimento até haver paridade funcional comprovada.
+- [ ] Adicionar Playwright/axe depois de definir ambiente de testes reproduzível; validar login, missões, aprovação, estrelas, resgates e acesso cruzado entre famílias.
+- [ ] Validar licença e avisos antes de copiar qualquer código de terceiros. Nesta revisão, nenhum código externo foi copiado e nenhuma dependência foi instalada.
