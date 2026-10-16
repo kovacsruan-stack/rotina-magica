@@ -97,7 +97,8 @@ function getRequestCountry(req: Request): string | undefined {
 
 function getRequestCurrency(req: Request): SupportedCurrency {
   const country = getRequestCountry(req);
-  if (country === 'BR') return 'BRL';
+  // BRL is the explicit fallback when the hosting edge does not provide a trusted country code.
+  if (!country || country === 'BR') return 'BRL';
 
   const europeanCountries = [
     'PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH',
@@ -1459,6 +1460,9 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       try {
         appUrl = new URL(appUrlValue);
         if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+        if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') {
+          throw new Error('APP_URL must use HTTPS in production');
+        }
       } catch {
         res.status(500).json({ configured: false, error: 'APP_URL precisa ser uma URL HTTP ou HTTPS válida.' });
         return;
