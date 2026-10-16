@@ -55,6 +55,14 @@ test('calculateChildStarBalance calcula saldo exato por criança e família sem 
   assert.equal(calculateChildStarBalance(transactions, 'child-1', 'fam-1'), 10);
   assert.equal(calculateChildStarBalance(transactions, 'child-1', 'fam-2'), 100);
   assert.equal(calculateChildStarBalance(transactions, 'child-inexistente', 'fam-1'), 0);
+
+  // Dados corrompidos não devem contaminar o saldo com NaN ou infinito.
+  const malformedTransactions = [
+    ...transactions,
+    { ...transactions[0], id: 'tx-nan', amount: Number.NaN },
+    { ...transactions[0], id: 'tx-infinity', amount: Number.POSITIVE_INFINITY }
+  ] as StarTransaction[];
+  assert.equal(calculateChildStarBalance(malformedTransactions, 'child-1', 'fam-1'), 10);
 });
 
 test('hasDuplicateCompletionForDate impede estrelas duplicadas na mesma data e permite reenvio após rejeição', () => {
