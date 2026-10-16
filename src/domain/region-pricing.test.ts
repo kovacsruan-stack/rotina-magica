@@ -37,19 +37,19 @@ test('country codes are normalized and invalid values safely fall back to Brazil
 
 test('Stripe price IDs are selected server-side by region and billing cycle', () => {
   const env = {
-    STRIPE_PRICE_MONTHLY_ID: 'price_legacy_br_month',
-    STRIPE_PRICE_YEARLY_ID: 'price_legacy_br_year',
-    STRIPE_PRICE_EUR_MONTHLY_ID: 'price_eur_month',
-    STRIPE_PRICE_EUR_YEARLY_ID: 'price_eur_year',
-    STRIPE_PRICE_USD_MONTHLY_ID: 'price_usd_month',
-    STRIPE_PRICE_USD_YEARLY_ID: 'price_usd_year'
+    STRIPE_PRICE_MONTHLY_ID: 'price_legacybrmonth',
+    STRIPE_PRICE_YEARLY_ID: 'price_legacybryear',
+    STRIPE_PRICE_EUR_MONTHLY_ID: 'price_eurmonth',
+    STRIPE_PRICE_EUR_YEARLY_ID: 'price_euryear',
+    STRIPE_PRICE_USD_MONTHLY_ID: 'price_usdmonth',
+    STRIPE_PRICE_USD_YEARLY_ID: 'price_usdyear'
   };
-  assert.equal(getRegionalStripePriceId('BR', 'monthly', env), 'price_legacy_br_month');
-  assert.equal(getRegionalStripePriceId('BR', 'yearly', env), 'price_legacy_br_year');
-  assert.equal(getRegionalStripePriceId('PT', 'monthly', env), 'price_eur_month');
-  assert.equal(getRegionalStripePriceId('DE', 'yearly', env), 'price_eur_year');
-  assert.equal(getRegionalStripePriceId('US', 'monthly', env), 'price_usd_month');
-  assert.equal(getRegionalStripePriceId('CA', 'yearly', env), 'price_usd_year');
+  assert.equal(getRegionalStripePriceId('BR', 'monthly', env), 'price_legacybrmonth');
+  assert.equal(getRegionalStripePriceId('BR', 'yearly', env), 'price_legacybryear');
+  assert.equal(getRegionalStripePriceId('PT', 'monthly', env), 'price_eurmonth');
+  assert.equal(getRegionalStripePriceId('DE', 'yearly', env), 'price_euryear');
+  assert.equal(getRegionalStripePriceId('US', 'monthly', env), 'price_usdmonth');
+  assert.equal(getRegionalStripePriceId('CA', 'yearly', env), 'price_usdyear');
   assert.equal(getRegionalStripePriceId('PT', 'monthly', {}), undefined);
   assert.equal(getRegionalStripePriceId('PT', 'monthly', { STRIPE_PRICE_EUR_MONTHLY_ID: 'price_' }), undefined);
   assert.equal(getRegionalStripePriceId('BR', 'monthly', { STRIPE_PRICE_MONTHLY_ID: 'not-a-price' }), undefined);
@@ -58,23 +58,23 @@ test('Stripe price IDs are selected server-side by region and billing cycle', ()
 
 test('explicit Brazil Price IDs take precedence over legacy IDs', () => {
   const env = {
-    STRIPE_PRICE_BR_MONTHLY_ID: 'price_br_new_month',
-    STRIPE_PRICE_MONTHLY_ID: 'price_br_legacy_month',
-    STRIPE_PRICE_BR_YEARLY_ID: 'price_br_new_year',
-    STRIPE_PRICE_YEARLY_ID: 'price_br_legacy_year'
+    STRIPE_PRICE_BR_MONTHLY_ID: 'price_brnewmonth',
+    STRIPE_PRICE_MONTHLY_ID: 'price_brlegacymonth',
+    STRIPE_PRICE_BR_YEARLY_ID: 'price_brnewyear',
+    STRIPE_PRICE_YEARLY_ID: 'price_brlegacyyear'
   };
-  assert.equal(getRegionalStripePriceId('BR', 'monthly', env), 'price_br_new_month');
-  assert.equal(getRegionalStripePriceId('BR', 'yearly', env), 'price_br_new_year');
+  assert.equal(getRegionalStripePriceId('BR', 'monthly', env), 'price_brnewmonth');
+  assert.equal(getRegionalStripePriceId('BR', 'yearly', env), 'price_brnewyear');
 });
 
 test('regional Stripe resolver rejects malformed IDs and never crosses currencies', () => {
   assert.equal(getRegionalStripePriceId('PT', 'monthly', {
     STRIPE_PRICE_EUR_MONTHLY_ID: 'sk_test_not_a_price_id',
-    STRIPE_PRICE_MONTHLY_ID: 'price_brl_month'
+    STRIPE_PRICE_MONTHLY_ID: 'price_brlmonth'
   }), undefined);
   assert.equal(getRegionalStripePriceId('US', 'yearly', {
-    STRIPE_PRICE_EUR_YEARLY_ID: 'price_eur_year',
-    STRIPE_PRICE_MONTHLY_ID: 'price_brl_month'
+    STRIPE_PRICE_EUR_YEARLY_ID: 'price_euryear',
+    STRIPE_PRICE_MONTHLY_ID: 'price_brlmonth'
   }), undefined);
 });
 
