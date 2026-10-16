@@ -38,6 +38,8 @@
 
 ## Evidência de validação
 
+- Em `feature/regional-pricing-language`, o workflow de CI foi ajustado para remover gatilhos de push duplicados. O workflow continua executando `npm ci`, testes, TypeScript e build; não foi possível confirmar uma execução nova para os commits mais recentes nesta revisão.
+
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
 - A verificação de hashes scrypt rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; há testes para hash excessivamente longo, caracteres inválidos, chave derivada truncada e comparação UTF-8 legada. A CI dos commits recentes ainda precisa confirmar todos os testes.
 
@@ -48,7 +50,7 @@
 
 1. **Persistência:** `server/store.ts` grava JSON local em `data/rotina-magica-db.json`. Não é banco compartilhado gerenciado e não é adequado a múltiplas instâncias.
 2. **Isolamento:** regras e testes de domínio existem, mas faltam evidências de testes de integração de todos os endpoints com duas famílias reais e tentativas de acesso cruzado.
-3. **Dependências:** não foi encontrado lockfile na raiz da branch; a instalação por intervalos semver não é totalmente reproduzível.
+3. **Dependências:** há um `package-lock.json` na branch e a CI usa `npm ci`; é necessário confirmar que o lockfile está sincronizado com `package.json` em uma execução limpa.
 4. **Cobrança:** checkout e webhook foram implementados para homologação, mas ainda não estão validados por CI nem com eventos reais do Stripe em sandbox. É necessário configurar `sk_test_`, `whsec_`, dois Price IDs de teste e URLs, validar o ciclo completo e migrar idempotência/persistência para banco transacional antes de produção.
 5. **E-mail:** validar Resend, domínio verificado, entregabilidade, expiração e uso único em ambiente real.
 6. **Operação:** ainda falta prova de backup/restauração, monitoramento, alertas, rollback, política de retenção e resposta a incidentes.
