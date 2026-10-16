@@ -1090,9 +1090,12 @@ export function ParentDashboard({
                 <div className="flex items-center gap-3">
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer"
+                    disabled={photoProcessing}
+                    className="min-h-11 px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors cursor-pointer disabled:cursor-wait disabled:opacity-60"
                   >
-                    {editingChildId ? 'Salvar Alterações' : 'Cadastrar Perfil Infantil'}
+                    {photoProcessing
+                      ? 'Processando foto…'
+                      : editingChildId ? 'Salvar Alterações' : 'Cadastrar Perfil Infantil'}
                   </button>
                   {editingChildId && (
                     <button
@@ -1101,6 +1104,8 @@ export function ParentDashboard({
                         setEditingChildId(null);
                         setChildName('');
                         setChildBirthDate('');
+                        setChildPhotoDataUrl('');
+                        setChildAvatar('fox');
                       }}
                       className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100"
                     >
