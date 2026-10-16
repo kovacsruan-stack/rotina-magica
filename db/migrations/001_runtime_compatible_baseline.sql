@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS child_profiles (
   family_id TEXT NOT NULL REFERENCES families(id) ON DELETE CASCADE,
   name VARCHAR(80) NOT NULL,
   birth_date DATE,
+  photo_data_url TEXT, -- Optional optimized JPEG data URL; runtime size-limits uploads.
   avatar_id VARCHAR(30) NOT NULL DEFAULT 'fox',
   theme_color VARCHAR(30) NOT NULL DEFAULT 'amber',
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
