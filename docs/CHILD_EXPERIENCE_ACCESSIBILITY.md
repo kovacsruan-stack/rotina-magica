@@ -8,7 +8,9 @@
 - Perfis infantis aceitam foto opcional. O responsável pode escolher uma imagem JPG/PNG/WebP, que é redimensionada no navegador (até 360 px de dimensão máxima) e convertida para JPEG antes de ser enviada. É possível remover a foto e voltar ao mascote 2D.
 - O backend valida o formato data URL e limita o payload da foto a aproximadamente 130 KB. SVG, URL externa e payloads acima do limite são rejeitados.
 - A estrutura de perfil e os esquemas PostgreSQL de referência incluem o campo opcional para foto.
-- O menu dos responsáveis em tablets usa uma grade adaptável até a largura desktop para evitar abas cortadas e barras horizontais intrusivas. O menu infantil deixa as abas principais visíveis até o breakpoint desktop.
+- O painel dos responsáveis ganhou um banner responsivo escuro com status do plano e ações para gerenciar assinatura ou abrir o modo criança. Em tablets, o menu administrativo usa uma grade adaptável em vez de abas cortadas; o menu infantil mantém as abas principais até o breakpoint desktop.
+- A página inicial mostra o formulário de entrada primeiro em celular/tablet e usa a composição em duas colunas apenas em telas largas. O seletor de idioma foi encurtado para PT/EN para evitar overflow em telas pequenas.
+- Os principais rótulos do modo criança passaram a seguir a preferência PT-BR/EN.
 - Os controles de formulário e ações de perfil têm alvos de toque ampliados e respeitam preferências de movimento reduzido.
 
 ## Recomendações de produto e segurança
