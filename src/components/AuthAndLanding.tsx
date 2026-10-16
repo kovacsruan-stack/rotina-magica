@@ -121,25 +121,25 @@ export function AuthAndLanding({
               href="#como-funciona"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              "Como Funciona"
+              Como Funciona
             </a>
             <a
               href="#experiencia-infantil"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              "Experiência Infantil"
+              Experiência Infantil
             </a>
             <a
               href="#planos"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              "Planos"
+              Planos
             </a>
             <a
               href="#seguranca"
               className="hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
             >
-              "Privacidade"
+              Privacidade
             </a>
           </nav>
 
@@ -170,10 +170,10 @@ export function AuthAndLanding({
           <div className="lg:col-span-7 flex flex-col justify-between bg-white border border-slate-200 rounded-3xl p-5 sm:p-8 md:p-10">
             <div className="space-y-6">
               <p className="text-xs font-semibold text-amber-700">
-                "Organização familiar lúdica, positiva e segura"
+                Organização familiar lúdica, positiva e segura
               </p>
               <h1 className="text-3xl md:text-5xl font-bold text-slate-900 font-display leading-tight">
-                "Transforme os hábitos diários das crianças em conquistas cheias de estrelas."
+                Transforme os hábitos diários das crianças em conquistas cheias de estrelas.
               </h1>
               <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
                 Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo protegido por PIN, enquanto as crianças vivenciam uma jornada positiva, sem distrações ou punições.
@@ -181,19 +181,19 @@ export function AuthAndLanding({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <p className="text-sm font-bold text-slate-900">"Missões Visuais"</p>
+                  <p className="text-sm font-bold text-slate-900">{isEnglish ? "Visual Missions" : "Missões Visuais"}</p>
                   <p className="text-xs text-slate-600 mt-1">
-                    "Higiene, estudos, sono e organização com horários claros."
+                    Higiene, estudos, sono e organização com horários claros.
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <p className="text-sm font-bold text-slate-900">"Estrelas Auditáveis"</p>
+                  <p className="text-sm font-bold text-slate-900">{isEnglish ? "Trackable Stars" : "Estrelas Auditáveis"}</p>
                   <p className="text-xs text-slate-600 mt-1">
                     Saldo protegido contra duplicidades e com histórico completo.
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <p className="text-sm font-bold text-slate-900">"Separação por PIN"</p>
+                  <p className="text-sm font-bold text-slate-900">{isEnglish ? "PIN-protected Access" : "Separação por PIN"}</p>
                   <p className="text-xs text-slate-600 mt-1">
                     Área infantil isolada das configurações e pagamentos dos pais.
                   </p>
@@ -207,8 +207,8 @@ export function AuthAndLanding({
                   <MascotAvatar avatarId="fox" size="md" />
                   <MascotAvatar avatarId="owl" size="md" />
                   <div className="text-xs text-slate-600">
-                    <p className="font-semibold text-slate-900">"Pronto para testar agora?"</p>
-                    <p>Entre com a Família Oliveira pré-configurada ou crie sua conta.</p>
+                    <p className="font-semibold text-slate-900">{isEnglish ? "Ready to try it now?" : "Pronto para testar agora?"}</p>
+                    <p>{isEnglish ? "Try the preconfigured Oliveira Family or create your account." : "Entre com a Família Oliveira pré-configurada ou crie sua conta."}</p>
                   </div>
                 </div>
                 <button
@@ -220,8 +220,8 @@ export function AuthAndLanding({
                   }}
                   className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer"
                 >
-                  <span className="sm:hidden">Testar demonstração</span>
-                  <span className="hidden sm:inline">Testar Família Oliveira (1 Clique)</span>
+                  <span className="sm:hidden">{isEnglish ? "Try the demo" : "Testar demonstração"}</span>
+                  <span className="hidden sm:inline">{isEnglish ? "Try Oliveira Family (One Click)" : "Testar Família Oliveira (1 Clique)"}</span>
                 </button>
               </div>
             )}
@@ -244,7 +244,7 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  "Entrar"
+                  Entrar
                 </button>
                 <button
                   type="button"
@@ -266,7 +266,7 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  "Criar Conta"
+                  Criar Conta
                 </button>
                 <button
                   type="button"
@@ -281,19 +281,19 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  "Recuperar"
+                  Recuperar
                 </button>
               </div>
 
               <div>
                 <h2 className="text-xl font-bold text-slate-900 font-display">
                   {authMode === 'login'
-                    ? '"Acesso dos Responsáveis"'
+                    ? 'Acesso dos Responsáveis'
                     : authMode === 'register'
-                    ? '"Cadastro da Família"'
+                    ? 'Cadastro da Família'
                     : authMode === 'recover'
-                    ? '"Recuperar" Senha por E-mail'
-                    : '"Definir Nova Senha com Token"'}
+                    ? 'Recuperar Senha por E-mail'
+                    : 'Definir Nova Senha com Token'}
                 </h2>
                 <p className="text-xs text-slate-500 mt-1">
                   {authMode === 'login'
@@ -332,7 +332,7 @@ export function AuthAndLanding({
                         htmlFor="auth-family-name"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        "Nome da Família *"
+                        Nome da Família *
                       </label>
                       <input
                         id="auth-family-name"
@@ -350,7 +350,7 @@ export function AuthAndLanding({
                         htmlFor="auth-guardian-name"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        "Seu Nome (Responsável) *"
+                        Seu Nome (Responsável) *
                       </label>
                       <input
                         id="auth-guardian-name"
@@ -371,7 +371,7 @@ export function AuthAndLanding({
                       htmlFor="auth-email"
                       className="block text-xs font-semibold text-slate-700 mb-1"
                     >
-                      "E-mail do Responsável *"
+                      E-mail do Responsável *
                     </label>
                     <input
                       id="auth-email"
@@ -454,7 +454,7 @@ export function AuthAndLanding({
                         htmlFor="auth-reset-token"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        "Token de Recuperação *"
+                        Token de Recuperação *
                       </label>
                       <input
                         id="auth-reset-token"
@@ -493,40 +493,40 @@ export function AuthAndLanding({
                   className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {loading
-                    ? '"Processando..."'
+                    ? 'Processando...'
                     : authMode === 'login'
-                    ? '"Entrar" no Painel da Família'
+                    ? 'Entrar no Painel da Família'
                     : authMode === 'register'
-                    ? '"Criar Conta" Familiar Gratuita'
+                    ? 'Criar Conta Familiar Gratuita'
                     : authMode === 'recover'
-                    ? '"Gerar Link Seguro de Redefinição"'
-                    : '"Atualizar Senha"'}
+                    ? 'Gerar Link Seguro de Redefinição'
+                    : 'Atualizar Senha'}
                 </button>
               </form>
             </div>
 
             <div className="pt-6 mt-6 border-t border-slate-100 text-xs text-slate-500 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>"Senhas protegidas com scrypt e salt aleatório independente."</span>
+              <span>{isEnglish ? "Passwords protected with scrypt and independent random salts." : "Senhas protegidas com scrypt e salt aleatório independente."}</span>
             </div>
           </div>
         </section>
 
-        {/* "Planos" */}
+        {/* Planos */}
         <section id="planos" className="space-y-6">
           <div>
             <h2 className="text-2xl font-bold text-slate-900 font-display">
-              "Planos" Simples para Cada Fase da Família
+              Planos Simples para Cada Fase da Família
             </h2>
             <p className="text-sm text-slate-600">
-              "Comece gratuitamente com 1 perfil infantil e até 10 missões ativas."
+              Comece gratuitamente com 1 perfil infantil e até 10 missões ativas.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
               <h3 className="text-lg font-bold text-slate-900">{PLAN_CONFIGS.free.name}</h3>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums">"Grátis"</p>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">Grátis</p>
               <ul className="space-y-2 text-xs text-slate-600">
                 {PLAN_CONFIGS.free.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
