@@ -74,9 +74,13 @@ app.use((_req, res, next) => {
 });
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
-const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
+const loginRateLimiter = new RateLimiter(5, 60_000, 60_000, 10_000);
 // Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
-const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
+const ipRateLimiter = new RateLimiter(25, 60_000, 120_000, 10_000);
+// Count attempts per source IP to limit account creation and password-reset abuse.
+const registrationRateLimiter = new RateLimiter(5, 15 * 60_000, 15 * 60_000, 10_000);
+const passwordResetRequestLimiter = new RateLimiter(3, 15 * 60_000, 15 * 60_000, 10_000);
+const passwordResetConfirmLimiter = new RateLimiter(10, 15 * 60_000, 15 * 60_000, 10_000);
 
 const TTS_WINDOW_MS = 60_000;
 const TTS_MAX_REQUESTS_PER_FAMILY = 20;
@@ -438,6 +442,14 @@ app.post('/api/tts', requireAuth, async (req: AuthenticatedRequest, res: Respons
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
+    const registrationKey = `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const registrationCheck = registrationRateLimiter.check(registrationKey);
+    if (!registrationCheck.allowed) {
+      res.status(429).json({ error: `Muitas tentativas de cadastro. Aguarde ${registrationCheck.retryAfterSeconds} segundos.` });
+      return;
+    }
+    // Count all attempts, including invalid and successful ones, to protect CPU and storage.
+    registrationRateLimiter.recordFailure(registrationKey);
     const {
       familyName,
       guardianName,
@@ -730,17 +742,102 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
   res.json({ ok: true });
 });
 
+async function sendPasswordResetEmail(to: string, token: string): Promise<boolean> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const sender = process.env.EMAIL_FROM?.trim();
+  const appUrl = process.env.APP_URL?.trim();
+  if (!apiKey || !sender || !appUrl) return false;
+
+  let resetUrl: URL;
+  try {
+    resetUrl = new URL('/', appUrl);
+    if (process.env.NODE_ENV === 'production' && resetUrl.protocol !== 'https:') return false;
+    resetUrl.searchParams.set('resetToken', token);
+  } catch {
+    return false;
+  }
+
+  const plainText = [
+    'Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.',
+    '',
+    'Abra o link abaixo em até 15 minutos para escolher uma nova senha:',
+    resetUrl.href,
+    '',
+    'Se você não solicitou esta alteração, ignore esta mensagem.'
+  ].join('\n');
+  const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937;max-width:560px;margin:0 auto;padding:24px">
+    <h1 style="color:#b45309">Rotina Mágica</h1>
+    <p>Recebemos uma solicitação para redefinir a senha da sua conta.</p>
+    <p>Este link expira em 15 minutos e só pode ser usado uma vez.</p>
+    <p style="margin:28px 0"><a href="${resetUrl.href}" style="background:#f59e0b;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:bold">Criar nova senha</a></p>
+    <p>Se o botão não funcionar, copie este endereço para o navegador:</p>
+    <p style="word-break:break-all">${resetUrl.href}</p>
+    <p>Se você não solicitou esta alteração, ignore esta mensagem.</p>
+  </div>`;
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+        'Idempotency-Key': `password-reset-${hashResetToken(token)}`
+      },
+      body: JSON.stringify({
+        from: sender,
+        to: [to],
+        subject: 'Redefina sua senha | Rotina Mágica',
+        html,
+        text: plainText
+      }),
+      signal: AbortSignal.timeout(10_000)
+    });
+
+    if (!response.ok) {
+      console.error(`[PasswordReset] Provedor de e-mail recusou a solicitação (HTTP ${response.status}).`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[PasswordReset] Não foi possível enviar o e-mail de recuperação:', error instanceof Error ? error.message : 'erro desconhecido');
+    return false;
+  }
+}
+
 // Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
 app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
-    const { email } = req.body as { email?: string };
-    const cleanEmail = (email || '').trim().toLowerCase();
-
-    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas
+    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas.
     const genericResponse = {
       ok: true,
       message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
     };
+    const requestKey = `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const requestCheck = passwordResetRequestLimiter.check(requestKey);
+    if (!requestCheck.allowed) {
+      res.status(429).json(genericResponse);
+      return;
+    }
+    passwordResetRequestLimiter.recordFailure(requestKey);
+
+    const { email } = req.body as { email?: unknown };
+    const cleanEmail = typeof email === 'string' && email.length <= 254
+      ? email.trim().toLowerCase()
+      : '';
+    const allowDevTokens =
+      process.env.NODE_ENV !== 'production' &&
+      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+
+    if (!allowDevTokens && (
+      !process.env.RESEND_API_KEY?.trim() ||
+      !process.env.EMAIL_FROM?.trim() ||
+      !process.env.APP_URL?.trim()
+    )) {
+      // Do not create an undisclosed, unusable token when the production mail service is missing.
+      console.error('[PasswordReset] Recuperação por e-mail indisponível: configure RESEND_API_KEY, EMAIL_FROM e APP_URL.');
+      res.json(genericResponse);
+      return;
+    }
 
     if (!cleanEmail || !cleanEmail.includes('@')) {
       res.json(genericResponse);
@@ -776,11 +873,16 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       return { token, email: cleanEmail };
     });
 
-    // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
-    // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
-    const allowDevTokens =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+    // In production, deliver the one-time token by email; never include it in the HTTP response.
+    if (resetTokenData && !allowDevTokens) {
+      const sent = await sendPasswordResetEmail(resetTokenData.email, resetTokenData.token);
+      if (!sent) {
+        const tokenHash = hashResetToken(resetTokenData.token);
+        await dbStore.transact((db) => {
+          db.passwordResetTokens = db.passwordResetTokens.filter((item) => item.tokenHash !== tokenHash);
+        });
+      }
+    }
 
     res.json({
       ...genericResponse,
@@ -795,6 +897,14 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
 
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
+    const confirmationKey = `ip:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const confirmationCheck = passwordResetConfirmLimiter.check(confirmationKey);
+    if (!confirmationCheck.allowed) {
+      res.status(429).json({ error: 'Muitas tentativas de redefinição. Aguarde alguns minutos e tente novamente.' });
+      return;
+    }
+    passwordResetConfirmLimiter.recordFailure(confirmationKey);
+
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
 
     if (!token || typeof token !== 'string') {
