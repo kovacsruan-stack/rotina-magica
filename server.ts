@@ -869,6 +869,11 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     }
 
     const resetTokenData = await dbStore.transact((db) => {
+      const nowMs = Date.now();
+      // Bound persistent growth by removing consumed and expired one-time tokens on each request.
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (item) => !item.used && Date.parse(item.expiresAt) > nowMs
+      );
       const family = db.families.find((item) => item.email.toLowerCase() === cleanEmail);
       const familyMember = family
         ? undefined
