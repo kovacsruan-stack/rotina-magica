@@ -77,6 +77,10 @@ export function resolveStripeSubscriptionFamilyId(
 }
 
 
+export function isStripeSubscriptionTerminalStatus(status?: string): boolean {
+  return ['canceled', 'cancelled', 'incomplete_expired'].includes(status?.trim().toLowerCase() || '');
+}
+
 export type FamilyDeletionBillingCheck =
   | { allowed: true; requiresCancellation: boolean }
   | { allowed: false; reason: string };
@@ -88,7 +92,6 @@ export function checkFamilyDeletionBillingState(
 ): FamilyDeletionBillingCheck {
   const normalizedStatus = status?.trim().toLowerCase() || 'inactive';
   // "inactive" is an app-level normalized status and may still have a live/incomplete Stripe ID.
-  const terminalStatuses = new Set(['canceled', 'cancelled', 'incomplete_expired']);
   const potentiallyActive = normalizedStatus === 'active' || normalizedStatus === 'past_due';
 
   if (potentiallyActive && !subscriptionId?.trim()) {
@@ -100,7 +103,7 @@ export function checkFamilyDeletionBillingState(
 
   return {
     allowed: true,
-    requiresCancellation: Boolean(subscriptionId?.trim() && !terminalStatuses.has(normalizedStatus))
+    requiresCancellation: Boolean(subscriptionId?.trim() && !isStripeSubscriptionTerminalStatus(normalizedStatus))
   };
 }
 
