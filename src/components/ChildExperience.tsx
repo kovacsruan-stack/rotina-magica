@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Gift, Sparkles, Star, Lock, Clock } from 'lucide-react';
 import {
   ChildProfile,
@@ -35,6 +35,9 @@ export function ChildExperience({
 }: ChildExperienceProps) {
   const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
   const isEnglish = language === 'en';
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const activeChildren = snapshot.children.filter((c) => c.status === 'active');
   const currentChild: ChildProfile | undefined =
     activeChildren.find((c) => c.id === selectedChildId) || activeChildren[0];
