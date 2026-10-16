@@ -304,3 +304,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Migração: o importador valida identidade e vínculo de tenant antes de gravar no PostgreSQL e interrompe a operação em caso de inconsistência, preservando o estado atual. Falta validar com uma cópia anonimizada representativa antes de produção.
 
 - Operação: servidor fecha conexões HTTP e o pool PostgreSQL ao receber `SIGINT`/`SIGTERM`, com timeout de segurança para shutdown. A nova suíte `src/utils/reminders.test.ts` cobre storage bloqueado e histórico de lembretes; execução aguarda CI funcional.
+
+- A validação do importador agora é uma unidade de domínio testável (`src/domain/migration-validation.ts`) e tem cobertura para identidades duplicadas, tenant inexistente e tokens/ledger inconsistentes; ainda sem execução confirmada.
