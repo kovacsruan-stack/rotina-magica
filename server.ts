@@ -1411,6 +1411,7 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
       templateIds?: unknown;
       childId?: unknown;
       timeZone?: unknown;
+      customizations?: unknown;
     };
     const templateIds = body.templateIds;
     const childId = typeof body.childId === 'string' ? body.childId : 'all';
@@ -1438,6 +1439,77 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
     if (templates.some((item) => !item)) {
       res.status(400).json({ error: 'Um ou mais modelos de missão não são válidos.' });
       return;
+    }
+
+    const customizations: Record<string, {
+      scheduledTime?: string | null;
+      starsReward?: number;
+      daysOfWeek?: DayOfWeek[];
+      requiresApproval?: boolean;
+    }> = {};
+
+    if (body.customizations !== undefined) {
+      if (!body.customizations || typeof body.customizations !== 'object' || Array.isArray(body.customizations)) {
+        res.status(400).json({ error: 'As personalizações da rotina possuem formato inválido.' });
+        return;
+      }
+
+      const allowedTemplateIds = new Set(uniqueTemplateIds);
+      for (const [templateId, rawOverride] of Object.entries(body.customizations as Record<string, unknown>)) {
+        if (!allowedTemplateIds.has(templateId) || !rawOverride || typeof rawOverride !== 'object' || Array.isArray(rawOverride)) {
+          res.status(400).json({ error: 'A rotina contém uma personalização desconhecida ou inválida.' });
+          return;
+        }
+
+        const override = rawOverride as Record<string, unknown>;
+        const normalized: typeof customizations[string] = {};
+
+        if (override.scheduledTime !== undefined) {
+          if (override.scheduledTime === null || override.scheduledTime === '') {
+            normalized.scheduledTime = null;
+          } else if (
+            typeof override.scheduledTime === 'string' &&
+            /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(override.scheduledTime)
+          ) {
+            normalized.scheduledTime = override.scheduledTime;
+          } else {
+            res.status(400).json({ error: 'Um dos horários da rotina é inválido. Use o formato HH:MM.' });
+            return;
+          }
+        }
+
+        if (override.starsReward !== undefined) {
+          if (!Number.isInteger(override.starsReward) || (override.starsReward as number) < 1 || (override.starsReward as number) > 100) {
+            res.status(400).json({ error: 'Cada missão deve conceder entre 1 e 100 estrelas.' });
+            return;
+          }
+          normalized.starsReward = override.starsReward as number;
+        }
+
+        if (override.daysOfWeek !== undefined) {
+          if (
+            !Array.isArray(override.daysOfWeek) ||
+            override.daysOfWeek.length < 1 ||
+            override.daysOfWeek.length > 7 ||
+            !override.daysOfWeek.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+            new Set(override.daysOfWeek).size !== override.daysOfWeek.length
+          ) {
+            res.status(400).json({ error: 'Selecione entre 1 e 7 dias válidos para cada missão.' });
+            return;
+          }
+          normalized.daysOfWeek = override.daysOfWeek as DayOfWeek[];
+        }
+
+        if (override.requiresApproval !== undefined) {
+          if (typeof override.requiresApproval !== 'boolean') {
+            res.status(400).json({ error: 'A aprovação parental deve ser ativada ou desativada.' });
+            return;
+          }
+          normalized.requiresApproval = override.requiresApproval;
+        }
+
+        customizations[templateId] = normalized;
+      }
     }
 
     try {
@@ -1484,6 +1556,13 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
           continue;
         }
 
+        const override = customizations[template.id] || {};
+        const starsReward = override.starsReward ?? template.starsReward;
+        const daysOfWeek = override.daysOfWeek ?? [...template.daysOfWeek];
+        const scheduledTime = override.scheduledTime !== undefined
+          ? override.scheduledTime || undefined
+          : template.scheduledTime;
+
         createdMissions.push({
           id: `mis-${crypto.randomUUID().slice(0, 8)}`,
           familyId,
@@ -1492,12 +1571,12 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
           description: template.description,
           category: template.category,
           icon: template.icon,
-          starsReward: template.starsReward,
-          daysOfWeek: [...template.daysOfWeek],
-          scheduledTime: template.scheduledTime,
+          starsReward,
+          daysOfWeek,
+          scheduledTime,
           timeZone,
-          frequency: 'daily',
-          requiresApproval: template.requiresApproval,
+          frequency: daysOfWeek.length === 7 ? 'daily' : 'weekly',
+          requiresApproval: override.requiresApproval ?? template.requiresApproval,
           status: 'active',
           createdAt: new Date().toISOString()
         });
