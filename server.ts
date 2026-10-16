@@ -52,6 +52,13 @@ import {
 
 const app = express();
 
+function isValidBirthDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return value <= new Date().toISOString().slice(0, 10);
+}
+
 // Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -1199,7 +1206,23 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
     }
 
-    const parsedAge = age !== undefined && !isNaN(Number(age)) ? Math.max(1, Math.min(18, Number(age))) : undefined;
+    if (age !== undefined && (!Number.isInteger(Number(age)) || Number(age) < 1 || Number(age) > 18)) {
+      res.status(400).json({ error: 'A idade deve ser um número inteiro entre 1 e 18 anos.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && !isValidBirthDate(birthDate)) {
+      res.status(400).json({ error: 'Informe uma data de nascimento válida, sem datas futuras.' });
+      return;
+    }
+    if (avatarId !== undefined && !['fox', 'bear', 'lion', 'rabbit', 'panda', 'cat', 'dog', 'star', 'rocket', 'unicorn'].includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !['amber', 'emerald', 'sky', 'rose', 'violet', 'indigo', 'orange'].includes(themeColor)) {
+      res.status(400).json({ error: 'Tema visual inválido.' });
+      return;
+    }
+    const parsedAge = age !== undefined ? Number(age) : undefined;
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -1237,6 +1260,23 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
     const familyId = req.familyId!;
     const { childId } = req.params;
     const { name, birthDate, age, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile>;
+
+    if (age !== undefined && (!Number.isInteger(Number(age)) || Number(age) < 1 || Number(age) > 18)) {
+      res.status(400).json({ error: 'A idade deve ser um número inteiro entre 1 e 18 anos.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && !isValidBirthDate(birthDate)) {
+      res.status(400).json({ error: 'Informe uma data de nascimento válida, sem datas futuras.' });
+      return;
+    }
+    if (avatarId !== undefined && !['fox', 'bear', 'lion', 'rabbit', 'panda', 'cat', 'dog', 'star', 'rocket', 'unicorn'].includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !['amber', 'emerald', 'sky', 'rose', 'violet', 'indigo', 'orange'].includes(themeColor)) {
+      res.status(400).json({ error: 'Tema visual inválido.' });
+      return;
+    }
 
     if (photoUrl !== undefined && photoUrl !== '') {
       const photoCheck = validateProfilePhoto(photoUrl);
@@ -1971,7 +2011,7 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1) {
+        if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
           throw new Error('O custo em estrelas deve ser maior que zero.');
         }
         reward.costStars = Math.round(cost);
