@@ -70,12 +70,6 @@ function mainAudit(db, raw) {
   const redemptions = db.redemptions;
 
   const familyIds = collectIds(families);
-  const childIds = collectIds(children);
-  const missionIds = collectIds(missions);
-  const rewardIds = collectIds(rewards);
-  const completionIds = collectIds(completions);
-  const redemptionIds = collectIds(redemptions);
-
   const entities = [
     ['families', families], ['children', children], ['missions', missions],
     ['completions', completions], ['transactions', transactions],
@@ -120,13 +114,36 @@ function mainAudit(db, raw) {
   );
   if (transactionReferenceDuplicates.length) warnings.push('Existem chaves de idempotência repetidas no razão de estrelas.');
 
+  const duplicateEmails = duplicateValues(
+    families.filter(isObject).map((row) => typeof row.email === 'string' ? row.email.trim().toLowerCase() : '')
+  );
+  if (duplicateEmails.length) warnings.push('Existem e-mails duplicados após normalização de maiúsculas/minúsculas.');
+
+  const duplicateSessionTokens = duplicateValues(
+    db.sessions.filter(isObject).map((row) => row.token)
+  );
+  if (duplicateSessionTokens.length) warnings.push('Existem tokens de sessão duplicados.');
+
+  const duplicateResetTokens = duplicateValues(
+    db.passwordResetTokens.filter(isObject).map((row) => row.tokenHash)
+  );
+  if (duplicateResetTokens.length) warnings.push('Existem hashes de token de recuperação duplicados.');
+
+  const duplicateStripeEvents = duplicateValues(
+    Array.isArray(db.processedStripeEventIds) ? db.processedStripeEventIds : []
+  );
+  if (duplicateStripeEvents.length) warnings.push('Existem IDs de eventos Stripe repetidos.');
+
+  const duplicateCompletions = duplicateValues(
+    completions.filter(isObject).map((row) => `${row.missionId}::${row.childId}::${row.dateKey}`)
+  );
+  if (duplicateCompletions.length) warnings.push('Existem conclusões de missão duplicadas para a mesma criança/data.');
+
   const invalidTransactions = transactions.filter((row) => !isObject(row)
     || !Number.isSafeInteger(row.amount) || row.amount === 0
     || typeof row.referenceId !== 'string' || !row.referenceId.length).length;
   if (invalidTransactions) warnings.push('Existem transações com valor ou referência inválida.');
 
-  const idsUnusedOnlyForSummary = [missionIds, rewardIds, completionIds, redemptionIds];
-  void idsUnusedOnlyForSummary;
   return {
     errors,
     warnings,
@@ -151,10 +168,15 @@ try {
     process.exitCode = 2;
   }
   if (db !== undefined) {
-    const report = mainAudit(db, raw);
-    console.log(JSON.stringify(report, null, 2));
-    if (report.errors.length) process.exitCode = 2;
-    else if (report.warnings.length) process.exitCode = 1;
+    try {
+      const report = mainAudit(db, raw);
+      console.log(JSON.stringify(report, null, 2));
+      if (report.errors.length) process.exitCode = 2;
+      else if (report.warnings.length) process.exitCode = 1;
+    } catch {
+      console.error('ERRO: a estrutura JSON não é um objeto de banco válido. Nenhum dado foi alterado.');
+      process.exitCode = 2;
+    }
   }
 } catch (error) {
   const message = error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT'
