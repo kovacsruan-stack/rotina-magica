@@ -12,7 +12,7 @@ Aplicação SaaS para organização lúdica e positiva de rotinas infantis com m
 ## Rodar localmente
 
 ```bash
-npm install
+npm ci
 cp .env.example .env
 npm test
 npm run lint
