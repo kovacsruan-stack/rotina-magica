@@ -18,6 +18,7 @@ import {
   Reward,
   RewardRedemption,
   StarTransaction,
+  SupportedCurrency,
   ThemeColor
 } from './src/domain/types.ts';
 import {
@@ -27,6 +28,9 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  getMissionDateKey,
+  isMissionScheduledForToday,
+  isMissionUnlockedAt,
   validateProfilePhoto,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
@@ -80,9 +84,46 @@ function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
+function getRequestCountry(req: Request): string | undefined {
+  const country = (
+    (req.headers['cf-ipcountry'] as string) ||
+    (req.headers['x-vercel-ip-country'] as string) ||
+    (req.headers['x-country-code'] as string) ||
+    ''
+  ).trim().toUpperCase();
+
+  return /^[A-Z]{2}$/.test(country) ? country : undefined;
+}
+
+function getRequestCurrency(req: Request): SupportedCurrency {
+  const country = getRequestCountry(req);
+  if (country === 'BR') return 'BRL';
+
+  const europeanCountries = [
+    'PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH',
+    'GR', 'FI', 'LU', 'MT', 'CY', 'EE', 'LV', 'LT', 'SK', 'SI',
+    'HR', 'BA', 'ME', 'MK', 'AL', 'XK'
+  ];
+  return country && europeanCountries.includes(country) ? 'EUR' : 'USD';
+}
+
+function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurrency): string | undefined {
+  const suffix = cycle === 'monthly' ? 'MONTHLY' : 'YEARLY';
+  const regionalPrice = process.env[`STRIPE_PRICE_${suffix}_ID_${currency}`]?.trim();
+  if (regionalPrice) return regionalPrice;
+
+  // Backwards-compatible legacy price IDs are treated as BRL only.
+  return currency === 'BRL' ? process.env[`STRIPE_PRICE_${suffix}_ID`]?.trim() || undefined : undefined;
+}
+
 function isStripeConfigured(): boolean {
   const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
+  const hasValidKey = Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
+  const hasWebhookSecret = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
+  const hasCompletePriceSet = (['BRL', 'USD', 'EUR'] as SupportedCurrency[]).some(
+    (currency) => getStripePriceId('monthly', currency) && getStripePriceId('yearly', currency)
+  );
+  return hasValidKey && hasWebhookSecret && hasCompletePriceSet;
 }
 
 function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
@@ -819,6 +860,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       starsReward,
       daysOfWeek,
       scheduledTime,
+      timeZone,
       frequency,
       requiresApproval
     } = req.body as {
@@ -830,6 +872,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       starsReward?: number;
       daysOfWeek?: DayOfWeek[];
       scheduledTime?: string;
+      timeZone?: string;
       frequency?: MissionFrequency;
       requiresApproval?: boolean;
     };
@@ -850,6 +893,24 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
 
     if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
       res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+      return;
+    }
+
+    const normalizedScheduledTime = typeof scheduledTime === 'string' && scheduledTime.trim()
+      ? scheduledTime.trim()
+      : undefined;
+    if (normalizedScheduledTime && !/^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(normalizedScheduledTime)) {
+      res.status(400).json({ error: 'Informe um horário válido no formato HH:MM.' });
+      return;
+    }
+
+    const requestedTimeZone = typeof timeZone === 'string' && timeZone.trim()
+      ? timeZone.trim()
+      : Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
+    } catch {
+      res.status(400).json({ error: 'Fuso horário inválido. Selecione novamente o horário da missão.' });
       return;
     }
 
@@ -882,7 +943,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         icon: icon || 'sparkles',
         starsReward: Math.round(stars),
         daysOfWeek,
-        scheduledTime: scheduledTime ? scheduledTime.trim() : undefined,
+        scheduledTime: normalizedScheduledTime,
+        timeZone: requestedTimeZone,
         frequency: frequency || 'daily',
         requiresApproval: Boolean(requiresApproval),
         status: 'active',
@@ -947,7 +1009,22 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.daysOfWeek = updates.daysOfWeek;
       }
       if (updates.scheduledTime !== undefined) {
-        mission.scheduledTime = updates.scheduledTime ? updates.scheduledTime.trim() : undefined;
+        const scheduled = typeof updates.scheduledTime === 'string' ? updates.scheduledTime.trim() : '';
+        if (scheduled && !/^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(scheduled)) {
+          throw new Error('Informe um horário válido no formato HH:MM.');
+        }
+        mission.scheduledTime = scheduled || undefined;
+      }
+      if (updates.timeZone !== undefined) {
+        const requestedTimeZone = typeof updates.timeZone === 'string' ? updates.timeZone.trim() : '';
+        if (requestedTimeZone) {
+          try {
+            new Intl.DateTimeFormat('en-US', { timeZone: requestedTimeZone });
+          } catch {
+            throw new Error('Fuso horário inválido.');
+          }
+        }
+        mission.timeZone = requestedTimeZone || undefined;
       }
       if (updates.frequency) {
         mission.frequency = updates.frequency;
@@ -978,7 +1055,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
     const familyId = req.familyId!;
     const { missionId } = req.params;
     const { childId, dateKey } = req.body as { childId?: string; dateKey?: string };
-    const targetDate = dateKey || getTodayDateKey();
+    const requestedDateKey = dateKey;
 
     if (!childId) {
       res.status(400).json({ error: 'Selecione qual criança está concluindo a missão.' });
@@ -994,6 +1071,23 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
         throw new Error('Esta missão está pausada no momento.');
       }
 
+      const currentTime = new Date();
+      if (mission.timeZone) {
+        if (!isMissionScheduledForToday(mission, currentTime)) {
+          throw new Error('Esta missão não está programada para hoje.');
+        }
+        const missionDateKey = getMissionDateKey(mission, currentTime);
+        if (requestedDateKey && requestedDateKey !== missionDateKey) {
+          throw new Error('A missão só pode ser concluída na data local programada.');
+        }
+      }
+      if (!isMissionUnlockedAt(mission, currentTime)) {
+        throw new Error(`Esta missão estará disponível às ${mission.scheduledTime}.`);
+      }
+      const targetDate = mission.timeZone
+        ? getMissionDateKey(mission, currentTime)
+        : requestedDateKey || getTodayDateKey();
+
       const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
       if (!child || child.status !== 'active') {
         throw new Error('Perfil infantil inválido ou arquivado.');
@@ -1007,7 +1101,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
         throw new Error('Esta missão já foi concluída hoje! Não é possível ganhar estrelas duplicadas.');
       }
 
-      const now = new Date().toISOString();
+      const now = currentTime.toISOString();
       const completionId = `comp-${crypto.randomUUID().slice(0, 8)}`;
       const initialStatus = mission.requiresApproval ? 'pending_approval' : 'approved';
 
@@ -1332,76 +1426,231 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 // ============================================================================
 
 app.get('/api/geo-currency', (req: Request, res: Response) => {
-  try {
-    const country = (
-      (req.headers['cf-ipcountry'] as string) ||
-      (req.headers['x-country-code'] as string) ||
-      ''
-    ).toUpperCase();
-
-    const acceptLang = ((req.headers['accept-language'] as string) || '').toLowerCase();
-
-    if (country === 'BR' || acceptLang.startsWith('pt-br') || acceptLang.startsWith('pt')) {
-      res.json({ currency: 'BRL', country: country || 'BR' });
-      return;
-    }
-
-    const europeanCountries = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH', 'GR', 'FI'];
-    if (europeanCountries.includes(country)) {
-      res.json({ currency: 'EUR', country });
-      return;
-    }
-
-    res.json({ currency: 'USD', country: country || 'US' });
-  } catch {
-    res.json({ currency: 'BRL', country: 'BR' });
-  }
-});
-
-app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
-  const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
-
-  if (!isStripeConfigured()) {
-    res.status(200).json({
-      configured: false,
-      error:
-        'Provedor de pagamentos (Stripe) ainda não configurado neste ambiente. Conforme as diretrizes de segurança, pagamentos aprovados não são simulados e o aplicativo permanece 100% funcional no Plano Gratuito.',
-      missingEnvVars: [
-        'STRIPE_SECRET_KEY',
-        'STRIPE_WEBHOOK_SECRET',
-        billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'
-      ],
-      selectedPlan: {
-        cycle: billingCycle,
-        priceBrl:
-          billingCycle === 'yearly'
-            ? PLAN_CONFIGS.premium.yearlyPriceBrl
-            : PLAN_CONFIGS.premium.monthlyPriceBrl
-      }
-    });
-    return;
-  }
-
+  const country = getRequestCountry(req);
   res.json({
-    configured: true,
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready`
+    currency: getRequestCurrency(req),
+    country: country || null,
+    source: country ? 'edge-ip-country' : 'default'
   });
 });
 
-// Endpoint com validação criptográfica de assinatura de webhook do Stripe
-app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
-  const signature = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
+    const billingCycle: 'monthly' | 'yearly' = cycle === 'yearly' ? 'yearly' : 'monthly';
+    const currency = getRequestCurrency(req);
+    const priceId = getStripePriceId(billingCycle, currency);
+    const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+    const missingEnvVars: string[] = [];
 
-  if (!webhookSecret || !signature) {
-    res.status(400).json({
-      error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
+    if (!secretKey || !secretKey.startsWith('sk_') || secretKey.includes('ficticia')) {
+      missingEnvVars.push('STRIPE_SECRET_KEY');
+    }
+    if (!webhookSecret) missingEnvVars.push('STRIPE_WEBHOOK_SECRET');
+    if (!priceId) {
+      missingEnvVars.push(`STRIPE_PRICE_${billingCycle.toUpperCase()}_ID_${currency}`);
+    }
+
+    const configuredAppUrl = process.env.APP_URL?.trim();
+    const appUrlValue = configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000');
+    let appUrl: URL | undefined;
+    if (appUrlValue) {
+      try {
+        appUrl = new URL(appUrlValue);
+        if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+      } catch {
+        res.status(500).json({ configured: false, error: 'APP_URL precisa ser uma URL HTTP ou HTTPS válida.' });
+        return;
+      }
+    } else {
+      missingEnvVars.push('APP_URL');
+    }
+
+    if (missingEnvVars.length > 0 || !priceId || !secretKey || !appUrl) {
+      res.status(200).json({
+        configured: false,
+        error: 'O checkout ainda não está completamente configurado. Nenhuma cobrança foi iniciada.',
+        missingEnvVars,
+        selectedPlan: {
+          cycle: billingCycle,
+          currency,
+          priceIdConfigured: Boolean(priceId),
+          priceBrl: billingCycle === 'yearly'
+            ? PLAN_CONFIGS.premium.yearlyPriceBrl
+            : PLAN_CONFIGS.premium.monthlyPriceBrl
+        }
+      });
+      return;
+    }
+
+    const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+    if (!family) {
+      res.status(404).json({ configured: true, error: 'Conta familiar não encontrada.' });
+      return;
+    }
+
+    if (family.planTier === 'premium' && family.stripeSubscriptionStatus === 'active') {
+      res.status(409).json({ configured: true, error: 'Esta família já possui uma assinatura Premium ativa.' });
+      return;
+    }
+
+    const params = new URLSearchParams({
+      mode: 'subscription',
+      'success_url': new URL('/?checkout=success&session_id={CHECKOUT_SESSION_ID}', appUrl).toString(),
+      'cancel_url': new URL('/?checkout=cancelled', appUrl).toString(),
+      'client_reference_id': family.id,
+      customer_email: family.email,
+      'line_items[0][price]': priceId,
+      'line_items[0][quantity]': '1',
+      'metadata[familyId]': family.id,
+      'metadata[billingCycle]': billingCycle,
+      'metadata[currency]': currency,
+      'subscription_data[metadata][familyId]': family.id,
+      'subscription_data[metadata][billingCycle]': billingCycle,
+      'subscription_data[metadata][currency]': currency
     });
+
+    const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
+
+    const stripePayload = await stripeResponse.json().catch(() => null) as {
+      id?: string;
+      url?: string;
+      error?: { message?: string; type?: string };
+    } | null;
+
+    if (!stripeResponse.ok || !stripePayload?.url) {
+      res.status(502).json({
+        configured: true,
+        error: 'O Stripe não conseguiu criar o checkout. Confira os Price IDs, a moeda configurada e o ambiente das chaves.'
+      });
+      return;
+    }
+
+    res.json({
+      configured: true,
+      checkoutUrl: stripePayload.url,
+      sessionId: stripePayload.id,
+      cycle: billingCycle,
+      currency
+    });
+  } catch {
+    res.status(500).json({ configured: false, error: 'Não foi possível iniciar o checkout agora. Tente novamente em instantes.' });
+  }
+});
+
+// Webhook Stripe: valida a assinatura HMAC do corpo bruto antes de atualizar qualquer plano.
+app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
+  const signatureHeader = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const rawBody = req.rawBody;
+
+  if (!webhookSecret || typeof signatureHeader !== 'string' || !rawBody) {
+    res.status(400).json({ error: 'Webhook Stripe inválido ou não configurado.' });
     return;
   }
 
-  res.json({ received: true });
+  const signatureParts = signatureHeader.split(',').map((part) => part.trim().split('=', 2));
+  const timestampText = signatureParts.find(([key]) => key === 't')?.[1];
+  const signatures = signatureParts.filter(([key]) => key === 'v1').map(([, value]) => value);
+  const timestamp = Number(timestampText);
+
+  if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300 || signatures.length === 0) {
+    res.status(400).json({ error: 'Assinatura Stripe inválida ou expirada.' });
+    return;
+  }
+
+  const expectedSignature = crypto
+    .createHmac('sha256', webhookSecret)
+    .update(`${timestamp}.`)
+    .update(rawBody)
+    .digest();
+
+  const signatureIsValid = signatures.some((candidate) => {
+    if (!/^[a-f0-9]{64}$/i.test(candidate)) return false;
+    const provided = Buffer.from(candidate, 'hex');
+    return provided.length === expectedSignature.length && crypto.timingSafeEqual(provided, expectedSignature);
+  });
+
+  if (!signatureIsValid) {
+    res.status(400).json({ error: 'Assinatura Stripe inválida.' });
+    return;
+  }
+
+  const event = req.body as {
+    id?: string;
+    type?: string;
+    data?: { object?: Record<string, unknown> };
+  };
+  const object = event.data?.object || {};
+  const metadata = object.metadata && typeof object.metadata === 'object'
+    ? object.metadata as Record<string, unknown>
+    : {};
+  const metadataFamilyId = typeof metadata.familyId === 'string' ? metadata.familyId : undefined;
+  const clientReferenceId = typeof object.client_reference_id === 'string'
+    ? object.client_reference_id
+    : undefined;
+  const familyId = metadataFamilyId || clientReferenceId;
+
+  try {
+    if (event.type === 'checkout.session.completed' && familyId) {
+      const mode = object.mode;
+      const paymentStatus = object.payment_status;
+      if (mode === 'subscription' && (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')) {
+        await dbStore.transact((db) => {
+          const family = db.families.find((item) => item.id === familyId);
+          if (family) {
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'active';
+          }
+        });
+      }
+    }
+
+    if (
+      (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated') &&
+      metadataFamilyId
+    ) {
+      const status = typeof object.status === 'string' ? object.status : 'inactive';
+      await dbStore.transact((db) => {
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (!family) return;
+
+        if (status === 'active' || status === 'trialing') {
+          family.planTier = 'premium';
+          family.stripeSubscriptionStatus = 'active';
+        } else if (status === 'past_due') {
+          // Keep premium access temporarily while Stripe marks the subscription overdue.
+          family.planTier = 'premium';
+          family.stripeSubscriptionStatus = 'past_due';
+        } else {
+          family.planTier = 'free';
+          family.stripeSubscriptionStatus = 'inactive';
+        }
+      });
+    }
+
+    if (event.type === 'customer.subscription.deleted' && metadataFamilyId) {
+      await dbStore.transact((db) => {
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          family.planTier = 'free';
+          family.stripeSubscriptionStatus = 'inactive';
+        }
+      });
+    }
+
+    res.json({ received: true, eventId: event.id || null });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível processar o evento de cobrança.' });
+  }
 });
 
 // ============================================================================
