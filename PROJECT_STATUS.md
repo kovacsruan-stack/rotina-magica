@@ -122,6 +122,7 @@ Pull Request: https://github.com/kovacsruan-stack/rotina-magica/pull/4
 - Validação de dias e frequência da missão e limites de resgate/custo de recompensa.
 - Rate limiting deixou de ler diretamente `X-Forwarded-For`. O servidor usa `req.ip`; configure `TRUST_PROXY_HOPS` somente após verificar a topologia do proxy no deploy.
 - CI passou a disparar para branches `integration/**` e PRs direcionados a elas.
+- Service worker atualizado para registrar cache writes no ciclo correto do evento, clonar respostas antes da entrega e invalidar o cache anterior.
 
 ### Validação da integração
 
