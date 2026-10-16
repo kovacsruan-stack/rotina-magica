@@ -65,3 +65,18 @@ export function shouldApplyStripeEvent(lastAppliedCreated: unknown, incomingCrea
     incomingCreated > 0 &&
     incomingCreated >= lastAppliedCreated;
 }
+
+
+/** Only redirect to Stripe-hosted Checkout, never to an arbitrary HTTPS URL. */
+export function isSafeStripeCheckoutUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' &&
+      url.hostname === 'checkout.stripe.com' &&
+      !url.username &&
+      !url.password;
+  } catch {
+    return false;
+  }
+}
