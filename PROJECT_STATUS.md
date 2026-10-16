@@ -306,3 +306,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Operação: servidor fecha conexões HTTP e o pool PostgreSQL ao receber `SIGINT`/`SIGTERM`, com timeout de segurança para shutdown. A nova suíte `src/utils/reminders.test.ts` cobre storage bloqueado e histórico de lembretes; execução aguarda CI funcional.
 
 - A validação do importador agora é uma unidade de domínio testável (`src/domain/migration-validation.ts`) e tem cobertura para identidades duplicadas, tenant inexistente e tokens/ledger inconsistentes; ainda sem execução confirmada.
+
+- Resiliência do cliente: `src/api.ts` trata navegadores que bloqueiam `localStorage`; a leitura de sessão falha fechada sem quebrar a tela inicial, o logout não trava e a falha de persistência de token informa o problema ao usuário. Ainda falta validar manualmente os cenários em Safari/iOS e navegação privada.
