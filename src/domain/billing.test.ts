@@ -4,6 +4,7 @@ import {
   buildStripeCheckoutIdempotencyKey,
   isBillingCycle,
   isSafeStripeCheckoutUrl,
+  isSafeStripePortalUrl,
   isSafeStripeReturnUrl,
   isStripeTestSecret,
   isValidStripeIdempotencyKey,
@@ -59,4 +60,11 @@ test('Checkout redirects accept only the Stripe-hosted HTTPS checkout domain', (
   assert.equal(isSafeStripeCheckoutUrl('https://evil.example/checkout'), false);
   assert.equal(isSafeStripeCheckoutUrl('https://user:pass@checkout.stripe.com/c/pay/cs_test_example'), false);
   assert.equal(isSafeStripeCheckoutUrl('not-a-url'), false);
+});
+
+test('Customer Portal redirects accept only Stripe billing HTTPS host', () => {
+  assert.equal(isSafeStripePortalUrl('https://billing.stripe.com/p/session/test_session'), true);
+  assert.equal(isSafeStripePortalUrl('http://billing.stripe.com/p/session/test_session'), false);
+  assert.equal(isSafeStripePortalUrl('https://checkout.stripe.com/c/pay/cs_test_example'), false);
+  assert.equal(isSafeStripePortalUrl('https://evil.example/billing'), false);
 });
