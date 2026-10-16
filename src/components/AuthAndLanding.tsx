@@ -100,8 +100,8 @@ export function AuthAndLanding({
           setLoading(false);
           return;
         }
-        if (password.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(password)) {
-          setError(isEnglish ? 'Password must be at least 8 characters and include a number or special symbol.' : 'A senha deve conter no mínimo 8 caracteres e pelo menos um número ou símbolo especial.');
+        if (password.length < 8 || password.length > 256 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(password)) {
+          setError(isEnglish ? 'Password must be 8–256 characters and include a number or special symbol.' : 'A senha deve conter de 8 a 256 caracteres e pelo menos um número ou símbolo especial.');
           setLoading(false);
           return;
         }
@@ -122,8 +122,8 @@ export function AuthAndLanding({
           setAuthMode('resetWithToken');
         }
       } else if (authMode === 'resetWithToken') {
-        if (newPassword.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(newPassword)) {
-          setError(isEnglish ? 'New password must be at least 8 characters and include a number or special symbol.' : 'A nova senha deve ter no mínimo 8 caracteres e conter pelo menos um número ou símbolo especial.');
+        if (newPassword.length < 8 || newPassword.length > 256 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(newPassword)) {
+          setError(isEnglish ? 'New password must be 8–256 characters and include a number or special symbol.' : 'A nova senha deve ter de 8 a 256 caracteres e conter pelo menos um número ou símbolo especial.');
           setLoading(false);
           return;
         }
@@ -436,6 +436,7 @@ export function AuthAndLanding({
                     <input
                       id="auth-password"
                       type="password"
+                      maxLength={256}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -515,6 +516,7 @@ export function AuthAndLanding({
                       <input
                         id="auth-new-password"
                         type="password"
+                        maxLength={256}
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
