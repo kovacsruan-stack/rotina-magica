@@ -52,3 +52,32 @@ test('Stripe price IDs are selected server-side by region and billing cycle', ()
   assert.equal(getRegionalStripePriceId('CA', 'yearly', env), 'price_usd_year');
   assert.equal(getRegionalStripePriceId('PT', 'monthly', {}), undefined);
 });
+
+
+test('explicit Brazil Price IDs take precedence over legacy IDs', () => {
+  const env = {
+    STRIPE_PRICE_BR_MONTHLY_ID: 'price_br_new_month',
+    STRIPE_PRICE_MONTHLY_ID: 'price_br_legacy_month',
+    STRIPE_PRICE_BR_YEARLY_ID: 'price_br_new_year',
+    STRIPE_PRICE_YEARLY_ID: 'price_br_legacy_year'
+  };
+  assert.equal(getRegionalStripePriceId('BR', 'monthly', env), 'price_br_new_month');
+  assert.equal(getRegionalStripePriceId('BR', 'yearly', env), 'price_br_new_year');
+});
+
+test('regional Stripe resolver rejects malformed IDs and never crosses currencies', () => {
+  assert.equal(getRegionalStripePriceId('PT', 'monthly', {
+    STRIPE_PRICE_EUR_MONTHLY_ID: 'sk_test_not_a_price_id',
+    STRIPE_PRICE_MONTHLY_ID: 'price_brl_month'
+  }), undefined);
+  assert.equal(getRegionalStripePriceId('US', 'yearly', {
+    STRIPE_PRICE_EUR_YEARLY_ID: 'price_eur_year',
+    STRIPE_PRICE_MONTHLY_ID: 'price_brl_month'
+  }), undefined);
+});
+
+test('country header parser ignores invalid values', () => {
+  assert.equal(getCountryFromRequestHeaders({ 'cf-ipcountry': 'USA' }), 'BR');
+  assert.equal(getCountryFromRequestHeaders({ 'cf-ipcountry': '1!' }), 'BR');
+  assert.equal(getCountryFromRequestHeaders({ 'cf-ipcountry': ['PT', 'US'] }), 'PT');
+});
