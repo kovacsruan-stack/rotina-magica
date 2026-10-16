@@ -65,6 +65,8 @@ export interface Mission {
   starsReward: number;
   daysOfWeek: DayOfWeek[];
   scheduledTime?: string;
+  /** IANA timezone captured when the family configures the routine schedule. */
+  timeZone?: string;
   frequency: MissionFrequency;
   requiresApproval: boolean;
   status: 'active' | 'paused';
