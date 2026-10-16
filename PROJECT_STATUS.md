@@ -312,3 +312,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - A consistência de versão PostgreSQL usa uma função pura testada em `src/domain/persistence.test.ts`; os testes estão incluídos no comando `npm test`, aguardando CI funcional.
 
 - Internacionalização resiliente: leitura/gravação da preferência de idioma agora trata `localStorage` bloqueado; seleção de idioma continua ativa na sessão e usa o idioma do navegador como fallback. A validação manual em Safari/iOS e modo privado ainda está pendente.
+
+- Sessão do cliente: o token ativo pode continuar em memória na aba se o storage ficar indisponível após autenticação; se um novo token não puder ser persistido, a aplicação tenta revogar a sessão recém-criada e não mantém o fallback. A persistência entre recargas exige storage disponível.
