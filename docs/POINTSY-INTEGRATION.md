@@ -99,3 +99,6 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Adicionado checklist de release cobrindo autorização de contas convidadas, limites de resgate, cenários Stripe em sandbox, recuperação de senha, migração/backup PostgreSQL e validação PWA. O checklist é um plano de aceite, não evidência de execução.
 
 - A exportação completa de dados familiares foi restringida ao titular no servidor, e a interface oculta o botão para responsáveis convidados. A API continua sendo a barreira de segurança; a ocultação visual é apenas UX.
+
+- Limites de resgate de recompensas agora têm validação de domínio compartilhada, não aceitam decimais/texto/valores acima de 1000, não podem ser reduzidos abaixo dos resgates já contabilizados e são expostos no formulário do responsável. A disponibilidade mostra quando o limite foi atingido.
+- `sanitizeText` preserva letras e nomes em scripts Unicode (por exemplo, chinês, cirílico e árabe) e remove caracteres de controle/formatação; testes cobrem limites inválidos e texto internacional.
