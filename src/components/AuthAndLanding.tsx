@@ -178,7 +178,7 @@ export function AuthAndLanding({
 
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
             <label className="sr-only" htmlFor="language-select">Language / Idioma</label>
-            <select id="language-select" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700" aria-label="Language / Idioma"><option value="pt-BR">🇧🇷 Português</option><option value="en">🇺🇸 English</option></select>
+            <select id="language-select" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700" aria-label="Language / Idioma"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
             {demoEnabled && (
               <button
                 type="button"
