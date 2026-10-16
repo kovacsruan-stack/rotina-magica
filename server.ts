@@ -100,11 +100,6 @@ function getTodayDateKey(): string {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function isStripeConfigured(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
-}
-
 function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
   return dbStore.read((db) => {
     const family = db.families.find((f) => f.id === familyId);
