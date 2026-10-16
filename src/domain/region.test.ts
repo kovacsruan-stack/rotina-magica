@@ -36,6 +36,7 @@ test('regional language defaults use Portuguese for Brazil/Portugal and English 
   assert.equal(languageForCountry('pt'), 'pt-BR');
   assert.equal(languageForCountry('US'), 'en-US');
   assert.equal(languageForCountry('CA'), 'en-US');
+  assert.equal(languageForCountry(' us '), 'en-US');
   assert.equal(languageForCountry(undefined), undefined);
   assert.equal(languageForCountry('Brazil'), undefined);
 });
