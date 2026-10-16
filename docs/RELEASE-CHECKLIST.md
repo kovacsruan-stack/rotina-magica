@@ -118,5 +118,6 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Executar a suíte `src/domain/migration-validation.test.ts` e confirmar que cada snapshot inconsistente é rejeitado sem iniciar a transação de importação.
 
 - [ ] Simular `localStorage` bloqueado/cheio no login, logout e inicialização: confirmar que a aplicação não trava, que falha ao persistir sessão é explicada, que a sessão recém-criada é revogada no servidor (best effort) e que o logout limpa o estado em memória.
+- [ ] Com `localStorage` bloqueado, confirmar que o idioma inicial usa o navegador, a troca de idioma funciona durante a sessão e a detecção regional opcional não causa erro.
 
 - [ ] Executar `src/domain/persistence.test.ts` e verificar que versões antigas/inválidas nunca substituem um snapshot mais recente.
