@@ -232,7 +232,7 @@ export function translateRedemptionStatus(status: RedemptionStatus): string {
 
 /** Strict calendar-date validation for API/domain values using YYYY-MM-DD. */
 export function isValidCalendarDateKey(dateKey: string): boolean {
-  if (typeof dateKey !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(dateKey)) return false;
+  if (typeof dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
   const [year, month, day] = dateKey.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
   return date.getUTCFullYear() === year &&
