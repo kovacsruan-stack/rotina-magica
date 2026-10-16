@@ -305,7 +305,7 @@ export function ChildExperience({
 
         {/* Hero Infantil de Saudação, Saldo de Estrelas e Barra de Progresso */}
         <section className="bg-white border border-amber-200/80 rounded-3xl p-5 sm:p-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 lg:gap-6">
             <div className="flex items-center gap-4 sm:gap-5">
               <MascotAvatar avatarId={currentChild.avatarId} size="xl" photoDataUrl={currentChild.photoDataUrl} />
               <div>
