@@ -62,6 +62,25 @@ const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
 // Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
 
+const ttsRequestWindows = new Map<string, { windowStartedAt: number; count: number }>();
+function allowTtsRequest(familyId: string): boolean {
+  const now = Date.now();
+  const window = ttsRequestWindows.get(familyId);
+  if (!window || now - window.windowStartedAt >= 60_000) {
+    ttsRequestWindows.set(familyId, { windowStartedAt: now, count: 1 });
+    return true;
+  }
+  if (window.count >= 20) return false;
+  window.count += 1;
+
+  if (ttsRequestWindows.size > 10_000) {
+    for (const [key, item] of ttsRequestWindows) {
+      if (now - item.windowStartedAt >= 60_000) ttsRequestWindows.delete(key);
+    }
+  }
+  return true;
+}
+
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
   express.json({
@@ -195,6 +214,84 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   req.familyId = session.familyId;
   next();
 }
+
+app.post('/api/tts', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const apiKey = process.env.GOOGLE_CLOUD_TTS_API_KEY?.trim();
+  if (!apiKey) {
+    res.status(503).json({ configured: false, error: 'A voz neural da Lumi ainda não está configurada.' });
+    return;
+  }
+
+  const requestBody = req.body as { text?: unknown; lang?: unknown };
+  if (
+    typeof requestBody.text !== 'string' ||
+    requestBody.text.trim().length === 0 ||
+    requestBody.text.length > 500 ||
+    (requestBody.lang !== 'pt-BR' && requestBody.lang !== 'en-US')
+  ) {
+    res.status(400).json({ configured: true, error: 'Texto de voz ou idioma inválido.' });
+    return;
+  }
+
+  const familyId = req.familyId!;
+  if (!allowTtsRequest(familyId)) {
+    res.setHeader('Retry-After', '60');
+    res.status(429).json({ configured: true, error: 'Muitas solicitações de voz. Tente novamente em um minuto.' });
+    return;
+  }
+
+  const safeText = sanitizeText(requestBody.text, 450);
+  if (!safeText) {
+    res.status(400).json({ configured: true, error: 'O texto não contém conteúdo narrável.' });
+    return;
+  }
+
+  const voice = requestBody.lang === 'pt-BR' ? 'pt-BR-Neural2-A' : 'en-US-Neural2-F';
+  try {
+    const ttsUrl = new URL('https://texttospeech.googleapis.com/v1/text:synthesize');
+    ttsUrl.searchParams.set('key', apiKey);
+    const providerResponse = await fetch(ttsUrl, {
+      method: 'POST',
+      signal: AbortSignal.timeout(8_000),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: { text: safeText },
+        voice: { languageCode: requestBody.lang, name: voice },
+        audioConfig: {
+          audioEncoding: 'MP3',
+          speakingRate: 0.94,
+          pitch: 1.0,
+          volumeGainDb: 0
+        }
+      })
+    });
+
+    const providerPayload = await providerResponse.json().catch(() => null) as {
+      audioContent?: string;
+      error?: { message?: string };
+    } | null;
+
+    if (
+      !providerResponse.ok ||
+      typeof providerPayload?.audioContent !== 'string' ||
+      providerPayload.audioContent.length > 1_500_000
+    ) {
+      res.status(502).json({
+        configured: true,
+        error: 'A voz neural está temporariamente indisponível. Use a voz do dispositivo.'
+      });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.json({ configured: true, audioContent: providerPayload.audioContent, contentType: 'audio/mpeg' });
+  } catch {
+    res.status(502).json({
+      configured: true,
+      error: 'A voz neural está temporariamente indisponível. Use a voz do dispositivo.'
+    });
+  }
+});
 
 // ============================================================================
 // 4.1. AUTENTICAÇÃO, SESSÃO E RECUPERAÇÃO DE SENHA COM SALT ALEATÓRIO
