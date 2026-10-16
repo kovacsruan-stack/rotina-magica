@@ -35,6 +35,10 @@ O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Es
 
 A cobrança Stripe e o webhook permanecem desativados até a implementação completa da integração real. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
 
+## Status e liberação
+
+Consulte [PROJECT_STATUS.md](./PROJECT_STATUS.md) para evidências de CI, limitações conhecidas e bloqueios de produção, e [ROADMAP.md](./ROADMAP.md) para a sequência de entrega. A CI verde valida apenas os comandos automatizados definidos; não significa homologação para produção. O runtime ainda usa JSON local e o Stripe permanece desativado.
+
 ## Repositório
 
 Este é o repositório principal de desenvolvimento do Rotina Mágica. Alterações devem ser feitas em branches e revisadas por pull request antes de integrar à `main`.
