@@ -151,3 +151,15 @@
   - USD anual US$ 39,99: `price_1URB5uJKSqr8gbEar5RVMOhG`
 - **Atenção:** são preços ativos em produção e poderão ser cobrados caso sejam conectados a um checkout live. Isso não significa que o checkout live esteja habilitado: o código atual bloqueia chaves `sk_live_` e ainda exige homologação completa antes de liberar cobrança real.
 - Não foram criadas nem armazenadas chaves secretas. A integração de checkout/webhook, configuração segura das variáveis de ambiente e testes de ponta a ponta continuam pendentes.
+
+
+## Continuação de trabalho — catálogo Stripe e documentação (16/10/2026)
+
+- Confirmado que o catálogo de teste existe com um produto e seis preços recorrentes ativos (BRL/EUR/USD), todos em modo de teste.
+- Confirmado que, após autorização explícita, o catálogo live separado também foi criado com um produto e seis preços recorrentes ativos. A criação dos preços não habilita checkout live nem representa uma cobrança.
+- Criado `docs/STRIPE_ENVIRONMENT_MATRIX.md` com os IDs dos dois ambientes, mapeamento para variáveis, configuração esperada de webhook, práticas para manter segredos fora do Git e checklist de release.
+- Atualizado `ROADMAP.md` para distinguir catálogo criado de homologação pendente e registrar que suporte live ainda exige implementação/revisão separada.
+- Atualizado `README.md` para apontar para a matriz e não descrever os preços regionais como apenas propostas.
+- **Validação de código nesta rodada:** não foram executados `npm test`, `npm run lint`, `npm run build` ou uma execução CI por meio destas alterações de documentação. Não declarar esses comandos como aprovados neste commit.
+- **Ainda bloqueado para produção:** runtime aceita apenas chaves Stripe de teste; variáveis/segredos de homologação ainda precisam ser configurados fora do Git; checkout e webhook ponta a ponta não foram homologados; store continua em JSON local; faltam testes de integração/autorização entre famílias, persistência compartilhada, recuperação real por e-mail, backup/restauração, observabilidade, revisão LGPD e QA mobile/acessibilidade.
+- Manter a PR em rascunho e não mesclar enquanto a CI não executar de fato no commit candidato e os bloqueios críticos não forem resolvidos.
