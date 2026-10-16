@@ -1422,6 +1422,15 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       res.status(401).json({ configured: false, error: 'Conta familiar não encontrada.' });
       return;
     }
+    if (family.stripeSubscriptionId && ['active', 'past_due'].includes(family.stripeSubscriptionStatus || '')) {
+      res.status(409).json({
+        configured: false,
+        error: family.stripeSubscriptionStatus === 'active'
+          ? 'Sua família já possui uma assinatura ativa. Use Gerenciar assinatura para alterar pagamento ou cancelamento.'
+          : 'Sua assinatura possui pagamento pendente. Use Gerenciar assinatura para atualizar a forma de pagamento.'
+      });
+      return;
+    }
 
     let customerId = family.stripeCustomerId;
     if (customerId) {
@@ -1479,6 +1488,44 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
   } catch (error) {
     console.error('Falha ao criar sessão de checkout Stripe:', error instanceof Error ? error.message : 'erro desconhecido');
     res.status(502).json({ configured: false, error: 'Não foi possível iniciar o checkout. Tente novamente mais tarde.' });
+  }
+});
+
+app.post('/api/billing/customer-portal', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const stripe = getStripeClient();
+  if (!stripe) {
+    res.status(503).json({ configured: false, error: 'Stripe Portal indisponível: configure uma chave de teste.' });
+    return;
+  }
+  const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+  if (!family) {
+    res.status(401).json({ configured: false, error: 'Conta familiar não encontrada.' });
+    return;
+  }
+  if (!family.stripeCustomerId) {
+    res.status(409).json({ configured: false, error: 'Ainda não existe cliente Stripe para esta família.' });
+    return;
+  }
+
+  const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\\/$/, '');
+  const returnUrl = `${appUrl}/billing/manage`;
+  if (!isSafeStripeReturnUrl(returnUrl, appUrl, process.env.NODE_ENV)) {
+    res.status(503).json({ configured: false, error: 'Configure APP_URL com a origem pública HTTPS da aplicação.' });
+    return;
+  }
+
+  try {
+    const portal = await stripe.billingPortal.sessions.create({
+      customer: family.stripeCustomerId,
+      return_url: returnUrl
+    });
+    if (!portal.url) {
+      res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL do portal de cobrança.' });
+      return;
+    }
+    res.json({ configured: true, url: portal.url });
+  } catch {
+    res.status(502).json({ configured: false, error: 'Não foi possível abrir o portal de cobrança. Verifique a configuração do Customer Portal no Stripe.' });
   }
 });
 
