@@ -161,7 +161,7 @@ export function ChildExperience({
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label="Navegação da Criança">
+          <nav className="hidden md:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label={isEnglish ? "Child Navigation" : "Navegação da Criança"}>
             <button
               type="button"
               onClick={() => setActiveSubTab('missions')}
@@ -231,7 +231,7 @@ export function ChildExperience({
         {/* Seletor de perfil infantil se houver mais de 1 ativo */}
         {activeChildren.length > 1 && (
           <div className="flex items-center gap-3 overflow-x-auto pb-2">
-            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Quem está jogando:</span>
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">{{isEnglish ? "Who is playing:" : "{isEnglish ? "Who is playing:" : "Quem está jogando:"}"}</span>
             {activeChildren.map((child) => (
               <button
                 key={child.id}
@@ -340,7 +340,7 @@ export function ChildExperience({
 
         {/* ABA 1: MISSÕES DO DIA */}
         {activeSubTab === 'missions' && (
-          <section className="space-y-4" aria-label="Lista de Missões do Dia">
+          <section className="space-y-4" aria-label={isEnglish ? "Today’s Mission List" : "Lista de Missões do Dia"}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <h2 className="text-xl font-bold text-slate-900 font-display">{
                 {isEnglish ? "Today’s Missions" : "Missões de Hoje"}
@@ -422,12 +422,12 @@ export function ChildExperience({
                         {isApproved ? (
                           <div className="w-full min-h-[48px] rounded-2xl bg-emerald-100/80 text-emerald-900 font-semibold text-sm flex items-center justify-center gap-2 px-4">
                             <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
-                            <span>Missão Cumprida! (+{mission.starsReward} estrelas)</span>
+                            <span>{isEnglish ? `Mission Completed! (+${mission.starsReward} stars)` : `Missão Cumprida! (+${mission.starsReward} estrelas)`}</span>
                           </div>
                         ) : isPending ? (
                           <div className="w-full min-h-[48px] rounded-2xl bg-amber-100/80 text-amber-950 font-semibold text-sm flex items-center justify-center gap-2 px-4">
                             <Clock className="w-5 h-5 text-amber-800 shrink-0" />
-                            <span>Aguardando confirmação dos pais (+{mission.starsReward} estrelas)</span>
+                            <span>{isEnglish ? `Waiting for parent approval (+${mission.starsReward} stars)` : `Aguardando confirmação dos pais (+${mission.starsReward} estrelas)`}</span>
                           </div>
                         ) : (
                           <button
