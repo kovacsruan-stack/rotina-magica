@@ -185,3 +185,10 @@
 - O commit atual não possui status checks reportados pelo GitHub; isso não equivale a CI aprovada. A PR #2 permanece aberta, em rascunho e sem merge.
 - Os testes foram escritos, mas não foram executados por um runner disponível nesta sessão. Próximo passo verificável: resolver a execução do GitHub Actions ou executar `npm ci && npm test && npm run lint && npm run build` em ambiente local limpo e anexar os resultados.
 - Não alterar o bloqueio de chaves live nem habilitar cobrança real nesta etapa.
+
+## Revisão de associação do webhook Stripe — 16/10/2026
+
+- O webhook agora resolve a família por uma função de domínio testável: se o evento assinado contém ID de cliente Stripe, ele precisa corresponder ao cliente persistido; se também houver `metadata.familyId`, os dois identificadores devem apontar para a mesma família.
+- Isso evita aplicar eventos a uma família diferente quando os metadados e o ID do cliente discordam. Foi incluído teste de unidade para correspondência, conflito e identificadores ausentes.
+- Ainda não há execução confirmada de testes/TypeScript/build para estes commits; tratar como alteração implementada, porém pendente de validação automatizada e sandbox.
+
