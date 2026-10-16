@@ -86,12 +86,13 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
       if (res.configured && res.checkoutUrl) {
         window.location.href = res.checkoutUrl;
       } else {
-        setStripeNotice(
-          res.error ||
-            (lang === 'en-US'
-              ? 'Stripe production keys are awaiting configuration in this environment. On the free plan, your full core access remains 100% active!'
-              : 'As chaves de produção do Stripe ainda não foram configuradas no ambiente. No plano gratuito, seu uso permanece 100% ativo com todos os recursos essenciais!')
-        );
+        const fallbackMessage = lang === 'en-US'
+          ? 'Stripe is not fully configured in this environment. No payment was started; your Free plan remains active.'
+          : 'O Stripe ainda não está totalmente configurado neste ambiente. Nenhuma cobrança foi iniciada e seu Plano Gratuito continua ativo.';
+        const missingConfiguration = res.missingEnvVars?.length
+          ? ` Configurar no servidor: ${res.missingEnvVars.join(', ')}.`
+          : '';
+        setStripeNotice(`${res.error || fallbackMessage}${missingConfiguration}`);
       }
     } catch (err) {
       setStripeNotice(err instanceof Error ? err.message : 'Erro ao iniciar checkout.');
