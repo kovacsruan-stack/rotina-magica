@@ -220,7 +220,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         throw new Error('Já existe uma conta cadastrada com este e-mail.');
       }
 
-      const familyId = `fam-${crypto.randomUUID().slice(0, 8)}`;
+      const familyId = `fam-${crypto.randomUUID()}`;
       const now = new Date().toISOString();
 
       db.families.push({
@@ -731,7 +731,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
 
       const newChild: ChildProfile = {
-        id: `child-${crypto.randomUUID().slice(0, 8)}`,
+        id: `child-${crypto.randomUUID()}`,
         familyId,
         name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
@@ -865,7 +865,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
 
       const newMission: Mission = {
-        id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+        id: `mis-${crypto.randomUUID()}`,
         familyId,
         childId: childId || 'all',
         title: safeTitle,
@@ -1007,7 +1007,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
       }
 
       const now = new Date().toISOString();
-      const completionId = `comp-${crypto.randomUUID().slice(0, 8)}`;
+      const completionId = `comp-${crypto.randomUUID()}`;
       const initialStatus = mission.requiresApproval ? 'pending_approval' : 'approved';
 
       const completion: MissionCompletion = {
@@ -1026,7 +1026,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
       if (initialStatus === 'approved' && !hasStarRewardForCompletion(db.transactions, completionId)) {
         const tx: StarTransaction = {
-          id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+          id: `tx-${crypto.randomUUID()}`,
           familyId,
           childId: child.id,
           type: 'mission_reward',
@@ -1077,7 +1077,7 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
 
       if (decision === 'approved' && !hasStarRewardForCompletion(db.transactions, completion.id)) {
         const tx: StarTransaction = {
-          id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+          id: `tx-${crypto.randomUUID()}`,
           familyId,
           childId: completion.childId,
           type: 'mission_reward',
@@ -1128,7 +1128,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
 
     await dbStore.transact((db) => {
       const reward: Reward = {
-        id: `rew-${crypto.randomUUID().slice(0, 8)}`,
+        id: `rew-${crypto.randomUUID()}`,
         familyId,
         authorizedChildId: authorizedChildId || 'all',
         title: safeTitle,
@@ -1227,7 +1227,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
       }
 
       const now = new Date().toISOString();
-      const redemptionId = `red-${crypto.randomUUID().slice(0, 8)}`;
+      const redemptionId = `red-${crypto.randomUUID()}`;
 
       const redemption: RewardRedemption = {
         id: redemptionId,
@@ -1245,7 +1245,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
       reward.redemptionsCount += 1;
 
       const debitTx: StarTransaction = {
-        id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+        id: `tx-${crypto.randomUUID()}`,
         familyId,
         childId: child.id,
         type: 'reward_redemption',
@@ -1302,7 +1302,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
         );
         if (!alreadyRefunded) {
           db.transactions.push({
-            id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+            id: `tx-${crypto.randomUUID()}`,
             familyId,
             childId: redemption.childId,
             type: 'redemption_refund',
