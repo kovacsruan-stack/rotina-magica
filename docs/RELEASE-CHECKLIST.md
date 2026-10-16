@@ -91,3 +91,8 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que perfis arquivados não podem concluir missões nem solicitar resgates.
 - [ ] Validar que quantidades fracionárias de estrelas/custos e ícones muito longos são rejeitados/normalizados.
 - [ ] Verificar exportação de portabilidade com responsáveis ativos/inativos e confirmar que hashes, PIN, sessões, tokens e identificadores Stripe não são exportados.
+
+- [ ] Verificar que um ID Stripe pendente/inativo associado bloqueia um novo checkout e que o portal de cobrança permite resolver o estado antes de tentar outra assinatura.
+- [ ] Testar múltiplos cliques/solicitações simultâneas de checkout para a mesma família no Stripe sandbox; confirmar que não podem ser ativadas duas assinaturas por engano.
+- [ ] Conferir ícones de recompensa de modelos novos e dados legados na loja infantil e na área dos responsáveis.
+- [ ] Executar testes de missão nas transições de horário de verão de fusos que adotam DST.
