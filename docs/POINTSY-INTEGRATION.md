@@ -61,3 +61,10 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - [ ] Testes de API comprovam isolamento entre duas famílias
 - [ ] Testes de idempotência para aprovação de missão, resgate e estorno
 - [ ] Homologação Stripe em modo de teste
+
+
+## Hardening adicional — rate limiting e moeda regional
+
+- O rate limiter em memória agora tem limite de registros, expurgo periódico de chaves expiradas e comportamento fail-closed para novas chaves quando a capacidade se esgota. Isso evita crescimento ilimitado de memória por chaves arbitrárias; não substitui um rate limiter distribuído em múltiplas instâncias.
+- A seleção de moeda não aceita cabeçalhos de país por padrão. CF-IPCountry/X-Vercel-IP-Country só são considerados quando TRUST_GEOIP_HEADERS=true e TRUST_PROXY_HOPS é maior que zero. A CDN/proxy precisa sobrescrever/remover esses cabeçalhos enviados pelo cliente e impedir bypass direto da origem. Sem essa configuração, a moeda volta para BRL.
+- Não foi possível executar testes locais ou confirmar um runner GitHub Actions válido nesta sessão; as novas alterações ainda exigem npm test, npm run lint e npm run build.
