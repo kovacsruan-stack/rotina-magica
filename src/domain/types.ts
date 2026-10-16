@@ -145,6 +145,8 @@ export interface Family {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   stripePastDueSince?: string;
+  /** Unix timestamp (seconds) of the newest Stripe event applied to this family. */
+  stripeLastEventCreatedAt?: number;
   lgpdConsent?: LgpdConsent;
   createdAt: string;
 }
@@ -159,6 +161,7 @@ export type SafeFamily = Omit<
   | 'stripeCustomerId'
   | 'stripeSubscriptionId'
   | 'stripePastDueSince'
+  | 'stripeLastEventCreatedAt'
 >;
 
 export type SupportedCurrency = 'BRL' | 'USD' | 'EUR';
