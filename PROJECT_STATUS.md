@@ -267,3 +267,9 @@
 - A correção foi gravada na branch, mas não foi executada por Node/CI; a sintaxe e a suíte ainda precisam ser verificadas num ambiente de execução. Não considerar esta correção validada apenas por revisão do conteúdo.
 
 - Atualizado o script `npm test` para incluir explicitamente `src/domain/security.test.ts`; antes, o arquivo não era chamado pelo comando padrão apesar de conter regressões de segurança. O comando não foi executado nesta rodada.
+
+## Idioma e geolocalização — 16/10/2026
+
+- Corrigida a seleção automática de idioma na tela de entrada: o país detectado pelo proxy continua controlando a moeda/preço, mas não sobrescreve o idioma do navegador. Isso evita, por exemplo, forçar inglês para pessoas em Portugal que usam o navegador em português.
+- Corrigido comentário desatualizado do endpoint `/api/region`: sem cabeçalhos geográficos confiáveis, o frontend e o checkout mantêm o fallback BRL.
+- A alteração foi revisada no código e registrada na branch; build e testes de interface ainda não foram executados.
