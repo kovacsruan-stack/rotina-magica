@@ -42,7 +42,7 @@ export function MascotAvatar({
       className={`${dimensions} ${bgColors[avatarId] || bgColors.fox} rounded-2xl border flex items-center justify-center shrink-0 select-none ${className}`}
       aria-hidden="true"
     >
-      {photoDataUrl && /^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl) ? (
+      {photoDataUrl && /^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl) ? (
         <img
           src={photoDataUrl}
           alt=\"\"
@@ -51,7 +51,7 @@ export function MascotAvatar({
           draggable={false}
         />
       ) : null}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'fox' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'fox' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <polygon points="12,10 26,24 14,32" fill="#ea580c" />
           <polygon points="52,10 38,24 50,32" fill="#ea580c" />
@@ -62,7 +62,7 @@ export function MascotAvatar({
           <circle cx="32" cy="40" r="3" fill="#1e293b" />
         </svg>
       )}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'owl' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'owl' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <ellipse cx="32" cy="36" rx="18" ry="19" fill="#7c3aed" />
           <circle cx="24" cy="31" r="7" fill="#ffffff" />
@@ -73,7 +73,7 @@ export function MascotAvatar({
           <path d="M22 48 Q32 53 42 48" stroke="#ddd6fe" strokeWidth="3" fill="none" strokeLinecap="round" />
         </svg>
       )}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'bear' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'bear' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <circle cx="18" cy="18" r="7" fill="#9a3412" />
           <circle cx="46" cy="18" r="7" fill="#9a3412" />
@@ -84,7 +84,7 @@ export function MascotAvatar({
           <circle cx="32" cy="38" r="2.8" fill="#451a03" />
         </svg>
       )}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'bunny' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'bunny' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <rect x="20" y="6" width="8" height="22" rx="4" fill="#f43f5e" />
           <rect x="36" y="6" width="8" height="22" rx="4" fill="#f43f5e" />
@@ -94,7 +94,7 @@ export function MascotAvatar({
           <polygon points="30,40 34,40 32,43" fill="#fff1f2" />
         </svg>
       )}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'lion' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'lion' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <circle cx="32" cy="34" r="22" fill="#d97706" />
           <circle cx="32" cy="34" r="15" fill="#fbbf24" />
@@ -103,7 +103,7 @@ export function MascotAvatar({
           <polygon points="29,36 35,36 32,40" fill="#78350f" />
         </svg>
       )}
-      {(!photoDataUrl || !/^data:image\\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'astro' && (
+      {(!photoDataUrl || !/^data:image\/(jpeg|webp|png);base64,[a-zA-Z0-9+/]+=*$/.test(photoDataUrl)) && avatarId === 'astro' && (
         <svg viewBox="0 0 64 64" className="w-4/5 h-4/5">
           <circle cx="32" cy="34" r="19" fill="#ffffff" stroke="#0284c7" strokeWidth="3" />
           <rect x="19" y="24" width="26" height="16" rx="8" fill="#0f172a" />
