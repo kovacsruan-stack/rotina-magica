@@ -7,6 +7,7 @@ import {
   evaluateRedemptionTransition,
   filterMissionsForChildAndDate,
   hasDuplicateCompletionForDate,
+  isValidCalendarDateKey,
   validateRewardRedemptionRequest
 } from './rules.ts';
 import type {
@@ -252,4 +253,15 @@ test('filterMissionsForChildAndDate retorna apenas missões ativas do dia da sem
   const thursdayMissions = filterMissionsForChildAndDate(missions, 'ch-1', '2026-10-15');
   assert.equal(thursdayMissions.length, 1);
   assert.equal(thursdayMissions[0].id, 'm-qui');
+});
+
+test('isValidCalendarDateKey aceita datas reais e rejeita formatos ou datas impossíveis', () => {
+  assert.equal(isValidCalendarDateKey('2024-02-29'), true);
+  assert.equal(isValidCalendarDateKey('2026-10-16'), true);
+  assert.equal(isValidCalendarDateKey('2025-02-29'), false);
+  assert.equal(isValidCalendarDateKey('2026-13-01'), false);
+  assert.equal(isValidCalendarDateKey('2026-04-31'), false);
+  assert.equal(isValidCalendarDateKey('16/10/2026'), false);
+  assert.equal(isValidCalendarDateKey('2026-1-01'), false);
+  assert.equal(isValidCalendarDateKey(''), false);
 });
