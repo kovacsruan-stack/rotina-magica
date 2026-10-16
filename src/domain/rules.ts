@@ -372,6 +372,10 @@ export function validateRewardRedemptionLimit(
   value: unknown,
   redemptionsCount: number
 ): RedemptionLimitValidation {
+  if (!Number.isInteger(redemptionsCount) || redemptionsCount < 0) {
+    return { valid: false, reason: 'A quantidade de resgates existente está inválida.' };
+  }
+
   if (value === undefined || value === null || value === 0) {
     return { valid: true, redemptionLimit: undefined };
   }
@@ -386,10 +390,6 @@ export function validateRewardRedemptionLimit(
       valid: false,
       reason: 'O limite de resgates deve ser um número inteiro entre 1 e 1000, ou zero para remover o limite.'
     };
-  }
-
-  if (!Number.isInteger(redemptionsCount) || redemptionsCount < 0) {
-    return { valid: false, reason: 'A quantidade de resgates existente está inválida.' };
   }
 
   if (value < redemptionsCount) {
