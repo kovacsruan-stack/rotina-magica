@@ -233,12 +233,15 @@ function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
-function getRequestCurrency(req: Request): SupportedCurrency {
+function getRequestCountry(req: Request): string | undefined {
   const trustedProxyHops = Number(app.get('trust proxy') || 0);
   const enabled = process.env.TRUST_GEOIP_HEADERS?.trim().toLowerCase() === 'true';
-  const country = getTrustedCountry(req.headers, enabled, trustedProxyHops);
+  return getTrustedCountry(req.headers, enabled, trustedProxyHops);
+}
+
+function getRequestCurrency(req: Request): SupportedCurrency {
   // BRL is the safe fallback whenever region metadata is missing or not explicitly trusted.
-  return currencyForCountry(country);
+  return currencyForCountry(getRequestCountry(req));
 }
 
 function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurrency): string | undefined {
