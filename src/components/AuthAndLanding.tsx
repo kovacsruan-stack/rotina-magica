@@ -53,17 +53,17 @@ export function AuthAndLanding({
         await onLogin(email, password);
       } else if (authMode === 'register') {
         if (!/^\d{4}$/.test(parentPin.trim())) {
-          setError('O PIN parental deve ser definido por você e conter exatamente 4 dígitos numéricos.');
+          setError(isEnglish ? 'Set your own parent PIN using exactly 4 digits.' : 'O PIN parental deve ser definido por você e conter exatamente 4 dígitos numéricos.');
           setLoading(false);
           return;
         }
         if (!lgpdConsent) {
-          setError('É obrigatório o consentimento afirmativo do responsável legal para tratamento dos dados conforme a LGPD.');
+          setError(isEnglish ? 'A parent or legal guardian must consent to processing child profile data.' : 'É obrigatório o consentimento afirmativo do responsável legal para tratamento dos dados conforme a LGPD.');
           setLoading(false);
           return;
         }
         if (password.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(password)) {
-          setError('A senha deve conter no mínimo 8 caracteres e pelo menos um número ou símbolo especial.');
+          setError(isEnglish ? 'Password must be at least 8 characters and include a number or special symbol.' : 'A senha deve conter no mínimo 8 caracteres e pelo menos um número ou símbolo especial.');
           setLoading(false);
           return;
         }
@@ -85,7 +85,7 @@ export function AuthAndLanding({
         }
       } else if (authMode === 'resetWithToken') {
         if (newPassword.length < 8 || !/[\d!@#$%^&*(),.?":{}|<>_\-=+]/.test(newPassword)) {
-          setError('A nova senha deve ter no mínimo 8 caracteres e conter pelo menos um número ou símbolo especial.');
+          setError(isEnglish ? 'New password must be at least 8 characters and include a number or special symbol.' : 'A nova senha deve ter no mínimo 8 caracteres e conter pelo menos um número ou símbolo especial.');
           setLoading(false);
           return;
         }
@@ -175,8 +175,8 @@ export function AuthAndLanding({
               <h1 className="text-3xl md:text-5xl font-bold text-slate-900 font-display leading-tight">
                 Transforme os hábitos diários das crianças em conquistas cheias de estrelas.
               </h1>
-              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-                Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo protegido por PIN, enquanto as crianças vivenciam uma jornada positiva, sem distrações ou punições.
+              <p className="text-base text-slate-600 leading-relaxed max-w-2xl">{
+                {isEnglish ? "With Rotina Mágica, parents organize schedules, missions and rewards in a PIN-protected dashboard while children enjoy a positive journey without distractions or punishment." : "Com o Rotina Mágica, os responsáveis organizam horários, missões e recompensas em um painel administrativo protegido por PIN, enquanto as crianças vivenciam uma jornada positiva, sem distrações ou punições."}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
@@ -243,8 +243,8 @@ export function AuthAndLanding({
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
-                >
-                  Entrar
+                >{
+                  {isEnglish ? "Log In" : "Entrar"}
                 </button>
                 <button
                   type="button"
