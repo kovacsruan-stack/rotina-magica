@@ -985,7 +985,13 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       if (typeof updates.requiresApproval === 'boolean') {
         mission.requiresApproval = updates.requiresApproval;
       }
-      if (updates.childId) {
+      if (updates.childId !== undefined) {
+        if (updates.childId !== 'all') {
+          const ownsChild = db.children.some((child) => child.id === updates.childId && child.familyId === familyId);
+          if (!ownsChild) {
+            throw new Error('Perfil infantil inválido para esta família.');
+          }
+        }
         mission.childId = updates.childId;
       }
       if (updates.status === 'active' || updates.status === 'paused') {
