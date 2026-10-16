@@ -260,7 +260,8 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         if (!match) continue;
         const scheduledMinute = Number(match[1]) * 60 + Number(match[2]);
         const localContext = getMissionLocalContext(mission, now);
-        if (localContext.minutesSinceMidnight !== scheduledMinute) continue;
+        // If a tab was suspended at the exact minute, still remind while the scheduled task remains incomplete.
+        if (localContext.minutesSinceMidnight < scheduledMinute) continue;
 
         const targetChildren = mission.childId === 'all'
           ? activeChildren
@@ -1738,7 +1739,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             const exportCsv = () => {
               const header = ['Criança', 'Missões aprovadas', 'Pendentes', 'Recusadas', 'Estrelas ganhas'];
               const rows = reportRows.map((item) => [item.name, item.approved, item.pending, item.rejected, item.stars]);
-              const escapeCsv = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+              const escapeCsv = (value: string | number) => {
+                let text = String(value);
+                // Neutralize spreadsheet formulas in any string field before CSV export.
+                if (typeof value === 'string' && /^[\\t\\r ]*[=+@-]/.test(text)) text = `'${text}`;
+                return `"${text.replace(/"/g, '""')}"`;
+              };
               const csv = [header, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\r\n');
               const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
               const url = URL.createObjectURL(blob);
@@ -1748,7 +1754,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               document.body.appendChild(anchor);
               anchor.click();
               anchor.remove();
-              URL.revokeObjectURL(url);
+              window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
             };
 
             return (
