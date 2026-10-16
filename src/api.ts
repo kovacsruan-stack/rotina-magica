@@ -318,5 +318,36 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({})
     });
+  },
+
+  async createFamilyInvite(parentPin: string): Promise<{ inviteUrl: string; expiresAt: string }> {
+    return request('/api/family/invites', {
+      method: 'POST',
+      body: JSON.stringify({ parentPin })
+    });
+  },
+
+  async acceptFamilyInvite(data: {
+    token: string;
+    guardianName: string;
+    email: string;
+    password: string;
+  }): Promise<{ token: string; snapshot: FamilySnapshot }> {
+    const result = await request<{ token: string; snapshot: FamilySnapshot }>(
+      '/api/family/invites/accept',
+      {
+        method: 'POST',
+        body: JSON.stringify(data)
+      }
+    );
+    setStoredToken(result.token);
+    return result;
+  },
+
+  async revokeFamilyMember(memberId: string, parentPin: string): Promise<{ snapshot: FamilySnapshot }> {
+    return request(`/api/family/members/${encodeURIComponent(memberId)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ parentPin })
+    });
   }
 };
