@@ -17,6 +17,7 @@ interface AuthAndLandingProps {
   onRequestPasswordReset: (email: string) => Promise<{ ok: boolean; message: string; devResetToken?: string }>;
   onResetPassword: (token: string, newPassword: string) => Promise<string>;
   onEnterDemoFamily: () => Promise<void>;
+  demoEnabled?: boolean;
 }
 
 export function AuthAndLanding({
@@ -24,7 +25,8 @@ export function AuthAndLanding({
   onRegister,
   onRequestPasswordReset,
   onResetPassword,
-  onEnterDemoFamily
+  onEnterDemoFamily,
+  demoEnabled = false
 }: AuthAndLandingProps) {
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover' | 'resetWithToken'>('login');
   const [email, setEmail] = useState('');
@@ -140,14 +142,20 @@ export function AuthAndLanding({
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
-            <button
-              type="button"
-              onClick={onEnterDemoFamily}
-              className="min-h-11 px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span className="sm:hidden">Demonstração</span>
-              <span className="hidden sm:inline">Acessar Conta Demonstração</span>
-            </button>
+            {demoEnabled && (
+              <button
+                type="button"
+                onClick={() => {
+                  void onEnterDemoFamily().catch((err) => {
+                    setError(err instanceof Error ? err.message : 'Não foi possível abrir a demonstração.');
+                  });
+                }}
+                className="min-h-11 px-3 sm:px-4 py-2 text-[11px] sm:text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="sm:hidden">Demonstração</span>
+                <span className="hidden sm:inline">Acessar Conta Demonstração</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -189,25 +197,30 @@ export function AuthAndLanding({
               </div>
             </div>
 
-            <div className="pt-8 mt-8 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <MascotAvatar avatarId="fox" size="md" />
-                <MascotAvatar avatarId="owl" size="md" />
-                <div className="text-xs text-slate-600">
-                  <p className="font-semibold text-slate-900">Pronto para testar agora?</p>
-                  <p>Entre com a Família Oliveira pré-configurada ou crie sua conta.</p>
+            {demoEnabled && (
+              <div className="pt-8 mt-8 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <MascotAvatar avatarId="fox" size="md" />
+                  <MascotAvatar avatarId="owl" size="md" />
+                  <div className="text-xs text-slate-600">
+                    <p className="font-semibold text-slate-900">Pronto para testar agora?</p>
+                    <p>Entre com a Família Oliveira pré-configurada ou crie sua conta.</p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void onEnterDemoFamily().catch((err) => {
+                      setError(err instanceof Error ? err.message : 'Não foi possível abrir a demonstração.');
+                    });
+                  }}
+                  className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer"
+                >
+                  <span className="sm:hidden">Testar demonstração</span>
+                  <span className="hidden sm:inline">Testar Família Oliveira (1 Clique)</span>
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={onEnterDemoFamily}
-                className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs whitespace-nowrap cursor-pointer"
-              >
-                <span className="sm:hidden">Testar demonstração</span>
-                <span className="hidden sm:inline">Testar Família Oliveira (1 Clique)</span>
-              </button>
-            </div>
+            )}
           </div>
 
           {/* Card de Autenticação */}
