@@ -211,6 +211,26 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             </div>
           </div>
 
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <Users className="h-4 w-4 text-sky-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Additional guardian accounts' : 'Acesso de responsáveis adicionais'}</span>
+            </span>
+            <span className="text-emerald-600 font-bold text-xs shrink-0">
+              {lang === 'en-US' ? 'Up to 2' : 'Até 2'}
+            </span>
+          </div>
+
+          <div className="p-3 flex items-center justify-between gap-3">
+            <span className="text-slate-700 flex items-center gap-2 min-w-0">
+              <CheckCircle2 className="h-4 w-4 text-violet-500 shrink-0" />
+              <span>{lang === 'en-US' ? 'Weekly family report and CSV export' : 'Relatório semanal familiar e exportação CSV'}</span>
+            </span>
+            <span className="text-emerald-600 font-bold text-xs shrink-0">
+              {lang === 'en-US' ? 'Included' : 'Incluído'}
+            </span>
+          </div>
+
           <div className="p-3 flex items-center justify-between">
             <span className="text-slate-700 flex items-center gap-2">
               <Star className="h-4 w-4 text-slate-400" />
