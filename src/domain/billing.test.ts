@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PREMIUM_PAST_DUE_GRACE_PERIOD_MS,
+  isStripeEventStale,
   reconcilePastDueEntitlement
 } from './billing.ts';
 
@@ -46,8 +47,7 @@ test('already downgraded overdue families stay on Free after the grace period', 
 });
 
 
-test('older Stripe events are ignored while the latest or same-second event remains eligible', async () => {
-  const { isStripeEventStale } = await import('./billing.ts');
+test('older Stripe events are ignored while the latest or same-second event remains eligible', () => {
   assert.equal(isStripeEventStale(1_800_000_002, 1_800_000_001), true);
   assert.equal(isStripeEventStale(1_800_000_002, 1_800_000_002), false);
   assert.equal(isStripeEventStale(undefined, 1_800_000_002), false);
