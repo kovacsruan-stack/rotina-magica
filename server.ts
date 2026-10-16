@@ -1185,8 +1185,7 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
     const subscriptionStatus = family.stripeSubscriptionStatus;
     const hasPotentiallyActiveSubscription = Boolean(
       family.stripeSubscriptionId &&
-      subscriptionStatus &&
-      !['canceled', 'cancelled', 'inactive', 'incomplete_expired'].includes(subscriptionStatus)
+      !['canceled', 'cancelled', 'inactive', 'incomplete_expired'].includes(subscriptionStatus || '')
     );
 
     // Do not erase account data while leaving a paid Stripe subscription running.
