@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
@@ -150,9 +151,10 @@ function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurren
 }
 
 function isStripeSecretAllowedForEnvironment(key?: string): key is string {
-  if (!key || !key.startsWith('sk_') || key.includes('ficticia')) return false;
-  // Prevent accidentally charging real customers with a test secret (or marking the deployment as live with a test key).
-  return process.env.NODE_ENV !== 'production' || key.startsWith('sk_live_');
+  if (!key || key.includes('ficticia')) return false;
+  // Live keys are rejected outside production; test keys are rejected in production.
+  if (process.env.NODE_ENV === 'production') return key.startsWith('sk_live_');
+  return key.startsWith('sk_test_');
 }
 
 function isStripeConfigured(): boolean {
@@ -791,6 +793,10 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
 });
 
 app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode criar convites de acesso.' });
+    return;
+  }
   const { parentPin } = req.body as { parentPin?: string };
   if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
     res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para criar um convite.' });
@@ -954,6 +960,10 @@ app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
 });
 
 app.delete('/api/family/members/:memberId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode revogar acessos adicionais.' });
+    return;
+  }
   const { parentPin } = req.body as { parentPin?: string };
   const memberId = req.params.memberId;
   if (typeof parentPin !== 'string' || !/^\d{4}$/.test(parentPin.trim())) {
@@ -1932,6 +1942,10 @@ app.get('/api/geo-currency', (req: Request, res: Response) => {
 });
 
 app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode iniciar ou alterar a assinatura.' });
+    return;
+  }
   try {
     const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
     const billingCycle: 'monthly' | 'yearly' = cycle === 'yearly' ? 'yearly' : 'monthly';
@@ -2049,6 +2063,10 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
 });
 
 app.post('/api/billing/portal-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode gerenciar a assinatura.' });
+    return;
+  }
   const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
   if (!isStripeSecretAllowedForEnvironment(secretKey)) {
     res.status(503).json({ configured: false, error: 'O gerenciamento da assinatura não está configurado para este ambiente.' });
@@ -2107,6 +2125,10 @@ app.post('/api/billing/portal-session', requireAuth, async (req: AuthenticatedRe
 
 // Confirma o retorno do Checkout consultando diretamente o Stripe; nunca confia apenas na query string.
 app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ confirmed: false, error: 'Somente o titular da família pode confirmar a assinatura.' });
+    return;
+  }
   const { sessionId } = req.body as { sessionId?: string };
   const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
 
