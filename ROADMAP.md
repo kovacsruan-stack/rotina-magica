@@ -58,3 +58,5 @@
 
 ## Regra de liberação
 Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.
+
+- [x] Declarar runtime mínimo de Node.js (`>=20.19.0`) e padronizar instalação reproduzível com `npm ci` a partir do lockfile; execução real de instalação e validação ainda pendente.
