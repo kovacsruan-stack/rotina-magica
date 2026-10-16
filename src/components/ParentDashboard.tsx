@@ -127,6 +127,8 @@ export function ParentDashboard({
   onExportData,
   onStartCheckout
 }: ParentDashboardProps) {
+  const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
+  const isEnglish = language === 'en';
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
 
@@ -306,6 +308,10 @@ export function ParentDashboard({
             Rotina Mágica
           </a>
 
+          <div className="flex items-center gap-2">
+            <label htmlFor="parent-language" className="sr-only">Language / Idioma</label>
+            <select id="parent-language" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
+          </div>
           <nav
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
             aria-label="Navegação Principal dos Responsáveis"
