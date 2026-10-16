@@ -282,8 +282,8 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       return;
     }
 
-    setMissionTitle(template.title);
-    setMissionDescription(template.description);
+    setMissionTitle(lang === 'en-US' ? template.titleEn : template.title);
+    setMissionDescription(lang === 'en-US' ? template.descriptionEn : template.description);
     setMissionCategory(template.category);
     setMissionStars(template.starsReward);
     setMissionDays([...template.daysOfWeek]);
@@ -305,8 +305,8 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       return;
     }
 
-    setRewardTitle(template.title);
-    setRewardDescription(template.description);
+    setRewardTitle(lang === 'en-US' ? template.titleEn : template.title);
+    setRewardDescription(lang === 'en-US' ? template.descriptionEn : template.description);
     setRewardCost(template.costStars);
     setRewardIcon(template.icon);
     setShowAddReward(true);
@@ -907,7 +907,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               {snapshot.family.planTier === 'premium' ? (
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Modelo pronto da biblioteca Premium
+                    {lang === 'en-US' ? 'Ready-made Premium templates' : 'Modelo pronto da biblioteca Premium'}
                   </label>
                   <select
                     value={selectedMissionTemplate}
@@ -917,7 +917,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     <option value="">Começar do zero</option>
                     {MISSION_TEMPLATES.map((template) => (
                       <option key={template.id} value={template.id}>
-                        {template.title}{template.scheduledTime ? ` • ${template.scheduledTime}` : ' • o dia todo'}
+                        {lang === 'en-US' ? template.titleEn : template.title}
+                        {template.scheduledTime
+                          ? ` • ${template.scheduledTime}`
+                          : lang === 'en-US' ? ' • all day' : ' • o dia todo'}
                       </option>
                     ))}
                   </select>
@@ -926,10 +929,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                   <div className="flex items-start gap-2.5 text-xs text-amber-900">
                     <Lock className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>Biblioteca de modelos prontos por rotina e categoria disponível no Família Premium.</span>
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Ready-made task templates by routine and category are included in Family Premium.'
+                        : 'Biblioteca de modelos prontos por rotina e categoria disponível no Família Premium.'}
+                    </span>
                   </div>
                   <button type="button" onClick={onOpenUpgrade} className="min-h-[40px] rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-600 shrink-0">
-                    Conhecer Premium
+                    {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
                   </button>
                 </div>
               )}
@@ -1025,7 +1032,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Horário de liberação (opcional)
+                  {lang === 'en-US' ? 'Unlock time (optional)' : 'Horário de liberação (opcional)'}
                 </label>
                 <input
                   type="time"
@@ -1035,7 +1042,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   className="w-full sm:max-w-xs min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
                 />
                 <p id="mission-schedule-help" className="mt-1 text-xs text-slate-500">
-                  Sem horário, a missão fica disponível o dia todo. Com horário, ela permanece bloqueada até chegar a hora escolhida.
+                  {lang === 'en-US'
+                    ? 'Without a time, the mission is available all day. With a time, it stays locked until that time.'
+                    : 'Sem horário, a missão fica disponível o dia todo. Com horário, ela permanece bloqueada até chegar a hora escolhida.'}
                 </p>
               </div>
 
@@ -1129,7 +1138,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               {snapshot.family.planTier === 'premium' ? (
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                    Modelo de recompensa (Premium)
+                    {lang === 'en-US' ? 'Reward template (Premium)' : 'Modelo de recompensa (Premium)'}
                   </label>
                   <select
                     value={selectedRewardTemplate}
@@ -1139,7 +1148,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     <option value="">Criar recompensa personalizada</option>
                     {REWARD_TEMPLATES.map((template) => (
                       <option key={template.id} value={template.id}>
-                        {template.icon} {template.title} • {template.costStars} estrelas
+                        {template.icon} {lang === 'en-US' ? template.titleEn : template.title} • {template.costStars} {lang === 'en-US' ? 'stars' : 'estrelas'}
                       </option>
                     ))}
                   </select>
@@ -1148,10 +1157,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-4">
                   <div className="flex items-start gap-2.5 text-xs text-orange-900">
                     <Lock className="h-4 w-4 shrink-0 mt-0.5" />
-                    <span>A biblioteca de recompensas prontas é um benefício do Família Premium.</span>
+                    <span>
+                      {lang === 'en-US'
+                        ? 'The ready-made reward library is included in Family Premium.'
+                        : 'A biblioteca de recompensas prontas é um benefício do Família Premium.'}
+                    </span>
                   </div>
                   <button type="button" onClick={onOpenUpgrade} className="min-h-[40px] rounded-xl bg-orange-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-orange-600 shrink-0">
-                    Conhecer Premium
+                    {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
                   </button>
                 </div>
               )}
