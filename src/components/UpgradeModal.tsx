@@ -95,6 +95,29 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
     }
   };
 
+  const handleManageSubscription = async () => {
+    setLoading(true);
+    setStripeNotice(null);
+    try {
+      const result = await api.getBillingPortalSession();
+      if (result.configured && result.portalUrl) {
+        window.location.assign(result.portalUrl);
+      } else {
+        setStripeNotice(result.error || (lang === 'en-US'
+          ? 'Subscription management is not available for this account yet.'
+          : 'O gerenciamento da assinatura ainda não está disponível para esta conta.'));
+      }
+    } catch (error) {
+      setStripeNotice(error instanceof Error
+        ? error.message
+        : lang === 'en-US'
+          ? 'Could not open subscription management.'
+          : 'Não foi possível abrir o gerenciamento da assinatura.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const currentPrices = PLAN_CONFIGS.premium.prices[currency];
 
   return (
@@ -232,6 +255,21 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             ? `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.yearly, currency)}/${t('perYear')})`
             : `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.monthly, currency)}/${t('perMonth')})`}
         </button>
+
+        {currentTier === 'premium' && (
+          <button
+            type="button"
+            onClick={handleManageSubscription}
+            disabled={loading}
+            className="mt-3 w-full min-h-[44px] rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            {loading
+              ? t('processingCheckout')
+              : lang === 'en-US'
+                ? 'Manage or cancel subscription'
+                : 'Gerenciar ou cancelar assinatura'}
+          </button>
+        )}
 
         <p className="mt-3 text-center text-xs text-slate-400">
           {t('cancelAnytimeNote')}
