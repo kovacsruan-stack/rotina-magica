@@ -7,6 +7,7 @@ import {
   AvatarId,
   ChildProfile,
   DayOfWeek,
+  Family,
   FamilySnapshot,
   Mission,
   MISSION_CATEGORIES,
@@ -199,7 +200,7 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
 }
 
 function verifyFamilyParentPin(
-  family: import('./src/domain/types.ts').Family,
+  family: Family,
   cleanPin: string,
   now = Date.now()
 ): string | null {
@@ -949,6 +950,48 @@ app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
     res.status(201).json({ token: result.token, snapshot: buildFamilySnapshot(result.familyId) });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível aceitar o convite.' });
+  }
+});
+
+app.delete('/api/family/members/:memberId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const { parentPin } = req.body as { parentPin?: string };
+  const memberId = req.params.memberId;
+  if (typeof parentPin !== 'string' || !/^\\d{4}$/.test(parentPin.trim())) {
+    res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para remover um responsável.' });
+    return;
+  }
+
+  try {
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
+
+      const pinError = verifyFamilyParentPin(family, parentPin.trim());
+      if (pinError) return { ok: false as const, error: pinError };
+
+      const member = db.familyMembers.find(
+        (item) => item.id === memberId && item.familyId === family.id && item.status === 'active'
+      );
+      if (!member) return { ok: false as const, error: 'Responsável convidado não encontrado.' };
+      if (member.id === req.memberId) {
+        return { ok: false as const, error: 'Você não pode revogar seu próprio acesso por aqui. Peça ao titular da família para fazer isso.' };
+      }
+
+      member.status = 'disabled';
+      db.sessions = db.sessions.filter((session) => session.memberId !== member.id);
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (record) => record.familyMemberId !== member.id
+      );
+      return { ok: true as const, familyId: family.id };
+    });
+
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ snapshot: buildFamilySnapshot(result.familyId) });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível remover o acesso agora. Tente novamente.' });
   }
 });
 
