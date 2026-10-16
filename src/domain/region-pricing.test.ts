@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId, normalizeCountryCode } from './region-pricing.ts';
+import { getCountryFromRequestHeaders, getTrustedCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId, normalizeCountryCode } from './region-pricing.ts';
 
 test('regional pricing selects BRL for Brazil and unknown locations', () => {
   assert.deepEqual(getRegionalPricing('BR'), { currency: 'BRL', monthly: 14.90, yearly: 119.90 });
@@ -23,6 +23,10 @@ test('country header selection only uses trusted hosting country headers', () =>
   assert.equal(getCountryFromRequestHeaders({ 'x-vercel-ip-country': 'US', 'cf-ipcountry': 'BR' }), 'US');
   assert.equal(getCountryFromRequestHeaders({ 'cf-ipcountry': 'XX' }), 'BR');
   assert.equal(getCountryFromRequestHeaders({}), 'BR');
+  assert.equal(getTrustedCountryFromRequestHeaders({}), null);
+  assert.equal(getTrustedCountryFromRequestHeaders({ 'x-country-code': 'US' }), null);
+  assert.equal(getTrustedCountryFromRequestHeaders({ 'cf-ipcountry': 'PT' }), 'PT');
+  assert.equal(getTrustedCountryFromRequestHeaders({ 'cf-ipcountry': 'not-a-country' }), null);
 });
 
 test('country codes are normalized and invalid values safely fall back to Brazil', () => {
