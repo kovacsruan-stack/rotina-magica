@@ -8,6 +8,7 @@ import {
   isSafeStripeReturnUrl,
   isStripeTestSecret,
   isValidStripeIdempotencyKey,
+  resolveStripeWebhookFamily,
   shouldApplyStripeEvent
 } from './billing.ts';
 
@@ -104,4 +105,18 @@ test('Stripe redirects reject non-standard HTTPS ports', () => {
   assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com:443/c/pay/cs_test_example'), true);
   assert.equal(isSafeStripePortalUrl('https://billing.stripe.com:8443/p/session/test_session'), false);
   assert.equal(isSafeStripePortalUrl('https://billing.stripe.com:443/p/session/test_session'), true);
+});
+
+test('Stripe webhook family resolution requires customer and metadata to agree', () => {
+  const families = [
+    { id: 'family-a', stripeCustomerId: 'cus_a' },
+    { id: 'family-b', stripeCustomerId: 'cus_b' }
+  ];
+  assert.equal(resolveStripeWebhookFamily(families, 'family-a', 'cus_a')?.id, 'family-a');
+  assert.equal(resolveStripeWebhookFamily(families, 'family-a', 'cus_b'), undefined);
+  assert.equal(resolveStripeWebhookFamily(families, 'family-unknown', 'cus_a'), undefined);
+  assert.equal(resolveStripeWebhookFamily(families, undefined, 'cus_b')?.id, 'family-b');
+  assert.equal(resolveStripeWebhookFamily(families, 'family-a', undefined)?.id, 'family-a');
+  assert.equal(resolveStripeWebhookFamily(families, undefined, undefined), undefined);
+  assert.equal(resolveStripeWebhookFamily(families, 'family-a', '' )?.id, 'family-a');
 });
