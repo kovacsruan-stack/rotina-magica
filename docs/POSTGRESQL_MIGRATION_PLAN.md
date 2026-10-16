@@ -49,3 +49,8 @@ O backend atual usa `server/store.ts` e grava o estado em `data/rotina-magica-db
 ## Limites atuais
 
 Este documento não representa uma migração concluída. Sem provedor escolhido, credenciais, ambiente de integração e execução verificável, criar um adaptador incompleto ou afirmar que RLS/transações estão ativos seria inseguro. GitHub Actions não é requisito para planejar o trabalho, mas os testes locais ou em ambiente de homologação precisam ser executados antes do corte.
+
+
+## Auditoria de compatibilidade do esquema
+
+Antes de implementar a camada de repositório ou aplicar SQL, consulte [`docs/POSTGRESQL_SCHEMA_COMPATIBILITY_AUDIT.md`](./POSTGRESQL_SCHEMA_COMPATIBILITY_AUDIT.md). A auditoria registra incompatibilidades concretas encontradas no esquema atual: IDs string versus UUID, ausência de persistência para sessões e eventos Stripe, e políticas `auth.uid()` que não correspondem automaticamente ao login próprio do Express. O esquema não deve ser aplicado diretamente ao runtime.
