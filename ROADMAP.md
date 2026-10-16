@@ -75,3 +75,19 @@ Não mesclar a PR nem liberar para famílias reais enquanto persistência compar
 - [ ] Implementar adaptador PostgreSQL e testes de integração sem remover o store JSON de desenvolvimento até haver paridade funcional comprovada.
 - [ ] Adicionar Playwright/axe depois de definir ambiente de testes reproduzível; validar login, missões, aprovação, estrelas, resgates e acesso cruzado entre famílias.
 - [ ] Validar licença e avisos antes de copiar qualquer código de terceiros. Nesta revisão, nenhum código externo foi copiado e nenhuma dependência foi instalada.
+
+
+## UX infantil, foto de perfil e tablets (16/10/2026)
+- [x] Exibir Lumi, o mascote 2D, de forma visível na experiência infantil.
+- [x] Adicionar leitura em voz alta sob demanda para título, descrição e estrelas de cada missão, com botão para parar e idioma selecionado.
+- [x] Simplificar o texto do botão de conclusão para evitar quebra visual em cartões de missão.
+- [x] Adicionar foto de perfil opcional, otimizada no navegador, com opção para remover e voltar ao mascote.
+- [x] Validar a imagem no backend (formatos raster permitidos e limite de tamanho) e incluir o campo nos contratos/schema de referência.
+- [x] Melhorar navegação em tablet para evitar abas cortadas; deixar o menu administrativo em grade adaptável em larguras intermediárias.
+- [x] Adicionar testes unitários para a validação de fotos e testes para o utilitário de auditoria do store JSON.
+- [ ] Executar a suíte completa, lint e build no HEAD atual; revisar eventual incompatibilidade TypeScript/React.
+- [ ] Validar tela de login, modo criança e painel dos responsáveis em dispositivos reais nas larguras 320–1440 px.
+- [ ] Testar leitura de voz, toque, foco e leitores de tela em Chrome/Edge/Safari de desktop, Android e iOS.
+- [ ] Planejar armazenamento privado de fotos em object storage antes de crescer além da demonstração; definir retenção/exclusão e controles de acesso.
+- [ ] Fazer teste de usabilidade com crianças pré-leitoras e responsáveis, mantendo imagem e áudio opcionais.
+- Mais detalhes: `docs/CHILD_EXPERIENCE_ACCESSIBILITY.md`.
