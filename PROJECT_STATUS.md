@@ -272,3 +272,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Reprodutibilidade do ambiente: `package.json` agora declara Node.js `>=22.18.0` e `.nvmrc` fixa `22.18.0`, alinhando execução local e CI com a execução nativa de testes TypeScript. Ainda falta lockfile npm e uma execução CI com logs para confirmar a cadeia completa.
 
 - Agendamento: validação IANA de fuso horário centralizada e coberta por testes; edição não deixa uma missão nova cair implicitamente no fuso do servidor quando o campo é limpo.
+
+- Exclusão LGPD: a regra de segurança da assinatura foi extraída para a camada de domínio e ganhou testes. Status `active`/`past_due` sem ID Stripe bloqueia a exclusão; assinatura identificada precisa de cancelamento confirmado antes de apagar os dados.
