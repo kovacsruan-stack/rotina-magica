@@ -14,15 +14,31 @@ import type {
 const TOKEN_KEY = 'rotina_magica_token';
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    // Private browsing, restrictive browser policies, or storage quotas may block access.
+    // Treat unavailable storage as an unauthenticated client instead of crashing startup.
+    return null;
+  }
 }
 
 export function setStoredToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    throw new Error(
+      'Não foi possível salvar sua sessão neste navegador. Habilite o armazenamento local e tente entrar novamente.'
+    );
+  }
 }
 
 export function clearStoredToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Logout must still clear in-memory app state even if browser storage is unavailable.
+  }
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
