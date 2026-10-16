@@ -101,3 +101,12 @@
 - Criado `docs/PRODUCTION_RELEASE_CHECKLIST.md` com as etapas de sandbox Stripe, regionalização, dados, privacidade, observabilidade e liberação.
 - Os commits recentes ainda precisam de execução verificável de testes, TypeScript e build. Não há evidência nesta atualização de checkout/webhook end-to-end ou de produtos/Prices criados no Stripe. Não habilitar cobrança real.
 
+
+
+## Atualização da branch regional (16/10/2026)
+- Branch de trabalho: `feature/regional-pricing-language`; PR #2 continua aberta em rascunho.
+- Checkout regional: mapeamento server-side para BRL/EUR/USD e seleção do Price ID pelo país recebido de cabeçalhos reconhecidos de hospedagem. IDs regionais EUR/USD devem ser configurados em modo de teste; Brasil preserva compatibilidade com os IDs legados.
+- Corrigido o fallback de geolocalização: sem cabeçalho confiável, a API não afirma um país e a interface mantém o idioma do navegador, mas mostra o preço padrão BRL para não divergir do checkout server-side.
+- Segurança adicional: removido o uso de `X-Country-Code` genérico como fonte de país, pois o cliente pode falsificá-lo; validação de Price ID agora exige o formato `price_[A-Za-z0-9]+`.
+- CI foi ajustada para executar em push e PR da branch de trabalho. A execução #38902717965 falhou antes de iniciar etapas (`runner_id: 0`, `steps: []`), semelhante ao problema operacional anterior; nenhum resultado de testes, lint ou build foi produzido por essa execução.
+- Não foi realizada homologação de checkout/webhook Stripe em sandbox e nenhum Price ID foi criado na conta Stripe nesta rodada.
