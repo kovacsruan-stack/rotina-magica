@@ -80,6 +80,8 @@ app.use((_req, res, next) => {
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
 const loginRateLimiter = new RateLimiter(5, 60_000, 60_000, 10_000);
+// Traffic limiter applies even when login payloads omit credentials or contain invalid email values.
+const loginRequestLimiter = new RateLimiter(60, 60_000, 60_000, 10_000);
 // Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000, 10_000);
 // Count attempts per source IP to limit account creation and password-reset abuse.
@@ -480,7 +482,9 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Informe o nome do responsável.' });
       return;
     }
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanEmail = typeof email === 'string' && email.length <= 254
+      ? email.trim().toLowerCase()
+      : '';
     if (!cleanEmail.includes('@') || cleanEmail.length < 5) {
       res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
       return;
@@ -658,16 +662,27 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const requestKey = `ip:${clientIp}`;
+    const requestCheck = loginRequestLimiter.check(requestKey);
+    if (!requestCheck.allowed) {
+      res.status(429).json({ error: `Muitas tentativas de login a partir deste endereço. Aguarde ${requestCheck.retryAfterSeconds} segundos.` });
+      return;
+    }
+    // Count every login attempt, including empty/malformed credential payloads.
+    loginRequestLimiter.recordFailure(requestKey);
+
     const { email, password } = req.body as Record<string, string>;
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanEmail = typeof email === 'string' && email.length <= 254
+      ? email.trim().toLowerCase()
+      : '';
 
     if (!cleanEmail || !password) {
-      res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar.' });
+      res.status(400).json({ error: 'Preencha um e-mail válido e a senha para entrar.' });
       return;
     }
 
     // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
-    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
 
     const compositeCheck = loginRateLimiter.check(compositeKey);
