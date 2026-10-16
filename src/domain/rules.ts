@@ -9,6 +9,21 @@ import type {
 } from './types.ts';
 import { PLAN_CONFIGS } from './types.ts';
 
+export function isValidDaysOfWeek(value: unknown): value is import('./types.ts').DayOfWeek[] {
+  return Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 7 &&
+    value.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
+    new Set(value).size === value.length;
+}
+
+export function isValidBirthDate(value: unknown, today = new Date()): value is string {
+  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return value <= today.toISOString().slice(0, 10);
+}
+
 export interface MissionLocalContext {
   dateKey: string;
   dayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
