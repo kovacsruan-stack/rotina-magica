@@ -68,7 +68,7 @@ if (configuredTrustProxyHops) {
 // Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   next();
 });
@@ -752,7 +752,8 @@ async function sendPasswordResetEmail(to: string, token: string): Promise<boolea
   try {
     resetUrl = new URL('/', appUrl);
     if (process.env.NODE_ENV === 'production' && resetUrl.protocol !== 'https:') return false;
-    resetUrl.searchParams.set('resetToken', token);
+    // Keep the one-time secret in the URL fragment so it is not sent in HTTP requests or Referer headers.
+    resetUrl.hash = new URLSearchParams({ resetToken: token }).toString();
   } catch {
     return false;
   }
@@ -2781,7 +2782,7 @@ async function startServer() {
   } else {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.get('*all', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
