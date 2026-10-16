@@ -219,3 +219,6 @@
 - A edição de missões agora verifica que o perfil infantil atribuído pertence à mesma família autenticada, ou que o destino é `all`.
 - Cadastro e edição de recompensas agora validam que o perfil autorizado pertence à família autenticada; o custo editado também respeita o limite de 1 a 1000 estrelas. Testes de integração da API ainda são necessários.
 - Mantida a proteção compartilhada por IP contra força bruta: um login válido não limpa o limitador global do IP, para evitar que autenticações válidas sejam usadas para contornar o limite.
+
+- Endpoints de missão agora rejeitam dias da semana desconhecidos ou duplicados tanto na criação quanto na edição; a edição também valida propriedade familiar do perfil atribuído.
+- Limites de resgate de recompensas são validados como inteiros finitos não negativos antes de persistir, evitando `Infinity` ou valores malformados no JSON local.
