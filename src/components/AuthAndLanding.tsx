@@ -33,11 +33,13 @@ export function AuthAndLanding({
     if (saved === 'en' || saved === 'pt-BR') return saved;
     return /^en(?:-|$)/i.test(navigator.language || '') ? 'en' : 'pt-BR';
   });
-  const [regionalPricing, setRegionalPricing] = useState<{ country: string; currency: 'BRL' | 'EUR' | 'USD'; monthly: number; yearly: number }>(() => {
-    const locale = (typeof navigator !== 'undefined' ? navigator.language : 'pt-BR').toLowerCase();
-    if (locale.includes('-us') || locale.includes('-ca')) return { country: locale.endsWith('-ca') ? 'CA' : 'US', currency: 'USD', monthly: 4.99, yearly: 39.99 };
-    if (/-(at|be|cy|de|ee|es|fi|fr|gr|hr|ie|it|lt|lu|lv|mt|nl|pt|sk|si)/.test(locale)) return { country: locale.slice(-2).toUpperCase(), currency: 'EUR', monthly: 4.99, yearly: 39.99 };
-    return { country: 'BR', currency: 'BRL', monthly: 14.90, yearly: 119.90 };
+  // Prices must match server-side checkout's trusted geo result. Without a trusted
+  // hosting country header, display the Brazil fallback rather than guessing from locale.
+  const [regionalPricing, setRegionalPricing] = useState<{ country: string; currency: 'BRL' | 'EUR' | 'USD'; monthly: number; yearly: number }>({
+    country: 'BR',
+    currency: 'BRL',
+    monthly: 14.90,
+    yearly: 119.90
   });
   const isEnglish = language === 'en';
   useEffect(() => {
