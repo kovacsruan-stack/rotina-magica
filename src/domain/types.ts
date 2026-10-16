@@ -202,6 +202,7 @@ export interface FamilySnapshot {
   family: SafeFamily;
   planConfig: PlanConfig;
   stripeConfigured: boolean;
+  familyMembers: SafeFamilyMember[];
   children: ChildProfile[];
   missions: Mission[];
   completions: MissionCompletion[];
@@ -210,15 +211,37 @@ export interface FamilySnapshot {
   redemptions: RewardRedemption[];
 }
 
+export interface FamilyMember {
+  id: string;
+  familyId: string;
+  guardianName: string;
+  email: string;
+  passwordHash: string;
+  status: 'active' | 'disabled';
+  createdAt: string;
+}
+
+export type SafeFamilyMember = Omit<FamilyMember, 'passwordHash'>;
+
+export interface FamilyInviteTokenRecord {
+  tokenHash: string;
+  familyId: string;
+  createdAt: string;
+  expiresAt: string;
+  usedAt?: string;
+}
+
 export interface Session {
   token: string;
   familyId: string;
+  memberId?: string;
   expiresAt: string;
 }
 
 export interface PasswordResetTokenRecord {
   tokenHash: string;
   familyId: string;
+  familyMemberId?: string;
   expiresAt: string;
   used: boolean;
 }
@@ -233,6 +256,8 @@ export interface DatabaseSchema {
   transactions: StarTransaction[];
   rewards: Reward[];
   redemptions: RewardRedemption[];
+  familyMembers: FamilyMember[];
+  familyInviteTokens: FamilyInviteTokenRecord[];
   /** Processed Stripe webhook IDs retained for idempotent billing updates. */
   processedStripeEventIds: string[];
 }
