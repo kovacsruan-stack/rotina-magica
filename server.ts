@@ -1347,7 +1347,7 @@ app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Resp
       },
       family: safeFamily,
       familyMembers: db.familyMembers
-        .filter((member) => member.familyId === familyId && member.status === 'active')
+        .filter((member) => member.familyId === familyId)
         .map(({ passwordHash: _passwordHash, ...member }) => member),
       children: db.children.filter((c) => c.familyId === familyId),
       missions: db.missions.filter((m) => m.familyId === familyId),
