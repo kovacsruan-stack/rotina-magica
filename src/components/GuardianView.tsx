@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -38,7 +38,20 @@ import { MISSION_TEMPLATES, REWARD_TEMPLATES, ROUTINE_PACKS } from '../domain/te
 import { api } from '../api.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n } from '../i18n/index.ts';
-import { formatCurrencyPrice } from '../domain/rules.ts';
+import {
+  formatCurrencyPrice,
+  getMissionLocalContext,
+  getMissionDateKey,
+  hasDuplicateCompletionForDate,
+  isMissionScheduledForToday
+} from '../domain/rules.ts';
+import {
+  loadFamilyReminderSetting,
+  markFamilyReminderShown,
+  requestBrowserNotificationPermission,
+  saveFamilyReminderSetting,
+  wasFamilyReminderShown
+} from '../utils/reminders.ts';
 
 interface GuardianViewProps {
   snapshot: FamilySnapshot;
@@ -58,6 +71,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [activeTab, setActiveTab] = useState<
     'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'reports' | 'plans' | 'settings'
   >('approvals');
+  const [remindersEnabled, setRemindersEnabled] = useState(
+    () => loadFamilyReminderSetting(snapshot.family.id)
+  );
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -205,6 +224,105 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       setError(err instanceof Error ? err.message : 'Erro ao adicionar perfil.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    const enabled = loadFamilyReminderSetting(snapshot.family.id);
+    setRemindersEnabled(enabled);
+    setNotificationPermission(
+      typeof window !== 'undefined' && 'Notification' in window
+        ? Notification.permission
+        : 'unsupported'
+    );
+  }, [snapshot.family.id]);
+
+  useEffect(() => {
+    if (!remindersEnabled || typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+
+    const checkScheduledMissions = () => {
+      const now = new Date();
+      const activeChildren = snapshot.children.filter((child) => child.status === 'active');
+
+      for (const mission of snapshot.missions) {
+        if (
+          mission.status !== 'active' ||
+          !mission.scheduledTime ||
+          !isMissionScheduledForToday(mission, now)
+        ) continue;
+
+        const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.exec(mission.scheduledTime);
+        if (!match) continue;
+        const scheduledMinute = Number(match[1]) * 60 + Number(match[2]);
+        const localContext = getMissionLocalContext(mission, now);
+        if (localContext.minutesSinceMidnight !== scheduledMinute) continue;
+
+        const targetChildren = mission.childId === 'all'
+          ? activeChildren
+          : activeChildren.filter((child) => child.id === mission.childId);
+        const hasIncompleteChild = targetChildren.some(
+          (child) => !hasDuplicateCompletionForDate(
+            snapshot.completions,
+            mission.id,
+            child.id,
+            getMissionDateKey(mission, now)
+          )
+        );
+        if (!hasIncompleteChild || wasFamilyReminderShown(snapshot.family.id, mission.id, localContext.dateKey)) {
+          continue;
+        }
+
+        try {
+          const notification = new Notification(
+            lang === 'en-US' ? 'Lumi has a mission for you!' : 'A Lumi tem uma missão para você!',
+            {
+              body: lang === 'en-US'
+                ? 'A scheduled task is ready. Open Magic Routine when it is a good time for your family.'
+                : 'Uma tarefa programada já está disponível. Abra a Rotina Mágica quando for um bom momento para sua família.',
+              tag: `rotina-magica:${snapshot.family.id}:${localContext.dateKey}:${mission.id}`,
+              icon: '/icons/lumi-192.png',
+              silent: true
+            }
+          );
+          notification.onclick = () => {
+            window.focus();
+            notification.close();
+          };
+          markFamilyReminderShown(snapshot.family.id, mission.id, localContext.dateKey);
+        } catch {
+          // Notifications are optional. A browser/device failure must not interrupt the routine.
+        }
+      }
+    };
+
+    checkScheduledMissions();
+    const intervalId = window.setInterval(checkScheduledMissions, 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [remindersEnabled, snapshot.family.id, snapshot.missions, snapshot.completions, snapshot.children, lang]);
+
+  const handleReminderToggle = (enabled: boolean) => {
+    setRemindersEnabled(enabled);
+    saveFamilyReminderSetting(snapshot.family.id, enabled);
+  };
+
+  const handleRequestNotificationPermission = async () => {
+    const permission = await requestBrowserNotificationPermission();
+    setNotificationPermission(permission);
+    if (permission === 'granted') {
+      handleReminderToggle(true);
+      setSuccess(lang === 'en-US'
+        ? 'Reminders are enabled while Magic Routine is open.'
+        : 'Lembretes ativados enquanto a Rotina Mágica estiver aberta.');
+      window.setTimeout(() => setSuccess(null), 5000);
+    } else if (permission === 'denied') {
+      setError(lang === 'en-US'
+        ? 'Browser notifications are blocked. Change the permission in your browser settings.'
+        : 'As notificações estão bloqueadas. Altere a permissão nas configurações do navegador.');
+    } else if (permission === 'unsupported') {
+      setError(lang === 'en-US'
+        ? 'This browser does not support notifications.'
+        : 'Este navegador não oferece suporte a notificações.');
     }
   };
 
@@ -1865,6 +1983,63 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </button>
             </div>
           </form>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <Clock className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h4 className="text-base font-bold text-slate-900">
+                  {lang === 'en-US' ? 'Optional routine reminders' : 'Lembretes opcionais da rotina'}
+                </h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  {lang === 'en-US'
+                    ? 'When permission is granted, the app can remind you at a mission’s scheduled time while this page is open. No remote push or background tracking is used.'
+                    : 'Com sua permissão, o app pode lembrar você no horário da missão enquanto esta página estiver aberta. Não usamos notificações push remotas nem rastreamento em segundo plano.'}
+                </p>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={remindersEnabled}
+                onChange={(event) => handleReminderToggle(event.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-amber-500 focus:ring-amber-400"
+              />
+              <span className="flex-1">
+                <span className="block text-sm font-bold text-slate-800">
+                  {lang === 'en-US' ? 'Enable scheduled mission reminders' : 'Ativar lembretes de missões programadas'}
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {lang === 'en-US'
+                    ? 'One reminder per mission per day. You can turn this off at any time.'
+                    : 'No máximo um lembrete por missão por dia. Você pode desativar quando quiser.'}
+                </span>
+              </span>
+            </label>
+
+            {notificationPermission !== 'granted' && (
+              <button
+                type="button"
+                onClick={handleRequestNotificationPermission}
+                disabled={notificationPermission === 'unsupported'}
+                className="min-h-[44px] rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {notificationPermission === 'denied'
+                  ? (lang === 'en-US' ? 'Notifications blocked in browser settings' : 'Notificações bloqueadas no navegador')
+                  : notificationPermission === 'unsupported'
+                    ? (lang === 'en-US' ? 'Notifications are not supported' : 'Notificações não suportadas')
+                    : (lang === 'en-US' ? 'Allow browser notifications' : 'Permitir notificações no navegador')}
+              </button>
+            )}
+            {notificationPermission === 'granted' && (
+              <p className="text-xs font-semibold text-emerald-700">
+                {lang === 'en-US' ? 'Browser permission granted.' : 'Permissão do navegador concedida.'}
+              </p>
+            )}
+          </section>
 
           {/* LGPD Portability & Data Export */}
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
