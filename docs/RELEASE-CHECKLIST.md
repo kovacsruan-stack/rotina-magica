@@ -76,5 +76,5 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 
 - Pull request de integração: [#4](https://github.com/kovacsruan-stack/rotina-magica/pull/4).
 - GitHub Actions foi observado falhando antes de iniciar os steps, com `runner_id: 0` e sem logs. A causa não foi determinada; não é evidência de teste aprovado nem prova de falha do código.
-- Nesta sessão não foi possível executar `npm run lint`, `npm test` ou `npm run build) em um ambiente local.
+- Nesta sessão não foi possível executar `npm run lint`, `npm test` ou `npm run build` em um ambiente local.
 - A prontidão para lançamento só deve ser recalculada após resultados reproduzíveis e homologação end-to-end.
