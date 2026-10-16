@@ -1632,8 +1632,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     }
 
     const stars = Number(starsReward);
-    if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-      res.status(400).json({ error: 'A quantidade de estrelas deve ser entre 1 e 100.' });
+    if (!Number.isInteger(stars) || stars < 1 || stars > 100) {
+      res.status(400).json({ error: 'A quantidade de estrelas deve ser um número inteiro entre 1 e 100.' });
       return;
     }
 
@@ -1955,10 +1955,10 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
       if (updates.starsReward !== undefined) {
         const stars = Number(updates.starsReward);
-        if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-          throw new Error('A recompensa deve estar entre 1 e 100 estrelas.');
+        if (!Number.isInteger(stars) || stars < 1 || stars > 100) {
+          throw new Error('A recompensa deve ser um número inteiro entre 1 e 100 estrelas.');
         }
-        mission.starsReward = Math.round(stars);
+        mission.starsReward = stars;
       }
       if (updates.daysOfWeek !== undefined) {
         if (!isValidDaysOfWeek(updates.daysOfWeek)) {
@@ -2184,8 +2184,8 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
     }
 
     const cost = Number(costStars);
-    if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-      res.status(400).json({ error: 'O custo da recompensa deve ser entre 1 e 1000 estrelas.' });
+    if (!Number.isInteger(cost) || cost < 1 || cost > 1000) {
+      res.status(400).json({ error: 'O custo da recompensa deve ser um número inteiro entre 1 e 1000 estrelas.' });
       return;
     }
 
@@ -2252,10 +2252,10 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-          throw new Error('O custo da recompensa deve ser entre 1 e 1000 estrelas.');
+        if (!Number.isInteger(cost) || cost < 1 || cost > 1000) {
+          throw new Error('O custo da recompensa deve ser um número inteiro entre 1 e 1000 estrelas.');
         }
-        reward.costStars = Math.round(cost);
+        reward.costStars = cost;
       }
       const redemptionLimit = (updates as unknown as Record<string, unknown>).redemptionLimit;
       if (redemptionLimit !== undefined) {
