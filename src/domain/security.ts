@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 
 export function sanitizeText(text: string, maxLength = 255): string {
-  if (typeof text !== 'string') return '';
-  const sanitized = text
-    .replace(/<[^>]*>/g, '') // remove HTML tags
-    .replace(/[^\w\s\u00C0-\u00FF.,!?;:()@#\-+_\/'"]/g, '') // preserve letters, accents, numbers, punctuation, quotes
-    .trim();
-  return sanitized.slice(0, maxLength);
+  if (typeof text !== 'string' || !Number.isFinite(maxLength)) return '';
+  const safeLength = Math.max(0, Math.min(10_000, Math.floor(maxLength)));
+  return text
+    .replace(/<[^>]*>/g, '') // remove markup-like tags before persisting user text
+    .replace(/[\p{Cc}\p{Cf}]/gu, '') // remove control/format characters, preserve Unicode scripts
+    .trim()
+    .slice(0, safeLength);
 }
 
 export const MAX_PASSWORD_LENGTH = 1024;
