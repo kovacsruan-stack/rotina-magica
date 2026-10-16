@@ -52,6 +52,17 @@ import {
 
 const app = express();
 
+// Only trust forwarded client IPs when the deployment explicitly configures its proxy hop count.
+// Never read X-Forwarded-For directly: clients can spoof that header when the proxy chain is not trusted.
+const configuredTrustProxyHops = process.env.TRUST_PROXY_HOPS?.trim();
+if (configuredTrustProxyHops) {
+  const trustProxyHops = Number(configuredTrustProxyHops);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+    throw new Error('TRUST_PROXY_HOPS deve ser um inteiro entre 0 e 5.');
+  }
+  app.set('trust proxy', trustProxyHops);
+}
+
 function isValidBirthDate(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -610,10 +621,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     }
 
     // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
-    const clientIp =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
 
     const compositeCheck = loginRateLimiter.check(compositeKey);
