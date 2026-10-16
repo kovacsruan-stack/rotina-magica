@@ -53,6 +53,14 @@ Copie o signing secret específico desse endpoint para `STRIPE_WEBHOOK_SECRET`. 
 - Pagamento aprovado, falha de pagamento, cancelamento e mudança de assinatura: confirmar o estado Premium e a expiração/revogação conforme a regra do produto.
 - Conferir logs sem expor dados de pagamento, segredos ou informações pessoais desnecessárias.
 
+## 4.1. Regressões de Checkout e associação de eventos
+
+- Confirmar que URLs de retorno inválidas são rejeitadas antes de qualquer criação/consulta de cliente Stripe.
+- Simular erro temporário ao consultar um cliente já associado; o checkout deve falhar de forma controlada e não criar automaticamente um segundo cliente.
+- Repetir uma tentativa de checkout com a mesma chave de idempotência e os mesmos parâmetros; o servidor não deve acrescentar valores aleatórios aos parâmetros da sessão entre tentativas.
+- Enviar evento assinado com `metadata.familyId` conflitante com o cliente Stripe persistido; nenhum plano familiar deve ser atualizado.
+- Conferir o resultado em sandbox e guardar o commit testado. Estes casos não estão aprovados apenas por revisão estática.
+
 ## 5. Critério de aprovação
 
 Registrar a execução de `npm test`, `npm run lint` e `npm run build` no mesmo commit candidato, além dos resultados dos testes ponta a ponta acima. A CI atual deve terminar com etapas executadas e resultado real; um run que falha com `runner_id: 0` e sem etapas não comprova falha nem sucesso do código.
