@@ -50,6 +50,13 @@ test('sanitizeText strips dangerous tags and limits length', () => {
 
   const long = 'A'.repeat(300);
   assert.equal(sanitizeText(long, 50).length, 50);
+
+  // International names and non-Latin scripts must not be silently destroyed.
+  assert.equal(sanitizeText('李小龍'), '李小龍');
+  assert.equal(sanitizeText('Ирина Петрова'), 'Ирина Петрова');
+  assert.equal(sanitizeText('محمد علي'), 'محمد علي');
+  assert.equal(sanitizeText('Nome\\u0000Seguro'), 'NomeSeguro');
+  assert.equal(sanitizeText('Texto', -1), '');
 });
 
 test('generatePasswordResetToken creates unique 256-bit token and matching hash', () => {
