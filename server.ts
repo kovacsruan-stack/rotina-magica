@@ -9,6 +9,7 @@ import { getCountryFromRequestHeaders, getTrustedCountryFromRequestHeaders, getR
 import {
   AvatarId,
   ChildProfile,
+  DAYS_OF_WEEK,
   DayOfWeek,
   FamilySnapshot,
   Mission,
@@ -878,8 +879,11 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
-    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
-      res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+    const validDayCodes = new Set(DAYS_OF_WEEK.map((day) => day.id));
+    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0 ||
+        !daysOfWeek.every((day) => validDayCodes.has(day)) ||
+        new Set(daysOfWeek).size !== daysOfWeek.length) {
+      res.status(400).json({ error: 'Selecione dias da semana válidos, sem duplicações.' });
       return;
     }
 
@@ -973,7 +977,13 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         }
         mission.starsReward = Math.round(stars);
       }
-      if (Array.isArray(updates.daysOfWeek) && updates.daysOfWeek.length > 0) {
+      if (updates.daysOfWeek !== undefined) {
+        const validDayCodes = new Set(DAYS_OF_WEEK.map((day) => day.id));
+        if (!Array.isArray(updates.daysOfWeek) || updates.daysOfWeek.length === 0 ||
+            !updates.daysOfWeek.every((day) => validDayCodes.has(day)) ||
+            new Set(updates.daysOfWeek).size !== updates.daysOfWeek.length) {
+          throw new Error('Selecione dias da semana válidos, sem duplicações.');
+        }
         mission.daysOfWeek = updates.daysOfWeek;
       }
       if (updates.scheduledTime !== undefined) {
