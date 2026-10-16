@@ -48,6 +48,8 @@
 - [x] Usar cabeçalhos de geolocalização reconhecidos do provedor (Vercel/Cloudflare); ignorar cabeçalho genérico controlável pelo cliente.
 - [x] Manter preços em BRL quando o provedor não fornecer país, evitando mostrar preço em uma moeda e cobrar outra.
 - [x] Cobrir seleção regional e fallback com testes de unidade.
+
+- [x] Separar idioma da interface da geolocalização comercial: respeitar a preferência salva ou o idioma do navegador, sem forçar inglês/português apenas pelo país detectado (revisão de código concluída; QA visual pendente).
 - [x] Rejeitar ciclos de cobrança inválidos em runtime no resolvedor de Price ID e cobrir a regressão em teste unitário (execução pendente).
 - [x] Criar catálogo Stripe de teste para BRL/EUR/USD (seis Price IDs recorrentes ativos; ver `docs/STRIPE_ENVIRONMENT_MATRIX.md`).
 - [x] Criar catálogo Stripe live separado para BRL/EUR/USD, sob autorização explícita; os IDs estão documentados, mas o runtime continua bloqueando chaves live.
