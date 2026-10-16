@@ -6,8 +6,6 @@ on:
       - main
       - migration/full-project-from-google-studio
       - feature/regional-pricing-language
-      - migration/full-project-from-google-studio
-      - feature/regional-pricing-language
   pull_request:
     branches:
       - main
