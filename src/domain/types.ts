@@ -142,6 +142,8 @@ export interface Family {
   parentPinLockedUntil?: string;
   planTier: 'free' | 'premium';
   stripeSubscriptionStatus: 'active' | 'inactive' | 'past_due';
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
   lgpdConsent?: LgpdConsent;
   createdAt: string;
 }
