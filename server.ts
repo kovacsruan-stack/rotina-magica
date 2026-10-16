@@ -286,8 +286,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     const { email, password } = req.body as Record<string, string>;
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!isValidEmailAddress(cleanEmail) || !password) {
-      res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar.' });
+    if (!isValidEmailAddress(cleanEmail) || typeof password !== 'string' || password.length === 0 || password.length > 256) {
+      // Bound password input before scrypt verification to avoid wasting CPU on
+      // oversized or malformed payloads. Keep the response generic for login.
+      res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar. A senha deve ter até 256 caracteres.' });
       return;
     }
 
