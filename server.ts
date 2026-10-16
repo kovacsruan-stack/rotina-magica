@@ -26,6 +26,7 @@ import {
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
 import { buildPasswordResetUrl, isValidPasswordResetToken } from './src/domain/password-reset.ts';
+import { currencyForCountry, getTrustedCountry } from './src/domain/region.ts';
 import {
   calculateChildStarBalance,
   isValidBirthDate,
@@ -223,40 +224,12 @@ function getTodayDateKey(): string {
   return `${y}-${m}-${d}`;
 }
 
-function getRequestCountry(req: Request): string | undefined {
-  // Geo headers are client-spoofable unless the hosting edge overwrites them.
-  // Require explicit opt-in and a configured trusted proxy chain; otherwise use the BRL fallback.
-  const geoHeadersEnabled = process.env.TRUST_GEOIP_HEADERS?.trim().toLowerCase() === 'true';
-  const trustedProxyHops = Number(app.get('trust proxy') || 0);
-  if (!geoHeadersEnabled || !Number.isInteger(trustedProxyHops) || trustedProxyHops < 1) {
-    return undefined;
-  }
-
-  const cloudflareCountry = req.headers['cf-ipcountry'];
-  const vercelCountry = req.headers['x-vercel-ip-country'];
-  const rawCountry = typeof cloudflareCountry === 'string'
-    ? cloudflareCountry
-    : typeof vercelCountry === 'string'
-      ? vercelCountry
-      : '';
-  const country = rawCountry.trim().toUpperCase();
-
-  return /^[A-Z]{2}$/.test(country) ? country : undefined;
-}
-
 function getRequestCurrency(req: Request): SupportedCurrency {
-  const country = getRequestCountry(req);
-  // BRL is the explicit fallback when the hosting edge does not provide a trusted country code.
-  if (!country || country === 'BR') return 'BRL';
-
-  // Euro-area members (including Bulgaria, which adopted the euro on 1 January 2026),
-  // plus Kosovo and Montenegro where the euro is used as the currency.
-  const euroCountries = [
-    'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR',
-    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI',
-    'ES', 'ME', 'XK'
-  ];
-  return euroCountries.includes(country) ? 'EUR' : 'USD';
+  const trustedProxyHops = Number(app.get('trust proxy') || 0);
+  const enabled = process.env.TRUST_GEOIP_HEADERS?.trim().toLowerCase() === 'true';
+  const country = getTrustedCountry(req.headers, enabled, trustedProxyHops);
+  // BRL is the safe fallback whenever region metadata is missing or not explicitly trusted.
+  return currencyForCountry(country);
 }
 
 function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurrency): string | undefined {
