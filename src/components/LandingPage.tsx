@@ -672,6 +672,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                         : 'Modelos de recompensas familiares para personalizar'}
                     </span>
                   </li>
+
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Seven-day family progress report with CSV export'
+                        : 'Relatório familiar de 7 dias com exportação CSV'}
+                    </span>
+                  </li>
+                  <li className="flex items-center gap-2 font-medium">
+                    <Check className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>
+                      {lang === 'en-US'
+                        ? 'Secure access for up to two additional guardians'
+                        : 'Acesso seguro para até dois responsáveis adicionais'}
+                    </span>
+                  </li>
                 </ul>
               </div>
 
