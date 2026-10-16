@@ -17,27 +17,21 @@ export function detectDeviceCurrency(): SupportedCurrency {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
     const userLang = (navigator.language || '').toLowerCase();
 
-    // Se estiver no Brasil ou timezone brasileira ou pt-BR
-    if (
-      userLang === 'pt-br' ||
-      userLang.startsWith('pt') ||
-      timeZone.includes('Sao_Paulo') ||
-      timeZone.includes('Fortaleza') ||
-      timeZone.includes('Recife') ||
-      timeZone.includes('Belem') ||
-      timeZone.includes('Manaus') ||
-      timeZone.includes('Cuiaba') ||
-      timeZone.includes('Bahia') ||
-      timeZone.includes('Maceio') ||
-      timeZone.includes('Campo_Grande') ||
-      timeZone.includes('Porto_Velho') ||
-      timeZone.includes('Noronha')
-    ) {
+    const brazilianTimeZone = [
+      'Sao_Paulo', 'Fortaleza', 'Recife', 'Belem', 'Manaus', 'Cuiaba',
+      'Bahia', 'Maceio', 'Campo_Grande', 'Porto_Velho', 'Noronha'
+    ].some((zone) => timeZone.includes(zone));
+
+    // Only pt-BR or a Brazilian timezone implies BRL. pt-PT should not be mistaken for Brazil.
+    if (userLang.startsWith('pt-br') || brazilianTimeZone) {
       return 'BRL';
     }
 
-    // Europa
-    if (timeZone.startsWith('Europe/') || ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((l) => userLang.startsWith(l))) {
+    // Europe and Portuguese (Portugal) use EUR as a browser-only fallback.
+    if (
+      timeZone.startsWith('Europe/') ||
+      ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((locale) => userLang.startsWith(locale))
+    ) {
       return 'EUR';
     }
 
