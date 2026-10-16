@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { languageForCountry } from '../domain/region.ts';
 
 export type Language = 'pt-BR' | 'en-US';
 
@@ -384,6 +385,27 @@ export function useI18n() {
   const [lang, setLang] = useState<Language>(getStoredLanguage);
 
   useEffect(() => {
+    let cancelled = false;
+
+    // Respect an explicit user choice. Otherwise, use trusted edge country metadata when
+    // configured, and retain browser-language detection as the fallback.
+    const hasExplicitLanguage = () => {
+      const saved = localStorage.getItem(LANG_KEY);
+      return saved === 'en-US' || saved === 'pt-BR';
+    };
+    if (!hasExplicitLanguage()) {
+      fetch('/api/geo-currency', { headers: { Accept: 'application/json' } })
+        .then((response) => response.ok ? response.json() as Promise<{ country?: string | null }> : null)
+        .then((result) => {
+          if (cancelled || hasExplicitLanguage() || !result?.country) return;
+          const regionalLanguage = languageForCountry(result.country);
+          if (regionalLanguage) setLang(regionalLanguage);
+        })
+        .catch(() => {
+          // Regional detection is optional; keep the browser-language fallback.
+        });
+    }
+
     const handleSync = (e: Event) => {
       const customEvent = e as CustomEvent<Language>;
       if (customEvent && customEvent.detail) {
@@ -396,6 +418,7 @@ export function useI18n() {
     window.addEventListener(LANG_CHANGE_EVENT, handleSync);
     window.addEventListener('storage', handleSync);
     return () => {
+      cancelled = true;
       window.removeEventListener(LANG_CHANGE_EVENT, handleSync);
       window.removeEventListener('storage', handleSync);
     };
