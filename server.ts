@@ -1441,7 +1441,18 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       });
     }
 
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\\/$/, '');
+    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/pricing`;
+    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
+      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
+      res.status(503).json({
+        configured: false,
+        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
+        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
+      });
+      return;
+    }
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
       customer: customerId,
