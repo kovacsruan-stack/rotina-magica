@@ -1,0 +1,165 @@
+{
+  "families": [
+    {
+      "id": "fam-oliveira-01",
+      "familyName": "Família Oliveira",
+      "guardianName": "Mariana Oliveira",
+      "email": "familia.oliveira@exemplo.com.br",
+      "passwordHash": "scrypt$253a493b90a94e5b3ace96b91524a440$ad254904f1ca603aea8a3cc0b70c548ed8d45edc4a68b207b9cffa3d9cc1dd3f63b534d5977ec56d07fef0d83514f46d24164a98816d1649af025df0c881c31c",
+      "parentPinHash": "scrypt$2408a8eef22429e3fef4bc140a9b3c6a$687b2485b9ca8b5d7335d1ff7b38a575443c1a0a5e877144271bc1c593232c8fc30f47029704d4e7f64d534d69e5a1507e3ae63af20053f14c3db23579d76e6e",
+      "parentPinAttempts": 0,
+      "planTier": "free",
+      "stripeSubscriptionStatus": "inactive",
+      "lgpdConsent": {
+        "consented": true,
+        "consentedAt": "2026-10-16T16:41:31.657Z",
+        "noticeVersion": "2026-v1"
+      },
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    }
+  ],
+  "sessions": [
+    {
+      "token": "ca973d26373a793b12ee4d2807f79ce53c596a2e70e6a1b8301d7e89e33994a9",
+      "familyId": "fam-oliveira-01",
+      "expiresAt": "2026-10-23T16:41:34.808Z"
+    }
+  ],
+  "passwordResetTokens": [],
+  "children": [
+    {
+      "id": "child-tim-01",
+      "familyId": "fam-oliveira-01",
+      "name": "Tim",
+      "birthDate": "2019-05-12",
+      "avatarId": "fox",
+      "themeColor": "amber",
+      "status": "active",
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    }
+  ],
+  "missions": [
+    {
+      "id": "mis-dentes-01",
+      "familyId": "fam-oliveira-01",
+      "childId": "all",
+      "title": "Escovar os dentes pela manhã e noite",
+      "description": "Caprichar na escovação e no uso do fio dental com um sorriso brilhante!",
+      "category": "Higiene",
+      "icon": "sparkles",
+      "starsReward": 5,
+      "daysOfWeek": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "scheduledTime": "08:00",
+      "frequency": "daily",
+      "requiresApproval": false,
+      "status": "active",
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    },
+    {
+      "id": "mis-quarto-02",
+      "familyId": "fam-oliveira-01",
+      "childId": "all",
+      "title": "Arrumar a cama e guardar os brinquedos",
+      "description": "Deixar o quarto limpo e organizado antes de iniciar as brincadeiras da tarde.",
+      "category": "Organização",
+      "icon": "home",
+      "starsReward": 10,
+      "daysOfWeek": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "scheduledTime": "10:00",
+      "frequency": "daily",
+      "requiresApproval": true,
+      "status": "active",
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    },
+    {
+      "id": "mis-leitura-03",
+      "familyId": "fam-oliveira-01",
+      "childId": "all",
+      "title": "Hora da Leitura Mágica (15 min)",
+      "description": "Ler um livro de historinhas ou quadrinhos favorito antes de dormir.",
+      "category": "Estudos",
+      "icon": "book",
+      "starsReward": 15,
+      "daysOfWeek": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "scheduledTime": "20:00",
+      "frequency": "daily",
+      "requiresApproval": true,
+      "status": "active",
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    }
+  ],
+  "completions": [],
+  "transactions": [
+    {
+      "id": "tx-welcome-01",
+      "familyId": "fam-oliveira-01",
+      "childId": "child-tim-01",
+      "type": "mission_reward",
+      "amount": 25,
+      "description": "Boas-vindas à Rotina Mágica!",
+      "referenceId": "welcome-seed",
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    }
+  ],
+  "rewards": [
+    {
+      "id": "rew-filme-01",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Escolher o Filme da Noite de Cinema",
+      "description": "Direito a pipoca especial e escolha livre do filme de sexta-feira!",
+      "icon": "film",
+      "costStars": 30,
+      "available": true,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    },
+    {
+      "id": "rew-parque-02",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Passeio Especial com Piquenique no Parque",
+      "description": "Manhã de brincadeiras ao ar livre com suco e lanches favoritos.",
+      "icon": "sun",
+      "costStars": 60,
+      "available": true,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    },
+    {
+      "id": "rew-brinquedo-03",
+      "familyId": "fam-oliveira-01",
+      "authorizedChildId": "all",
+      "title": "Novo Jogo de Tabuleiro em Família",
+      "description": "Um jogo novinho escolhido na loja para jogarmos todos juntos.",
+      "icon": "gift",
+      "costStars": 100,
+      "available": true,
+      "redemptionsCount": 0,
+      "createdAt": "2026-10-16T16:41:31.657Z"
+    }
+  ],
+  "redemptions": []
+}
