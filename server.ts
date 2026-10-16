@@ -264,7 +264,7 @@ function isStripeConfigured(): boolean {
   const key = process.env.STRIPE_SECRET_KEY;
   const hasValidKey = isStripeSecretAllowedForEnvironment(key);
   const hasWebhookSecret = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
-  const hasCompletePriceSet = (['BRL', 'USD', 'EUR'] as SupportedCurrency[]).some(
+  const hasCompletePriceSet = (['BRL', 'USD', 'EUR'] as SupportedCurrency[]).every(
     (currency) => getStripePriceId('monthly', currency) && getStripePriceId('yearly', currency)
   );
   return hasValidKey && hasWebhookSecret && hasCompletePriceSet;
@@ -2466,8 +2466,16 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       return;
     }
 
-    if (family.planTier === 'premium' && family.stripeSubscriptionStatus === 'active') {
-      res.status(409).json({ configured: true, error: 'Esta família já possui uma assinatura Premium ativa.' });
+    if (
+      family.stripeSubscriptionId &&
+      (family.stripeSubscriptionStatus === 'active' || family.stripeSubscriptionStatus === 'past_due')
+    ) {
+      res.status(409).json({
+        configured: true,
+        error: family.stripeSubscriptionStatus === 'past_due'
+          ? 'Esta família já possui uma assinatura em regularização. Atualize a forma de pagamento no portal de cobrança antes de iniciar outra assinatura.'
+          : 'Esta família já possui uma assinatura ativa. Gerencie-a pelo portal de cobrança.'
+      });
       return;
     }
 
