@@ -98,3 +98,10 @@ test('Stripe webhook ordering rejects absent, non-finite, and invalid timestamps
   assert.equal(shouldApplyStripeEvent(100, 0), false);
   assert.equal(shouldApplyStripeEvent(100, -1), false);
 });
+
+test('Stripe redirects reject non-standard HTTPS ports', () => {
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com:444/c/pay/cs_test_example'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com:443/c/pay/cs_test_example'), true);
+  assert.equal(isSafeStripePortalUrl('https://billing.stripe.com:8443/p/session/test_session'), false);
+  assert.equal(isSafeStripePortalUrl('https://billing.stripe.com:443/p/session/test_session'), true);
+});
