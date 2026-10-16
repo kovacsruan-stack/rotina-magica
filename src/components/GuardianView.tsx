@@ -1742,7 +1742,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               const escapeCsv = (value: string | number) => {
                 let text = String(value);
                 // Neutralize spreadsheet formulas in any string field before CSV export.
-                if (typeof value === 'string' && /^[\\t\\r ]*[=+@-]/.test(text)) text = `'${text}`;
+                if (typeof value === 'string' && /^[\t\r ]*[=+@-]/.test(text)) text = `'${text}`;
                 return `"${text.replace(/"/g, '""')}"`;
               };
               const csv = [header, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\r\n');
