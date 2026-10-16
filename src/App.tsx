@@ -21,11 +21,43 @@ export const App: React.FC = () => {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
+  const [billingNotice, setBillingNotice] = useState<{
+    kind: 'success' | 'info' | 'error';
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     const init = async () => {
+      const currentUrl = new URL(window.location.href);
+      const checkoutResult = currentUrl.searchParams.get('checkout');
+      const checkoutSessionId = currentUrl.searchParams.get('session_id');
+
+      // Remove billing parameters from the address bar after capturing them.
+      if (checkoutResult) {
+        currentUrl.searchParams.delete('checkout');
+        currentUrl.searchParams.delete('session_id');
+        window.history.replaceState(
+          {},
+          document.title,
+          `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
+        );
+      }
+
+      if (checkoutResult === 'cancelled') {
+        setBillingNotice({
+          kind: 'info',
+          message: 'Checkout cancelado. Nenhuma assinatura foi ativada.'
+        });
+      }
+
       const token = getStoredToken();
       if (!token) {
+        if (checkoutResult === 'success') {
+          setBillingNotice({
+            kind: 'info',
+            message: 'Para confirmar sua assinatura, entre na mesma conta familiar utilizada no checkout.'
+          });
+        }
         setLoading(false);
         return;
       }
@@ -36,14 +68,48 @@ export const App: React.FC = () => {
         if (res.snapshot.children.length > 0) {
           setActiveChildId(res.snapshot.children[0].id);
         }
+
+        if (checkoutResult === 'success') {
+          if (!checkoutSessionId) {
+            setBillingNotice({
+              kind: 'error',
+              message: 'O retorno do checkout não trouxe um identificador de sessão válido. A assinatura não foi ativada pela página.'
+            });
+          } else {
+            try {
+              const confirmation = await api.confirmCheckoutSession(checkoutSessionId);
+              if (confirmation.snapshot) setSnapshot(confirmation.snapshot);
+              setBillingNotice(confirmation.confirmed
+                ? {
+                    kind: 'success',
+                    message: 'Assinatura Família Premium confirmada! Seus recursos Premium estão liberados.'
+                  }
+                : {
+                    kind: 'info',
+                    message: 'O retorno do pagamento foi recebido, mas a assinatura ainda não foi confirmada pelo Stripe. Aguarde alguns instantes e atualize a tela.'
+                  });
+            } catch {
+              setBillingNotice({
+                kind: 'info',
+                message: 'Estamos aguardando a confirmação do Stripe. Nenhum recurso Premium será liberado antes da validação do pagamento.'
+              });
+            }
+          }
+        }
       } catch (err) {
         console.warn('Sessão expirada:', err);
+        if (checkoutResult === 'success') {
+          setBillingNotice({
+            kind: 'info',
+            message: 'O checkout retornou, mas não foi possível consultar esta conta. Entre novamente para conferir a assinatura.'
+          });
+        }
       } finally {
         setLoading(false);
       }
     };
 
-    init();
+    void init();
   }, []);
 
   const handleAuthSuccess = (newSnapshot: FamilySnapshot) => {
@@ -91,12 +157,39 @@ export const App: React.FC = () => {
   if (!snapshot) {
     return (
       <>
-        <LandingPage
-          onOpenAuth={(targetMode) => {
-            setAuthModalMode(targetMode);
-            setIsAuthModalOpen(true);
-          }}
-        />
+        <>
+          {billingNotice && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`mx-auto mt-4 mb-3 max-w-3xl rounded-2xl border p-4 text-sm ${
+                billingNotice.kind === 'success'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                  : billingNotice.kind === 'error'
+                  ? 'border-rose-200 bg-rose-50 text-rose-900'
+                  : 'border-amber-200 bg-amber-50 text-amber-900'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p>{billingNotice.message}</p>
+                <button
+                  type="button"
+                  onClick={() => setBillingNotice(null)}
+                  aria-label="Fechar aviso de cobrança"
+                  className="min-h-[32px] min-w-[32px] rounded-lg px-2 text-current hover:bg-black/5"
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+          )}
+          <LandingPage
+            onOpenAuth={(targetMode) => {
+              setAuthModalMode(targetMode);
+              setIsAuthModalOpen(true);
+            }}
+          />
+        </>
         <AuthModal
           isOpen={isAuthModalOpen}
           initialMode={authModalMode}
@@ -114,6 +207,34 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+      {billingNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mx-auto mt-4 w-full max-w-6xl px-4`}
+        >
+          <div className={`rounded-2xl border p-4 text-sm ${
+            billingNotice.kind === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : billingNotice.kind === 'error'
+              ? 'border-rose-200 bg-rose-50 text-rose-900'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}>
+            <div className="flex items-start justify-between gap-3">
+              <p>{billingNotice.message}</p>
+              <button
+                type="button"
+                onClick={() => setBillingNotice(null)}
+                aria-label="Fechar aviso de cobrança"
+                className="min-h-[32px] min-w-[32px] rounded-lg px-2 text-current hover:bg-black/5"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Navbar
         snapshot={snapshot}
         activeChild={activeChild}
