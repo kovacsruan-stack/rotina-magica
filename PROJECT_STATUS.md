@@ -105,37 +105,19 @@ Como o produto trata dados infantis, os lembretes e a gamificação devem contin
 
 ---
 
-## 7. Baseline ponderada de conclusão do produto
+## 5. Estimativa de conclusão do escopo desta tarefa
 
-Estimativa de engenharia feita em 16/10/2026, baseada nos fluxos presentes no repositório e nas validações ainda pendentes. Os percentuais são uma avaliação de prontidão, não métricas automáticas do GitHub.
+Percentuais estimados a partir da implementação, configuração e validação necessárias — não da quantidade de arquivos editados:
 
-| Domínio | Peso | Implementação estimada | Contribuição |
-| :--- | ---: | ---: | ---: |
-| Regras de negócio e missões | 25% | 85% | 21,25 |
-| UX e telas | 15% | 70% | 10,50 |
-| Segurança e isolamento | 20% | 75% | 15,00 |
-| Pagamentos e assinaturas | 15% | 70% | 10,50 |
-| Persistência e migração | 10% | 55% | 5,50 |
-| Testes automatizados e E2E | 10% | 50% | 5,00 |
-| Observabilidade e operação | 5% | 25% | 1,25 |
-| **Total estimado de implementação** | **100%** |  | **69%** |
+| Área | Implementação estimada | Testes automatizados/execução real nesta sessão |
+| :--- | :---: | :---: |
+| Regras de horário e fuso das missões | 85% | 0% |
+| Biblioteca de modelos Premium | 90% | 0% |
+| Integração de checkout e webhook Stripe | 75% | 0% |
+| Ajustes de voz da Lumi via navegador | 60% | 0% |
+| **Escopo solicitado, no total** | **78%** | **0%** |
 
-### Leitura correta do percentual
-
-- **Implementação funcional estimada: 69%.** Existem fluxos importantes e regras no código, mas isso não significa que tudo passou em execução real.
-- **Prontidão para lançamento estimada: 40%.** A redução reflete CI sem runner/logs, ausência de homologação E2E, Stripe sandbox não confirmado e migração/produção ainda não verificadas.
-- **Conclusão do produto: faltam aproximadamente 31 pontos percentuais de implementação**, além da validação de release. O caminho crítico não é adicionar mais telas: é testar e estabilizar os fluxos de autenticação, permissões, ledger, Stripe e persistência.
-
-### Bloqueadores para declarar pronto para venda
-
-1. CI executando lint, testes e build com logs acessíveis.
-2. Testes de API de autorização e isolamento entre famílias.
-3. Homologação Stripe em sandbox para checkout, webhook repetido, renovação, atraso, cancelamento e portal.
-4. Teste de exclusão de conta com e sem assinatura ativa.
-5. Migração e restauração de backup verificadas em PostgreSQL real.
-6. Testes de navegador/mobile para calendário, relatórios, PWA e voz da Lumi.
-
-Não publicar cobrança real nem declarar conformidade de produção antes de resolver esses bloqueadores.
+**Não considerar o produto pronto para produção neste momento.** As principais dependências restantes são executar build/lint/test, validar a interface com navegador real, configurar e testar Stripe em modo sandbox e confirmar o comportamento em múltiplos fusos/navegadores.
 
 ## 6. Integração Pointsy e hardening complementar
 
@@ -168,16 +150,34 @@ Antes de mesclar:
 - [ ] Testar tentativas de atribuir missões/recompensas a IDs de outra família.
 - [ ] Confirmar `TRUST_PROXY_HOPS` com a topologia real do deploy.
 
-## 5. Estimativa de conclusão do escopo desta tarefa
+## 7. Baseline ponderada de conclusão do produto
 
-Percentuais estimados a partir da implementação, configuração e validação necessárias — não da quantidade de arquivos editados:
+Estimativa de engenharia feita em 16/10/2026, baseada nos fluxos presentes no repositório e nas validações ainda pendentes. Os percentuais são uma avaliação de prontidão, não métricas automáticas do GitHub.
 
-| Área | Implementação estimada | Testes automatizados/execução real nesta sessão |
-| :--- | :---: | :---: |
-| Regras de horário e fuso das missões | 85% | 0% |
-| Biblioteca de modelos Premium | 90% | 0% |
-| Integração de checkout e webhook Stripe | 75% | 0% |
-| Ajustes de voz da Lumi via navegador | 60% | 0% |
-| **Escopo solicitado, no total** | **78%** | **0%** |
+| Domínio | Peso | Implementação estimada | Contribuição |
+| :--- | ---: | ---: | ---: |
+| Regras de negócio e missões | 25% | 85% | 21,25 |
+| UX e telas | 15% | 70% | 10,50 |
+| Segurança e isolamento | 20% | 75% | 15,00 |
+| Pagamentos e assinaturas | 15% | 70% | 10,50 |
+| Persistência e migração | 10% | 55% | 5,50 |
+| Testes automatizados e E2E | 10% | 50% | 5,00 |
+| Observabilidade e operação | 5% | 25% | 1,25 |
+| **Total estimado de implementação** | **100%** |  | **69%** |
 
-**Não considerar o produto pronto para produção neste momento.** As principais dependências restantes são executar build/lint/test, validar a interface com navegador real, configurar e testar Stripe em modo sandbox e confirmar o comportamento em múltiplos fusos/navegadores.
+### Leitura correta do percentual
+
+- **Implementação funcional estimada: 69%.** Existem fluxos importantes e regras no código, mas isso não significa que tudo passou em execução real.
+- **Prontidão para lançamento estimada: 40%.** A redução reflete CI sem runner/logs, ausência de homologação E2E, Stripe sandbox não confirmado e migração/produção ainda não verificadas.
+- **Conclusão do produto: faltam aproximadamente 31 pontos percentuais de implementação**, além da validação de release. O caminho crítico não é adicionar mais telas: é testar e estabilizar os fluxos de autenticação, permissões, ledger, Stripe e persistência.
+
+### Bloqueadores para declarar pronto para venda
+
+1. CI executando lint, testes e build com logs acessíveis.
+2. Testes de API de autorização e isolamento entre famílias.
+3. Homologação Stripe em sandbox para checkout, webhook repetido, renovação, atraso, cancelamento e portal.
+4. Teste de exclusão de conta com e sem assinatura ativa.
+5. Migração e restauração de backup verificadas em PostgreSQL real.
+6. Testes de navegador/mobile para calendário, relatórios, PWA e voz da Lumi.
+
+Não publicar cobrança real nem declarar conformidade de produção antes de resolver esses bloqueadores.
