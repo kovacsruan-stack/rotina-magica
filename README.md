@@ -67,6 +67,18 @@ Configure no servidor:
 
 Configure os eventos `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` e `customer.subscription.deleted`. Faça a homologação com chaves e Price IDs de teste antes de habilitar cobranças reais. O portal de clientes exige que um ID de cliente Stripe tenha sido persistido por um evento de checkout/assinatura confirmado.
 
+## Recuperação de senha por e-mail
+
+Em produção, configure no ambiente do servidor:
+
+- `RESEND_API_KEY`: chave privada da API do Resend.
+- `EMAIL_FROM`: remetente verificado no provedor, por exemplo `Rotina Mágica <conta@seudominio.com>`.
+- `APP_URL`: URL pública HTTPS da aplicação.
+
+O fluxo envia um link de uso único com validade de 15 minutos. O token é transportado no fragmento da URL, removido da barra de endereço ao abrir a página, armazenado somente como hash no servidor e invalidado após uso ou expiração. O servidor nunca devolve o token no corpo HTTP em produção. Em desenvolvimento, `ENABLE_DEV_RESET_TOKENS=true` permite obter o token manualmente para testes locais; não use isso como mecanismo de recuperação em produção. Verifique o remetente e a entrega no painel do provedor antes de habilitar a recuperação para usuários reais.
+
+A proteção contra abuso é por processo. Para múltiplas instâncias, configure um rate limiter distribuído e monitoramento compartilhado antes de escalar.
+
 ## Voz neural da Lumi (opcional)
 
 Configure `GOOGLE_CLOUD_TTS_API_KEY` como segredo do servidor e habilite a API Cloud Text-to-Speech no projeto do Google. Restrinja a chave ao serviço TTS no painel do provedor e monitore custos/limites. A voz neural é opcional: se a API estiver ausente ou falhar, o app usa a voz instalada no navegador.
