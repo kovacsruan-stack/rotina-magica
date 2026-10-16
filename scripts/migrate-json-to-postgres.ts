@@ -62,6 +62,89 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
   };
 }
 
+/**
+ * Reject malformed snapshots before they can replace the PostgreSQL state.
+ * This deliberately validates stable identity and tenant ownership without requiring
+ * old ledger rows to reference children that may have since been archived/deleted.
+ */
+function validateSnapshotIntegrity(snapshot: PersistedSnapshot): void {
+  const families = snapshot.families as Array<Record<string, unknown>>;
+  const familyIds = new Set<string>();
+
+  for (const [index, family] of families.entries()) {
+    if (!family || typeof family !== 'object' || typeof family.id !== 'string' || !family.id.trim()) {
+      throw new Error(`Família inválida na posição ${index}: ID ausente.`);
+    }
+    if (familyIds.has(family.id)) {
+      throw new Error(`ID de família duplicado no arquivo de origem: ${family.id}.`);
+    }
+    familyIds.add(family.id);
+  }
+
+  const identityCollections: Array<[string, unknown[]]> = [
+    ['children', snapshot.children],
+    ['missions', snapshot.missions],
+    ['completions', snapshot.completions],
+    ['transactions', snapshot.transactions],
+    ['rewards', snapshot.rewards],
+    ['redemptions', snapshot.redemptions],
+    ['familyMembers', snapshot.familyMembers]
+  ];
+
+  for (const [collectionName, collection] of identityCollections) {
+    const ids = new Set<string>();
+    for (const [index, item] of collection.entries()) {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new Error(`Registro inválido em ${collectionName} na posição ${index}.`);
+      }
+      const record = item as Record<string, unknown>;
+      if (typeof record.id !== 'string' || !record.id.trim()) {
+        throw new Error(`Registro sem ID em ${collectionName} na posição ${index}.`);
+      }
+      if (ids.has(record.id)) {
+        throw new Error(`ID duplicado em ${collectionName}: ${record.id}.`);
+      }
+      ids.add(record.id);
+
+      if (typeof record.familyId !== 'string' || !familyIds.has(record.familyId)) {
+        throw new Error(`O registro ${record.id} em ${collectionName} aponta para uma família inexistente.`);
+      }
+    }
+  }
+
+  for (const [index, session] of snapshot.sessions.entries()) {
+    if (!session || typeof session !== 'object' || Array.isArray(session)) {
+      throw new Error(`Sessão inválida na posição ${index}.`);
+    }
+    const record = session as Record<string, unknown>;
+    if (typeof record.token !== 'string' || !record.token || typeof record.familyId !== 'string' || !familyIds.has(record.familyId)) {
+      throw new Error(`Sessão inválida ou vinculada a uma família inexistente na posição ${index}.`);
+    }
+  }
+
+  const inviteHashes = new Set<string>();
+  for (const [index, invite] of snapshot.familyInviteTokens.entries()) {
+    if (!invite || typeof invite !== 'object' || Array.isArray(invite)) {
+      throw new Error(`Convite inválido na posição ${index}.`);
+    }
+    const record = invite as Record<string, unknown>;
+    if (typeof record.tokenHash !== 'string' || !record.tokenHash || inviteHashes.has(record.tokenHash)) {
+      throw new Error(`Hash de convite ausente ou duplicado na posição ${index}.`);
+    }
+    if (typeof record.familyId !== 'string' || !familyIds.has(record.familyId)) {
+      throw new Error(`Convite vinculado a uma família inexistente na posição ${index}.`);
+    }
+    inviteHashes.add(record.tokenHash);
+  }
+
+  if (snapshot.processedStripeEventIds.some((id) => typeof id !== 'string' || !id.trim())) {
+    throw new Error('O registro de eventos Stripe processados contém um ID inválido.');
+  }
+  if (new Set(snapshot.processedStripeEventIds).size !== snapshot.processedStripeEventIds.length) {
+    throw new Error('O registro de eventos Stripe processados contém IDs duplicados.');
+  }
+}
+
 function countBusinessRecords(data: Record<string, unknown>): number {
   return [
     'families',
@@ -90,6 +173,7 @@ async function main(): Promise<void> {
   }
 
   const snapshot = readJsonSnapshot(sourcePath);
+  validateSnapshotIntegrity(snapshot);
   const dryRun = process.argv.includes('--dry-run');
   const familyCount = snapshot.families.length;
   const childCount = snapshot.children.length;
