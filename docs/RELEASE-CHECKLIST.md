@@ -96,3 +96,7 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Testar múltiplos cliques/solicitações simultâneas de checkout para a mesma família no Stripe sandbox; confirmar que não podem ser ativadas duas assinaturas por engano.
 - [ ] Conferir ícones de recompensa de modelos novos e dados legados na loja infantil e na área dos responsáveis.
 - [ ] Executar testes de missão nas transições de horário de verão de fusos que adotam DST.
+
+- [ ] Confirmar que a exclusão exige senha atual e nome exato da família, bloqueia contas convidadas e limita tentativas inválidas.
+- [ ] Confirmar que a sessão local permanece ativa se a exclusão falhar e só é removida após resposta de sucesso.
+- [ ] Confirmar que a falha ao cancelar uma assinatura Stripe preserva todos os dados familiares.
