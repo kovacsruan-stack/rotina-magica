@@ -2133,7 +2133,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                       autoComplete="off"
                       maxLength={4}
                       value={memberAccessPin}
-                      onChange={(event) => setMemberAccessPin(event.target.value.replace(/\\D/g, ''))}
+                      onChange={(event) => setMemberAccessPin(event.target.value.replace(/\D/g, ''))}
                       className="min-h-[44px] w-full max-w-xs rounded-xl border border-slate-200 px-3.5 py-2 font-mono tracking-widest text-sm outline-none focus:border-sky-500"
                       placeholder="••••"
                     />
