@@ -69,6 +69,8 @@ const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
 const registrationRateLimiter = new RateLimiter(10, 60_000, 300_000);
 const passwordResetRateLimiter = new RateLimiter(5, 60_000, 300_000);
+// Limita tentativas de validar o PIN atual durante sua alteração nas configurações.
+const parentPinChangeRateLimiter = new RateLimiter(5, 60_000, 60_000);
 
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
@@ -595,6 +597,16 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
     const safeFamilyName = sanitizeText(familyName || '', 100);
     const safeGuardianName = sanitizeText(guardianName || '', 100);
 
+    if (newPin) {
+      const pinChangeCheck = parentPinChangeRateLimiter.check(familyId);
+      if (!pinChangeCheck.allowed) {
+        res.status(429).json({
+          error: `Muitas tentativas para alterar o PIN. Aguarde ${pinChangeCheck.retryAfterSeconds || 60} segundo(s) antes de tentar novamente.`
+        });
+        return;
+      }
+    }
+
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
@@ -608,11 +620,13 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
       if (newPin) {
         if (!fam.parentPinResetRequired &&
             (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash))) {
+          parentPinChangeRateLimiter.recordFailure(familyId);
           throw new Error('Para alterar o PIN, informe o PIN atual correto.');
         }
         if (!/^\d{4}$/.test(newPin.trim())) {
           throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
         }
+        parentPinChangeRateLimiter.recordSuccess(familyId);
         fam.parentPinHash = hashSecretSecure(newPin.trim());
         fam.parentPinResetRequired = false;
         fam.parentPinAttempts = 0;
