@@ -1058,41 +1058,47 @@ app.delete('/api/family/members/:memberId', requireAuth, async (req: Authenticat
 });
 
 app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const body = req.body as Record<string, unknown>;
+  const familyName = typeof body.familyName === 'string' ? body.familyName : '';
+  const guardianName = typeof body.guardianName === 'string' ? body.guardianName : '';
+  const currentPin = typeof body.currentPin === 'string' ? body.currentPin : '';
+  const newPin = typeof body.newPin === 'string' ? body.newPin : '';
+
+  if (req.memberId && newPin) {
+    res.status(403).json({ error: 'Somente o titular da família pode alterar o PIN parental.' });
+    return;
+  }
+
+  const safeFamilyName = sanitizeText(familyName, 100);
+  const safeGuardianName = sanitizeText(guardianName, 100);
+
   try {
-    const familyId = req.familyId!;
-    const { familyName, guardianName, currentPin, newPin } = req.body as Record<string, string>;
-    if (req.memberId && newPin) {
-      res.status(403).json({ error: 'Somente o titular da família pode alterar o PIN parental.' });
-      return;
-    }
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
 
-    const safeFamilyName = sanitizeText(familyName || '', 100);
-    const safeGuardianName = sanitizeText(guardianName || '', 100);
-
-    await dbStore.transact((db) => {
-      const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
-
-      if (safeFamilyName.length >= 2) {
-        fam.familyName = safeFamilyName;
-      }
-      if (safeGuardianName.length >= 2) {
-        fam.guardianName = safeGuardianName;
-      }
       if (newPin) {
-        if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
-          throw new Error('Para alterar o PIN, informe o PIN atual correto.');
+        // Return failed verification as data so PIN lockout counters are committed.
+        const pinError = verifyFamilyParentPin(family, currentPin.trim());
+        if (pinError) return { ok: false as const, error: pinError };
+        if (!/^\\d{4}$/.test(newPin.trim())) {
+          return { ok: false as const, error: 'O novo PIN parental deve conter exatamente 4 dígitos numéricos.' };
         }
-        if (!/^\d{4}$/.test(newPin.trim())) {
-          throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
-        }
-        fam.parentPinHash = hashSecretSecure(newPin.trim());
+        family.parentPinHash = hashSecretSecure(newPin.trim());
       }
+
+      if (safeFamilyName.length >= 2) family.familyName = safeFamilyName;
+      if (safeGuardianName.length >= 2) family.guardianName = safeGuardianName;
+      return { ok: true as const };
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
-  } catch (err) {
-    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar configurações.' });
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    res.json({ snapshot: buildFamilySnapshot(req.familyId!) });
+  } catch {
+    res.status(400).json({ error: 'Erro ao atualizar as configurações da família.' });
   }
 });
 
