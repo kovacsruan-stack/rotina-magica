@@ -899,7 +899,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     const normalizedScheduledTime = typeof scheduledTime === 'string' && scheduledTime.trim()
       ? scheduledTime.trim()
       : undefined;
-    if (normalizedScheduledTime && !/^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(normalizedScheduledTime)) {
+    if (normalizedScheduledTime && !/^(?:([01]\d|2[0-3])):([0-5]\d)$/.test(normalizedScheduledTime)) {
       res.status(400).json({ error: 'Informe um horário válido no formato HH:MM.' });
       return;
     }
@@ -1010,7 +1010,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
       if (updates.scheduledTime !== undefined) {
         const scheduled = typeof updates.scheduledTime === 'string' ? updates.scheduledTime.trim() : '';
-        if (scheduled && !/^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.test(scheduled)) {
+        if (scheduled && !/^(?:([01]\d|2[0-3])):([0-5]\d)$/.test(scheduled)) {
           throw new Error('Informe um horário válido no formato HH:MM.');
         }
         mission.scheduledTime = scheduled || undefined;
@@ -1497,7 +1497,7 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
 
     const params = new URLSearchParams({
       mode: 'subscription',
-      'success_url': new URL('/?checkout=success&session_id={CHECKOUT_SESSION_ID}', appUrl).toString(),
+      'success_url': `${appUrl.origin}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       'cancel_url': new URL('/?checkout=cancelled', appUrl).toString(),
       'client_reference_id': family.id,
       customer_email: family.email,
