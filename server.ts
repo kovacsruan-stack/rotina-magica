@@ -748,6 +748,20 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
     };
 
     const safeName = sanitizeText(name || '', 60);
+    const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
+    const validThemeColors: ThemeColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
+    if (avatarId !== undefined && !validAvatarIds.includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !validThemeColors.includes(themeColor)) {
+      res.status(400).json({ error: 'Cor de tema inválida.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && typeof birthDate !== 'string') {
+      res.status(400).json({ error: 'A data de nascimento deve ser um texto no formato AAAA-MM-DD.' });
+      return;
+    }
     if (!safeName || safeName.length < 2) {
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
@@ -794,6 +808,24 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
     const familyId = req.familyId!;
     const { childId } = req.params;
     const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
+    const validThemeColors: ThemeColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
+    if (avatarId !== undefined && !validAvatarIds.includes(avatarId)) {
+      res.status(400).json({ error: 'Avatar infantil inválido.' });
+      return;
+    }
+    if (themeColor !== undefined && !validThemeColors.includes(themeColor)) {
+      res.status(400).json({ error: 'Cor de tema inválida.' });
+      return;
+    }
+    if (birthDate !== undefined && birthDate !== '' && typeof birthDate !== 'string') {
+      res.status(400).json({ error: 'A data de nascimento deve ser um texto no formato AAAA-MM-DD.' });
+      return;
+    }
+    if (status !== undefined && status !== 'active' && status !== 'archived') {
+      res.status(400).json({ error: 'Status do perfil infantil inválido.' });
+      return;
+    }
     if (birthDate !== undefined && birthDate !== '') {
       const today = getTodayDateKey();
       if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
