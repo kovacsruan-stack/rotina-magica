@@ -307,11 +307,13 @@ app.post('/api/tts', requireAuth, async (req: AuthenticatedRequest, res: Respons
   const voice = requestBody.lang === 'pt-BR' ? 'pt-BR-Neural2-A' : 'en-US-Neural2-F';
   try {
     const ttsUrl = new URL('https://texttospeech.googleapis.com/v1/text:synthesize');
-    ttsUrl.searchParams.set('key', apiKey);
     const providerResponse = await fetch(ttsUrl, {
       method: 'POST',
       signal: AbortSignal.timeout(8_000),
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey
+      },
       body: JSON.stringify({
         input: { text: safeText },
         voice: { languageCode: requestBody.lang, name: voice },
