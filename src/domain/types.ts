@@ -103,6 +103,8 @@ export interface FamilyAccount {
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   stripeSubscriptionStatus?: 'inactive' | 'active' | 'past_due' | 'canceled';
+  /** Unix timestamp (seconds) of the latest applied Stripe subscription-related event. */
+  stripeLastEventCreated?: number;
   lgpdConsent?: {
     consented: boolean;
     consentedAt: string;
