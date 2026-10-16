@@ -279,3 +279,126 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Tablet-first refinements for the parent workspace and child navigation. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .min-h-screen > header > div {
+    min-width: 0;
+    flex-wrap: wrap;
+    row-gap: .75rem;
+  }
+
+  .min-h-screen > header > div > nav[aria-label="Navegação Principal dos Responsáveis"] {
+    display: none;
+  }
+
+  .min-h-screen > header + div {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: clamp(1rem, 3vw, 2rem);
+    gap: 1rem;
+  }
+
+  .min-h-screen > header + div > aside,
+  .min-h-screen > header + div > main {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .min-h-screen > header + div > aside > div {
+    min-width: 0;
+    padding: clamp(1rem, 2vw, 1.25rem);
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
+    display: flex;
+    flex-direction: row;
+    gap: .5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: .85rem 0 .35rem;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
+    flex: 0 0 auto;
+    width: max-content;
+    max-width: 90vw;
+    min-height: 44px;
+    white-space: nowrap;
+    gap: .65rem;
+    padding: .75rem .9rem;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button > span:first-child {
+    white-space: nowrap;
+  }
+
+  .min-h-screen > header + div > main {
+    grid-column: 1 / -1;
+  }
+
+  .min-h-screen > header + div > main section,
+  .min-h-screen > header + div > main > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main .grid {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + div > main input,
+  .min-h-screen > header + div > main select,
+  .min-h-screen > header + div > main textarea,
+  .min-h-screen > header + div > main button {
+    min-height: 44px;
+  }
+
+  .min-h-screen > header + div > main table {
+    min-width: 640px;
+  }
+
+  .min-h-screen > header + div > main .overflow-x-auto {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* The child hero can wrap without crushing its star counter or greeting. */
+  .min-h-screen > header + main {
+    min-width: 0;
+    padding-inline: clamp(1rem, 3vw, 2rem);
+  }
+
+  .min-h-screen > header + main > section {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + main > section > div {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .mascot-guide {
+    align-items: flex-start;
+  }
+
+  .mascot-guide p {
+    overflow-wrap: anywhere;
+  }
+}
+
+.mascot-float {
+  animation: rotina-mascot-float 3.2s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+@keyframes rotina-mascot-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-2deg); }
+}
