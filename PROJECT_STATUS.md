@@ -302,3 +302,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Persistência: o cache em memória acompanha a versão do estado PostgreSQL e ignora refresh/commit local que chegaria depois de uma versão mais nova já observada. Isso evita regressão local por respostas concorrentes fora de ordem; a arquitetura JSONB em linha única ainda precisa ser avaliada para escala.
 
 - Migração: o importador valida identidade e vínculo de tenant antes de gravar no PostgreSQL e interrompe a operação em caso de inconsistência, preservando o estado atual. Falta validar com uma cópia anonimizada representativa antes de produção.
+
+- Operação: servidor fecha conexões HTTP e o pool PostgreSQL ao receber `SIGINT`/`SIGTERM`, com timeout de segurança para shutdown. A nova suíte `src/utils/reminders.test.ts` cobre storage bloqueado e histórico de lembretes; execução aguarda CI funcional.
