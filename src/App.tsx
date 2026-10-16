@@ -119,6 +119,14 @@ export const App: React.FC = () => {
     void init();
   }, []);
 
+  useEffect(() => {
+    if (!familyInviteToken) return;
+    // Keep the single-use invite token in memory, not in browser history or subsequent same-origin referrers.
+    const url = new URL(window.location.href);
+    url.searchParams.delete('invite');
+    window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+  }, [familyInviteToken]);
+
   const handleAuthSuccess = async (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
