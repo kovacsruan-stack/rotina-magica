@@ -108,6 +108,8 @@ export class RateLimiter {
   private readonly maxAttempts: number;
   private readonly windowMs: number;
   private readonly lockoutMs: number;
+  private operationsSincePrune = 0;
+  private readonly maxTrackedKeys = 10_000;
 
   constructor(maxAttempts = 5, windowMs = 60_000, lockoutMs = 60_000) {
     this.maxAttempts = maxAttempts;
@@ -115,8 +117,32 @@ export class RateLimiter {
     this.lockoutMs = lockoutMs;
   }
 
+  private pruneExpired(now: number): void {
+    // Chaves de IP/e-mail podem ser controladas por clientes; limitar o mapa evita
+    // crescimento ilimitado de memória em ataques com muitos identificadores únicos.
+    this.operationsSincePrune += 1;
+    if (this.operationsSincePrune < 100 && this.attempts.size < this.maxTrackedKeys) return;
+    this.operationsSincePrune = 0;
+
+    for (const [trackedKey, entry] of this.attempts) {
+      const lockExpired = !entry.lockedUntil || entry.lockedUntil <= now;
+      if (lockExpired && now - entry.lastAttempt > this.windowMs) {
+        this.attempts.delete(trackedKey);
+      }
+    }
+
+    // Sob pressão, descartar primeiro as entradas mais antigas. Isso falha de forma
+    // segura: o limitador pode exigir nova tentativa, nunca concede privilégios.
+    while (this.attempts.size >= this.maxTrackedKeys) {
+      const oldestKey = this.attempts.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.attempts.delete(oldestKey);
+    }
+  }
+
   public check(key: string): { allowed: boolean; retryAfterSeconds?: number; attemptsLeft?: number } {
     const now = Date.now();
+    this.pruneExpired(now);
     const entry = this.attempts.get(key);
 
     if (!entry) {
@@ -140,6 +166,7 @@ export class RateLimiter {
 
   public recordFailure(key: string): { locked: boolean; retryAfterSeconds?: number; attemptsLeft: number } {
     const now = Date.now();
+    this.pruneExpired(now);
     const entry = this.attempts.get(key) || { count: 0, lastAttempt: now };
 
     // Reset se janela expirou
