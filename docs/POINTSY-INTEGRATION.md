@@ -102,3 +102,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 
 - Limites de resgate de recompensas agora têm validação de domínio compartilhada, não aceitam decimais/texto/valores acima de 1000, não podem ser reduzidos abaixo dos resgates já contabilizados e são expostos no formulário do responsável. A disponibilidade mostra quando o limite foi atingido.
 - `sanitizeText` preserva letras e nomes em scripts Unicode (por exemplo, chinês, cirílico e árabe) e remove caracteres de controle/formatação; testes cobrem limites inválidos e texto internacional.
+
+- Validação de fuso horário IANA foi centralizada no domínio e testada para São Paulo, Lisboa, UTC e valores inválidos. Ao limpar o fuso no endpoint de edição, a API grava o fuso local resolvido em vez de depender silenciosamente do fuso do servidor.
