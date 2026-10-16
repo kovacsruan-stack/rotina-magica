@@ -89,3 +89,13 @@
 - Validação executada no ambiente de trabalho com Node.js 25.9.0 e dependências instaladas por `npm ci --no-audit --no-fund`: `npm test` passou com 35/35 testes; `npm run lint` passou; `npm run build` passou. O build emite apenas o aviso conhecido de uso de `__dirname` na configuração Vite.
 - GitHub Actions permanece bloqueado: a tentativa de rerun #38896229735 terminou em falha com `runner_id: 0` e `steps: []`; não foi possível executar os comandos no runner do GitHub. A validação local não substitui a CI oficial.
 - Nenhuma chave Stripe live foi habilitada. Checkout/webhook real em sandbox, persistência PostgreSQL/Supabase, testes de integração da API, isolamento completo entre famílias, Resend real, backup/restauração e homologação LGPD/UX continuam pendentes.
+
+
+## Pricing regional — atualização desta branch
+
+- O resolvedor de Price IDs escolhe o preço no servidor a partir do país fornecido por cabeçalhos reconhecidos do provedor e do ciclo mensal/anual; IDs enviados pelo cliente não devem definir o preço.
+- O Brasil aceita IDs explícitos `STRIPE_PRICE_BR_*` e mantém compatibilidade com os nomes legados. Europa usa `STRIPE_PRICE_EUR_*`; EUA/Canadá usam `STRIPE_PRICE_USD_*`.
+- Foram ampliados os testes unitários para precedência dos IDs brasileiros explícitos, rejeição de IDs malformados, isolamento entre moedas e cabeçalhos de país inválidos.
+- Criado `docs/PRODUCTION_RELEASE_CHECKLIST.md` com as etapas de sandbox Stripe, regionalização, dados, privacidade, observabilidade e liberação.
+- Os commits recentes ainda precisam de execução verificável de testes, TypeScript e build. Não há evidência nesta atualização de checkout/webhook end-to-end ou de produtos/Prices criados no Stripe. Não habilitar cobrança real.
+
