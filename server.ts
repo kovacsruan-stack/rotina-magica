@@ -24,7 +24,11 @@ import {
   ThemeColor
 } from './src/domain/types.ts';
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
-import { isStripeEventStale, reconcilePastDueEntitlement } from './src/domain/billing.ts';
+import {
+  isStripeEventStale,
+  reconcilePastDueEntitlement,
+  resolveStripeSubscriptionFamilyId
+} from './src/domain/billing.ts';
 import { buildPasswordResetUrl, isValidPasswordResetToken } from './src/domain/password-reset.ts';
 import { currencyForCountry, getTrustedCountry } from './src/domain/region.ts';
 import {
@@ -2797,7 +2801,10 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         : undefined;
       // When the subscription ID is already known, the persisted ownership mapping wins over metadata.
       // Metadata is only the fallback for the first event of a newly created subscription.
-      const subscriptionFamilyId = persistedSubscriptionFamilyId || metadataFamilyId;
+      const subscriptionFamilyId = resolveStripeSubscriptionFamilyId(
+        persistedSubscriptionFamilyId,
+        metadataFamilyId
+      );
       const affectedFamilyId = isSubscriptionEvent
         ? subscriptionFamilyId
         : isCheckoutEvent
