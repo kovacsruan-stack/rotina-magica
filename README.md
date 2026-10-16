@@ -140,3 +140,5 @@ Use Node.js **22.18.0 ou superior** (`.nvmrc` e `engines.node` definem a versão
 O snapshot em memória acompanha a versão persistida da linha principal. Leituras de refresh que chegam atrasadas não substituem uma versão mais nova já observada, reduzindo regressões locais sob concorrência. A persistência ainda usa um único documento JSONB serializado por linha, então não é equivalente a um esquema relacional normalizado e requer validação de carga antes de escalar.
 
 - A migração de JSON para PostgreSQL valida IDs e referências de tenant antes de importar, e cancela em caso de inconsistência para evitar introduzir dados órfãos. Teste com cópia anonimizada e ambiente de homologação ainda é obrigatório.
+
+- O servidor trata `SIGINT`/`SIGTERM` com encerramento gracioso de HTTP e PostgreSQL. A suíte de lembretes cobre falhas de `localStorage` e persistência do histórico, sem exigir APIs do navegador real.
