@@ -3,30 +3,40 @@
 ## Fase 1: Migração e integridade do repositório
 - [x] Definir `rotina-magica` como repositório principal de destino.
 - [x] Criar branch isolada para migração sem sobrescrever `main`.
-- [x] Transferir os principais componentes de interface e primeira passada responsiva.
-- [ ] Conferir a lista completa dos arquivos importados e corrigir caminhos.
-- [ ] Abrir PR após todos os arquivos essenciais estarem presentes.
+- [x] Transferir componentes, domínio, store, schema SQL e documentação essencial.
+- [x] Recuperar arquivos ausentes e alinhar caminhos de imports.
+- [x] Abrir PR em rascunho para revisão isolada.
+- [x] Executar CI de destino: testes, TypeScript e build aprovados no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64).
 
 ## Fase 2: Experiência mobile
-- [ ] Validar breakpoints 320, 360, 375/390, 430, 768, 1024 e 1440 px.
-- [ ] Ajustar navegação, formulários, cartões, modais e teclado virtual.
+- [ ] Validar breakpoints 320, 360, 375/390, 430, 768, 1024 e 1440 px em navegadores reais.
+- [ ] Ajustar navegação, formulários, cartões, modais e teclado virtual com base nos testes.
 - [ ] Validar acessibilidade, foco, contraste e movimento reduzido.
-- [ ] Executar testes de regressão visual e funcional.
+- [ ] Executar testes de regressão visual e funcional em desktop e celular.
 
 ## Fase 3: Segurança e qualidade
-- [ ] Executar `npm test`, `npm run lint` e `npm run build` no destino.
-- [ ] Revisar autenticação, sessão, recuperação de senha e limites de requisição.
-- [ ] Garantir que dados locais, credenciais e tokens não sejam versionados.
-- [ ] Adicionar CI para testes, lint e build em pull requests.
+- [x] Executar `npm test`, `npm run lint` e `npm run build` via CI.
+- [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
+- [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
+- [x] Adicionar CI para testes, lint e build em pull requests.
+- [ ] Gerar e revisar lockfile para instalações reproduzíveis; a branch ainda não tem evidência de lockfile.
+- [ ] Adicionar testes de integração da API e de autorização entre famílias.
+- [ ] Adicionar teste de dependências vulneráveis e política de atualização.
 
 ## Fase 4: Produção
-- [ ] Integrar runtime com PostgreSQL/Supabase e provar isolamento RLS com testes entre famílias.
-- [ ] Configurar provedor transacional de e-mail e validar links de recuperação.
-- [ ] Implementar e testar webhook Stripe com validação real da assinatura.
-- [ ] Definir observabilidade, backup, recuperação e política de privacidade.
+- [ ] Integrar runtime com PostgreSQL/Supabase; o runtime atual usa JSON local e o schema SQL é apenas material de arquitetura.
+- [ ] Provar isolamento entre famílias com testes de API/RLS, incluindo tentativas de acesso cruzado.
+- [ ] Configurar provedor transacional de e-mail e validar recuperação com domínio real.
+- [ ] Implementar e testar checkout e webhook Stripe com assinatura real, idempotência e reconciliação; cobrança permanece desativada.
+- [ ] Definir observabilidade, backup, teste de restauração, plano de incidentes e rollback.
+- [ ] Validar consentimento, retenção, exportação e exclusão de dados infantis sob a LGPD.
+- [ ] Homologar HTTPS, cookies/sessão, cabeçalhos e configuração do proxy em ambiente de implantação.
 
 ## Fase 5: Recursos avançados
 - [ ] Notificações Web Push para lembretes de rotina.
 - [ ] Relatórios semanais por criança no Premium.
 - [ ] PWA/offline com sincronização.
 - [ ] Exportação de relatórios em PDF.
+
+## Regra de liberação
+Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.
