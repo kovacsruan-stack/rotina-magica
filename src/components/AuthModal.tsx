@@ -60,14 +60,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      setError(null);
+      setSuccessMsg(null);
+      setDevTokenNotice(null);
+      return;
+    }
+
     setMode(initialResetToken ? 'forgot' : initialMode);
     setResetToken(initialResetToken || '');
     setError(null);
-    setSuccessMsg(
-      initialResetToken
-        ? 'Link de recuperação aberto. Defina sua nova senha abaixo.'
-        : null
-    );
+    if (initialResetToken) {
+      setSuccessMsg('Link de recuperação aberto. Defina sua nova senha abaixo.');
+    }
   }, [initialMode, initialResetToken, isOpen]);
 
   if (!isOpen) return null;
