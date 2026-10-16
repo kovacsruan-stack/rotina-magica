@@ -9,6 +9,13 @@
 - A CI mais recente consultada no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64) terminou com sucesso em todas as etapas: instalação, `npm test`, `npm run lint` e `npm run build`.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
+## Internacionalização
+
+- Adicionado seletor de idioma Português (Brasil) / English na página inicial, painel dos responsáveis e experiência infantil.
+- Preferência salva no `localStorage` do navegador e reutilizada ao navegar entre as áreas.
+- Atualizado `document.documentElement.lang` para `pt-BR` ou `en`, apoiando acessibilidade e ferramentas do navegador.
+- Traduções iniciais cobrem navegação, ações comuns, estados e mensagens da experiência infantil, autenticação, segurança e painel familiar. A tradução ainda não é integral: textos secundários, mensagens dinâmicas e conteúdos criados pelo usuário podem permanecer no idioma original.
+
 ## Alterações e proteções presentes na branch
 
 - Recuperados `server/store.ts` e `src/domain/audit_security.test.ts`.
@@ -23,6 +30,8 @@
 - Workflow CI cobre testes de domínio/segurança, TypeScript e build.
 
 ## Evidência de validação
+
+- A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
 
 - GitHub Actions CI #64: sucesso no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4`; instalação, testes, tipagem e build finalizaram com sucesso.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
