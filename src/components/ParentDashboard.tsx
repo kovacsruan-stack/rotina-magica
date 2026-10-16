@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { isSafeStripeCheckoutUrl } from '../domain/billing';
+import { isSafeStripeCheckoutUrl, isSafeStripePortalUrl } from '../domain/billing';
 import {
   Check,
   Crown,
@@ -108,6 +108,7 @@ interface ParentDashboardProps {
     error?: string;
     missingEnvVars?: string[];
   }>;
+  onOpenBillingPortal: () => Promise<{ configured: boolean; url?: string; error?: string }>;
 }
 
 export function ParentDashboard({
@@ -128,7 +129,8 @@ export function ParentDashboard({
   onUpdateSettings,
   onDeleteAccount,
   onExportData,
-  onStartCheckout
+  onStartCheckout,
+  onOpenBillingPortal
 }: ParentDashboardProps) {
   const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
   const isEnglish = language === 'en';
@@ -195,6 +197,33 @@ export function ParentDashboard({
   const [checkoutPending, setCheckoutPending] = useState(false);
   const checkoutIdempotencyKeys = useRef<Partial<Record<'monthly' | 'yearly', string>>>({});
   const checkoutLock = useRef(false);
+
+  const [billingPortalPending, setBillingPortalPending] = useState(false);
+  const billingPortalLock = useRef(false);
+
+  const handleOpenBillingPortal = async () => {
+    if (billingPortalLock.current) return;
+    billingPortalLock.current = true;
+    setBillingPortalPending(true);
+    setBillingFeedback(null);
+    try {
+      const result = await onOpenBillingPortal();
+      if (!result.configured) {
+        setBillingFeedback({ message: result.error || 'Não foi possível abrir o portal de cobrança.' });
+        return;
+      }
+      if (!isSafeStripePortalUrl(result.url)) {
+        setBillingFeedback({ message: 'O endereço do portal não pertence ao Stripe. Por segurança, não abrimos o endereço.' });
+        return;
+      }
+      window.location.assign(result.url);
+    } catch {
+      setBillingFeedback({ message: 'Não foi possível abrir o portal de cobrança. Tente novamente.' });
+    } finally {
+      billingPortalLock.current = false;
+      setBillingPortalPending(false);
+    }
+  };
 
   const handleStartCheckout = async (cycle: 'monthly' | 'yearly') => {
     if (checkoutLock.current) return;
@@ -1693,6 +1722,19 @@ export function ParentDashboard({
                       Variáveis pendentes no servidor: {billingFeedback.missingVars.join(', ')}
                     </p>
                   )}
+                </div>
+              )}
+
+              {snapshot.billingPortalAvailable && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={billingPortalPending}
+                    onClick={() => { void handleOpenBillingPortal(); }}
+                    className="py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60 disabled:cursor-wait"
+                  >
+                    {billingPortalPending ? 'Abrindo portal...' : 'Gerenciar assinatura no Stripe'}
+                  </button>
                 </div>
               )}
 
