@@ -68,3 +68,12 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - O rate limiter em memória agora tem limite de registros, expurgo periódico de chaves expiradas e comportamento fail-closed para novas chaves quando a capacidade se esgota. Isso evita crescimento ilimitado de memória por chaves arbitrárias; não substitui um rate limiter distribuído em múltiplas instâncias.
 - A seleção de moeda não aceita cabeçalhos de país por padrão. CF-IPCountry/X-Vercel-IP-Country só são considerados quando TRUST_GEOIP_HEADERS=true e TRUST_PROXY_HOPS é maior que zero. A CDN/proxy precisa sobrescrever/remover esses cabeçalhos enviados pelo cliente e impedir bypass direto da origem. Sem essa configuração, a moeda volta para BRL.
 - Não foi possível executar testes locais ou confirmar um runner GitHub Actions válido nesta sessão; as novas alterações ainda exigem npm test, npm run lint e npm run build.
+
+
+## Recuperação de senha por e-mail
+
+- Integração transacional via REST do Resend usando `RESEND_API_KEY` e `EMAIL_FROM`; exige `APP_URL` configurado e HTTPS em produção. O token de recuperação é enviado por e-mail e nunca vai no corpo HTTP em produção.
+- Links de recuperação novos usam o fragmento da URL (`#resetToken=...`), evitando que o token seja enviado como parte da primeira requisição HTTP. A aplicação captura o valor, remove-o da barra de endereço e abre diretamente o formulário de nova senha. Links legados com query string também são aceitos e removidos ao carregar.
+- As solicitações de recuperação, confirmações e cadastros possuem limites por IP. A limitação é local ao processo; para deploy com múltiplas instâncias, migrar para um rate limiter distribuído.
+- Sem configuração de e-mail em produção, a rota conserva a resposta neutra para impedir enumeração de contas, não cria um token inutilizável e registra apenas um aviso operacional sem dados do usuário.
+- A rota de fallback da SPA foi ajustada para a sintaxe de wildcard do Express 4, que é a versão declarada nas dependências.
