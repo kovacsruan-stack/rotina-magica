@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   generatePasswordResetToken,
+  isValidEmailAddress,
   hashResetToken,
   hashSecretSecure,
   needsSecretRehash,
@@ -70,6 +71,15 @@ test('sanitizeText normaliza limites de tamanho inválidos', () => {
   assert.equal(sanitizeText('abcdef', 3), 'abc');
   assert.equal(sanitizeText('abcdef', -1), '');
   assert.equal(sanitizeText('abcdef', Number.NaN), 'abcdef');
+});
+
+test('isValidEmailAddress aceita formatos comuns e rejeita entradas inválidas', () => {
+  for (const email of ['familia@example.com', 'ruan.kovacs+teste@sub.example.com', 'a_b@example.co']) {
+    assert.equal(isValidEmailAddress(email), true, email);
+  }
+  for (const email of ['', 'abc', '@example.com', 'user@', 'user@example', 'user name@example.com', 'user..name@example.com', 'user@example..com', 'user@-example.com', 'user@example-.com', 'user@@example.com', 'a'.repeat(250) + '@example.com', null, 123]) {
+    assert.equal(isValidEmailAddress(email), false, String(email));
+  }
 });
 
 test('validatePasswordStrength exige ao menos 8 caracteres e número/símbolo', () => {
