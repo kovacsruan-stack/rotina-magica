@@ -286,3 +286,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Estrelas de missão e custos de recompensa precisam ser inteiros dentro dos limites definidos; a API não arredonda mais valores fracionários silenciosamente.
 - Rótulos de ícones de missões/recompensas são sanitizados e limitados a 16 caracteres antes de persistir.
 - A suíte, lint e build seguem **não verificados**: os últimos workflows de push e pull request encerraram antes dos steps, sem logs úteis (runner_id=0). Não inferir aprovação ou erro de código a partir desses resultados.
+
+- Portabilidade LGPD: exportação completa inclui agora os registros de responsáveis ativos e desativados, sem hashes de senha, além de `schemaVersion` para identificar o formato do arquivo. Segredos de sessão, tokens e IDs internos de cobrança continuam fora do export.
