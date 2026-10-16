@@ -20,7 +20,7 @@
 - [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
 - [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
 - [x] Adicionar CI para testes, lint e build em pull requests.
-- [ ] Gerar e revisar lockfile para instalações reproduzíveis; a branch ainda não tem evidência de lockfile.
+- [x] Gerar lockfile para instalações reproduzíveis (`package-lock.json`) e atualizar CI para `npm ci`; instalação limpa validada localmente.
 - [ ] Adicionar testes de integração da API e de autorização entre famílias.
 - [ ] Adicionar teste de dependências vulneráveis e política de atualização.
 
