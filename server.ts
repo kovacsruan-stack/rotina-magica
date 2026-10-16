@@ -1475,6 +1475,15 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
   }
 });
 
+function getInvoiceSubscriptionId(invoice: Record<string, any>): string | undefined {
+  if (typeof invoice.subscription === 'string') return invoice.subscription;
+  if (typeof invoice.subscription?.id === 'string') return invoice.subscription.id;
+  const nested = invoice.parent?.subscription_details?.subscription;
+  if (typeof nested === 'string') return nested;
+  if (typeof nested?.id === 'string') return nested.id;
+  return undefined;
+}
+
 // Webhook só processa eventos com assinatura válida; eventos repetidos são ignorados.
 app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
   const signature = req.headers['stripe-signature'];
@@ -1505,20 +1514,34 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         (metadataFamilyId && item.id === metadataFamilyId) ||
         (customerId && item.stripeCustomerId === customerId)
       );
+      const isSubscriptionEvent = event.type.startsWith('customer.subscription.');
+      const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
+      const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
 
-      if (family) {
-        if (event.type.startsWith('customer.subscription.')) {
+      if (family && (isSubscriptionEvent || isInvoiceEvent)
+        && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+        if (isSubscriptionEvent) {
           const subscription = object as unknown as Stripe.Subscription;
           family.stripeSubscriptionId = subscription.id;
           family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
           family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
-        } else if (event.type === 'invoice.paid') {
-          family.stripeSubscriptionStatus = 'active';
-          family.planTier = 'premium';
-        } else if (event.type === 'invoice.payment_failed') {
-          family.stripeSubscriptionStatus = 'past_due';
-          family.planTier = 'free';
+        } else {
+          const invoiceSubscriptionId = getInvoiceSubscriptionId(object);
+          const belongsToCurrentSubscription = !family.stripeSubscriptionId
+            || !invoiceSubscriptionId
+            || invoiceSubscriptionId === family.stripeSubscriptionId;
+          // A late invoice event must not reactivate a subscription already canceled.
+          if (belongsToCurrentSubscription && family.stripeSubscriptionStatus !== 'canceled') {
+            if (event.type === 'invoice.paid') {
+              family.stripeSubscriptionStatus = 'active';
+              family.planTier = 'premium';
+            } else {
+              family.stripeSubscriptionStatus = 'past_due';
+              family.planTier = 'free';
+            }
+          }
         }
+        family.stripeLastEventCreated = eventCreated;
       }
 
       processed.push(event.id);
