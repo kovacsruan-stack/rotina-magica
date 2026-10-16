@@ -414,16 +414,23 @@ export function App() {
             anchor.remove();
             window.URL.revokeObjectURL(downloadUrl);
           }}
-          onStartCheckout={async (cycle) => {
+          onStartCheckout={async (cycle, idempotencyKey) => {
             const response = await fetch('/api/billing/checkout-session', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${token}`
               },
-              body: JSON.stringify({ cycle })
+              body: JSON.stringify({ cycle, idempotencyKey })
             });
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              return {
+                configured: false,
+                error: typeof data.error === 'string' ? data.error : 'Não foi possível iniciar o checkout.',
+                missingEnvVars: Array.isArray(data.missingEnvVars) ? data.missingEnvVars : []
+              };
+            }
             return data;
           }}
         />
