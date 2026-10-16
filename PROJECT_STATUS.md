@@ -75,7 +75,7 @@ A localização regional só deve depender de cabeçalhos injetados por uma cama
 
 ## 3. Validação pendente
 
-As verificações abaixo **não foram executadas nesta sessão**:
+Foi feita uma revisão estática das alterações e dos fluxos no código remoto. As verificações de execução abaixo **não foram executadas nesta sessão**:
 
 - `npm test`, incluindo os novos testes de horário.
 - `npm run lint`.
@@ -109,7 +109,7 @@ Como o produto trata dados infantis, os lembretes e a gamificação devem contin
 
 Percentuais estimados a partir da implementação, configuração e validação necessárias — não da quantidade de arquivos editados:
 
-| Área | Implementação estimada | Validação executada nesta sessão |
+| Área | Implementação estimada | Testes automatizados/execução real nesta sessão |
 | :--- | :---: | :---: |
 | Regras de horário e fuso das missões | 85% | 0% |
 | Biblioteca de modelos Premium | 90% | 0% |
