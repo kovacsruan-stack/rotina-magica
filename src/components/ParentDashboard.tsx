@@ -7,6 +7,7 @@ import {
   FileText,
   Gift,
   History,
+  ImagePlus,
   ListChecks,
   LogOut,
   Plus,
@@ -39,6 +40,60 @@ import {
 } from '../domain/rules';
 import { AVATAR_OPTIONS, MascotAvatar } from './MascotAvatar';
 import { DynamicIcon, MISSION_ICON_OPTIONS, REWARD_ICON_OPTIONS } from './MissionIcon';
+
+const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 180_000;
+
+function optimizeChildPhoto(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      reject(new Error('Escolha uma foto JPG, PNG ou WebP.'));
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      reject(new Error('A foto original deve ter até 8 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxDimension = 360;
+      const ratio = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('Não foi possível processar a foto neste dispositivo.'));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('Não foi possível otimizar a foto.'));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Não foi possível ler a foto.'));
+        reader.onload = () => {
+          const result = reader.result;
+          if (typeof result !== 'string' || result.length > MAX_CHILD_PHOTO_DATA_URL_LENGTH) {
+            reject(new Error('A foto ficou grande mesmo após a otimização. Escolha outra imagem mais simples.'));
+            return;
+          }
+          resolve(result);
+        };
+        reader.readAsDataURL(blob);
+      }, 'image/jpeg', 0.76);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Não foi possível abrir essa imagem. Escolha outro arquivo.'));
+    };
+    image.src = objectUrl;
+  });
+}
 
 export type ParentTab =
   | 'overview'
@@ -150,6 +205,8 @@ export function ParentDashboard({
   const [childName, setChildName] = useState('');
   const [childBirthDate, setChildBirthDate] = useState('');
   const [childAvatar, setChildAvatar] = useState<AvatarId>('fox');
+  const [childPhotoDataUrl, setChildPhotoDataUrl] = useState('');
+  const [photoProcessing, setPhotoProcessing] = useState(false);
   const [editingChildId, setEditingChildId] = useState<string | null>(null);
 
   // Estado do formulário de Missão
@@ -297,7 +354,8 @@ export function ParentDashboard({
         await onUpdateChild(editingChildId, {
           name: childName,
           birthDate: childBirthDate || undefined,
-          avatarId: childAvatar
+          avatarId: childAvatar,
+          photoDataUrl: childPhotoDataUrl
         });
         setBannerSuccess('Perfil infantil atualizado com sucesso.');
         setEditingChildId(null);
@@ -305,12 +363,14 @@ export function ParentDashboard({
         await onCreateChild({
           name: childName,
           birthDate: childBirthDate || undefined,
-          avatarId: childAvatar
+          avatarId: childAvatar,
+          photoDataUrl: childPhotoDataUrl || undefined
         });
         setBannerSuccess('Novo perfil infantil cadastrado com sucesso.');
       }
       setChildName('');
       setChildBirthDate('');
+      setChildPhotoDataUrl('');
     } catch (err) {
       setBannerError(err instanceof Error ? err.message : 'Erro ao salvar perfil infantil.');
     }
@@ -951,6 +1011,55 @@ export function ParentDashboard({
                   </div>
                 </div>
 
+                <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 p-4 sm:p-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                    <MascotAvatar avatarId={childAvatar} size="xl" photoDataUrl={childPhotoDataUrl || undefined} className="shadow-sm" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div>
+                        <label htmlFor="child-photo-input" className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                          <ImagePlus className="w-4 h-4 text-amber-600" />
+                          Foto da criança (opcional)
+                        </label>
+                        <p className="text-xs text-slate-600 mt-1">
+                          A foto aparece no perfil e no modo criança. A imagem é reduzida antes de salvar.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          id="child-photo-input"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={async (event) => {
+                            const file = event.currentTarget.files?.[0];
+                            event.currentTarget.value = '';
+                            if (!file) return;
+                            setPhotoProcessing(true);
+                            clearFeedback();
+                            try {
+                              setChildPhotoDataUrl(await optimizeChildPhoto(file));
+                              setBannerSuccess('Foto otimizada. Salve o perfil para aplicar a alteração.');
+                            } catch (err) {
+                              setBannerError(err instanceof Error ? err.message : 'Não foi possível processar a foto.');
+                            } finally {
+                              setPhotoProcessing(false);
+                            }
+                          }}
+                          disabled={photoProcessing}
+                          className="block w-full min-w-0 max-w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-slate-800 hover:file:bg-amber-100"
+                        />
+                        {childPhotoDataUrl && (
+                          <button type="button" onClick={() => setChildPhotoDataUrl('')} className="min-h-10 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                            Remover foto
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500">
+                        JPG, PNG ou WebP. A imagem será redimensionada para manter o app leve; evite fotos que mostrem dados pessoais ao fundo.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <div>
                   <span className="block text-xs font-semibold text-slate-700 mb-2">
                     Escolha o Mascote Companheiro
@@ -967,7 +1076,7 @@ export function ParentDashboard({
                             : 'border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        <MascotAvatar avatarId={opt.id} size="sm" />
+                        <MascotAvatar avatarId={opt.id} size="sm" photoDataUrl={childPhotoDataUrl || undefined} />
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-slate-900 truncate">{opt.label}</p>
                           <p className="text-[11px] text-slate-500 truncate">{opt.description}</p>
@@ -1018,7 +1127,7 @@ export function ParentDashboard({
                         className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                       >
                         <div className="flex items-center gap-4">
-                          <MascotAvatar avatarId={child.avatarId} size="md" />
+                          <MascotAvatar avatarId={child.avatarId} size="md" photoDataUrl={child.photoDataUrl} />
                           <div>
                             <p className="text-sm font-bold text-slate-900">{child.name}</p>
                             <p className="text-xs text-slate-500 tabular-nums">
@@ -1037,6 +1146,7 @@ export function ParentDashboard({
                               setChildName(child.name);
                               setChildBirthDate(child.birthDate || '');
                               setChildAvatar(child.avatarId);
+                              setChildPhotoDataUrl(child.photoDataUrl || '');
                             }}
                             className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                           >
