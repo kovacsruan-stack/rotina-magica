@@ -163,3 +163,11 @@
 - **Validação de código nesta rodada:** não foram executados `npm test`, `npm run lint`, `npm run build` ou uma execução CI por meio destas alterações de documentação. Não declarar esses comandos como aprovados neste commit.
 - **Ainda bloqueado para produção:** runtime aceita apenas chaves Stripe de teste; variáveis/segredos de homologação ainda precisam ser configurados fora do Git; checkout e webhook ponta a ponta não foram homologados; store continua em JSON local; faltam testes de integração/autorização entre famílias, persistência compartilhada, recuperação real por e-mail, backup/restauração, observabilidade, revisão LGPD e QA mobile/acessibilidade.
 - Manter a PR em rascunho e não mesclar enquanto a CI não executar de fato no commit candidato e os bloqueios críticos não forem resolvidos.
+
+
+## Continuação — critérios de release alinhados (16/10/2026)
+
+- Atualizado `docs/PRODUCTION_RELEASE_CHECKLIST.md`: registra que os catálogos Stripe de teste e live já existem, mas deixa como pendentes a verificação independente dos valores e a homologação real em sandbox. A criação do catálogo live não autoriza habilitar checkout live.
+- A CI foi ampliada para executar `npm audit --audit-level=high` antes dos testes. É uma alteração do workflow, não evidência de que a auditoria passou: a execução precisa ser verificada no commit candidato.
+- Nenhum segredo foi adicionado ao repositório. O exemplo de ambiente continua usando chaves e valores vazios para evitar credenciais fictícias que pareçam reais.
+- Nenhum teste, lint ou build foi executado diretamente nesta rodada. A CI conhecida segue sem resultado confiável de etapas; manter a PR em rascunho.
