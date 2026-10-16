@@ -1162,18 +1162,59 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
     return;
   }
   const familyId = req.familyId!;
-  await dbStore.transact((db) => {
-    db.families = db.families.filter((f) => f.id !== familyId);
-    db.children = db.children.filter((c) => c.familyId !== familyId);
-    db.missions = db.missions.filter((m) => m.familyId !== familyId);
-    db.completions = db.completions.filter((c) => c.familyId !== familyId);
-    db.transactions = db.transactions.filter((t) => t.familyId !== familyId);
-    db.rewards = db.rewards.filter((r) => r.familyId !== familyId);
-    db.redemptions = db.redemptions.filter((r) => r.familyId !== familyId);
-    db.sessions = db.sessions.filter((s) => s.familyId !== familyId);
-    db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== familyId);
-  });
-  res.json({ ok: true });
+  try {
+    const family = dbStore.read((db) => db.families.find((item) => item.id === familyId));
+    if (!family) {
+      res.status(404).json({ error: 'Conta familiar não encontrada.' });
+      return;
+    }
+
+    const subscriptionStatus = family.stripeSubscriptionStatus;
+    const hasPotentiallyActiveSubscription = Boolean(
+      family.stripeSubscriptionId &&
+      subscriptionStatus &&
+      !['canceled', 'cancelled', 'inactive', 'incomplete_expired'].includes(subscriptionStatus)
+    );
+
+    // Do not erase account data while leaving a paid Stripe subscription running.
+    if (hasPotentiallyActiveSubscription) {
+      const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+      if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+        res.status(503).json({ error: 'Não foi possível confirmar o cancelamento da assinatura. Cancele-a pelo portal de cobrança antes de excluir a conta.' });
+        return;
+      }
+
+      const cancelResponse = await fetch(
+        `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(family.stripeSubscriptionId!)}`,
+        {
+          method: 'DELETE',
+          signal: AbortSignal.timeout(12_000),
+          headers: { Authorization: `Bearer ${secretKey}` }
+        }
+      );
+      if (!cancelResponse.ok) {
+        res.status(502).json({ error: 'A assinatura não pôde ser cancelada. Os dados da conta foram preservados; tente novamente ou use o portal de cobrança.' });
+        return;
+      }
+    }
+
+    await dbStore.transact((db) => {
+      db.families = db.families.filter((f) => f.id !== familyId);
+      db.children = db.children.filter((c) => c.familyId !== familyId);
+      db.missions = db.missions.filter((m) => m.familyId !== familyId);
+      db.completions = db.completions.filter((c) => c.familyId !== familyId);
+      db.transactions = db.transactions.filter((t) => t.familyId !== familyId);
+      db.rewards = db.rewards.filter((r) => r.familyId !== familyId);
+      db.redemptions = db.redemptions.filter((r) => r.familyId !== familyId);
+      db.familyMembers = db.familyMembers.filter((member) => member.familyId !== familyId);
+      db.familyInviteTokens = db.familyInviteTokens.filter((invite) => invite.familyId !== familyId);
+      db.sessions = db.sessions.filter((session) => session.familyId !== familyId);
+      db.passwordResetTokens = db.passwordResetTokens.filter((token) => token.familyId !== familyId);
+    });
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Não foi possível excluir a conta com segurança. Nenhum sucesso foi confirmado.' });
+  }
 });
 
 // ============================================================================
