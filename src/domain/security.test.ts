@@ -63,7 +63,7 @@ test('buildRateLimitKeys builds isolated keys for composite and ip level', () =>
   const keys = buildRateLimitKeys('192.168.1.1', 'Teste@Exemplo.com');
   assert.equal(keys.compositeKey, 'ip_acc:192.168.1.1:teste@exemplo.com');
   assert.equal(keys.ipKey, 'ip:192.168.1.1');
-  assert.equal(buildRateLimitKeys('a'.repeat(100), 'e'.repeat(1000)).compositeKey.length, 64 + 254 + 7);
+  assert.equal(buildRateLimitKeys('a'.repeat(100), 'e'.repeat(1000)).compositeKey.length, 64 + 254 + 8);
 });
 
 test('RateLimiter locks after maxAttempts failures and resets on success', () => {
