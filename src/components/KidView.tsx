@@ -82,13 +82,6 @@ export const KidView: React.FC<KidViewProps> = ({
   );
 
   const today = clockNow;
-  const primaryMission = snapshot.missions.find(
-    (mission) => mission.status === 'active' &&
-      (mission.childId === 'all' || mission.childId === activeChild.id)
-  );
-  const dateKey = primaryMission
-    ? getMissionDateKey(primaryMission, today)
-    : `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
   // Keep tasks visible before their scheduled time, but mark them as locked.
   // Missions without a time are available throughout the entire day.
@@ -132,7 +125,7 @@ export const KidView: React.FC<KidViewProps> = ({
       snapshot.completions,
       mission.id,
       activeChild.id,
-      dateKey
+      getMissionDateKey(mission, today)
     )
   );
   const nextPendingMission =
