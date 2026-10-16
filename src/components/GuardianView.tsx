@@ -33,7 +33,7 @@ import type {
   SupportedCurrency
 } from '../domain/types.ts';
 import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
-import { MISSION_TEMPLATES, REWARD_TEMPLATES } from '../domain/templates.ts';
+import { MISSION_TEMPLATES, REWARD_TEMPLATES, ROUTINE_PACKS } from '../domain/templates.ts';
 import { api } from '../api.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n } from '../i18n/index.ts';
@@ -74,8 +74,8 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [missionScheduledTime, setMissionScheduledTime] = useState('');
   const [missionIcon, setMissionIcon] = useState('sparkles');
   const [selectedMissionTemplate, setSelectedMissionTemplate] = useState('');
-
-
+  const [selectedRoutinePackId, setSelectedRoutinePackId] = useState('');
+  const [routineChildId, setRoutineChildId] = useState('all');
 
   // New Reward Form state
   const [showAddReward, setShowAddReward] = useState(false);
@@ -202,6 +202,47 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao adicionar perfil.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleInstallRoutinePack = async () => {
+    const routinePack = ROUTINE_PACKS.find((pack) => pack.id === selectedRoutinePackId);
+    if (!routinePack) {
+      setError(lang === 'en-US' ? 'Choose a routine first.' : 'Selecione uma rotina primeiro.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await api.createMissionsFromTemplates({
+        templateIds: routinePack.missionTemplateIds,
+        childId: routineChildId,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'
+      });
+      onRefresh(result.snapshot);
+
+      const message = result.createdCount === 0
+        ? (lang === 'en-US'
+          ? `This routine is already installed. ${result.skippedCount} existing tasks were left unchanged.`
+          : `Essa rotina já está instalada. ${result.skippedCount} tarefas existentes foram mantidas sem duplicação.`)
+        : (lang === 'en-US'
+          ? `Routine installed: ${result.createdCount} tasks added${result.skippedCount ? `, ${result.skippedCount} duplicates skipped` : ''}.`
+          : `Rotina instalada: ${result.createdCount} tarefas adicionadas${result.skippedCount ? `, ${result.skippedCount} duplicadas ignoradas` : ''}.`);
+
+      setSuccess(message);
+      setTimeout(() => setSuccess(null), 5000);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : lang === 'en-US'
+            ? 'Could not install the routine.'
+            : 'Não foi possível instalar a rotina.'
+      );
     } finally {
       setLoading(false);
     }
@@ -897,6 +938,117 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               <span>Nova Missão</span>
             </button>
           </div>
+
+          <section className="rounded-3xl border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50 p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-sm">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h4 className="text-base font-bold text-slate-900">
+                  {lang === 'en-US' ? 'Install a complete routine' : 'Instalar uma rotina completa'}
+                </h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  {lang === 'en-US'
+                    ? 'Choose an age group and a time of day. Missing tasks are added together, with their schedules, in one operation.'
+                    : 'Escolha uma faixa etária e um período do dia. As tarefas que faltam são adicionadas juntas, com seus horários, em uma única operação.'}
+                </p>
+              </div>
+            </div>
+
+            {snapshot.family.planTier === 'premium' ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5" htmlFor="routine-pack">
+                      {lang === 'en-US' ? 'Routine pack' : 'Rotina pronta'}
+                    </label>
+                    <select
+                      id="routine-pack"
+                      value={selectedRoutinePackId}
+                      onChange={(event) => setSelectedRoutinePackId(event.target.value)}
+                      className="w-full min-h-[44px] rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-amber-500"
+                    >
+                      <option value="">{lang === 'en-US' ? 'Choose a routine' : 'Selecione uma rotina'}</option>
+                      {ROUTINE_PACKS.map((pack) => (
+                        <option key={pack.id} value={pack.id}>
+                          {lang === 'en-US' ? pack.titleEn : pack.title}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5" htmlFor="routine-child">
+                      {lang === 'en-US' ? 'Apply to' : 'Aplicar para'}
+                    </label>
+                    <select
+                      id="routine-child"
+                      value={routineChildId}
+                      onChange={(event) => setRoutineChildId(event.target.value)}
+                      className="w-full min-h-[44px] rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-amber-500"
+                    >
+                      <option value="all">{lang === 'en-US' ? 'All children' : 'Todas as crianças'}</option>
+                      {snapshot.children.filter((child) => child.status === 'active').map((child) => (
+                        <option key={child.id} value={child.id}>{child.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {(() => {
+                  const pack = ROUTINE_PACKS.find((item) => item.id === selectedRoutinePackId);
+                  if (!pack) return null;
+                  return (
+                    <div className="rounded-2xl border border-amber-200/80 bg-white/80 p-3">
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-amber-800">
+                        <span>{lang === 'en-US' ? pack.ageLabelEn : pack.ageLabel}</span>
+                        <span aria-hidden="true">•</span>
+                        <span>
+                          {lang === 'en-US'
+                            ? ({ morning: 'Morning', 'after-school': 'After school', evening: 'Evening', weekend: 'Weekend' } as const)[pack.period]
+                            : ({ morning: 'Manhã', 'after-school': 'Depois da escola', evening: 'Noite', weekend: 'Fim de semana' } as const)[pack.period]}
+                        </span>
+                        <span aria-hidden="true">•</span>
+                        <span>{pack.missionTemplateIds.length} {lang === 'en-US' ? 'tasks' : 'tarefas'}</span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        {lang === 'en-US' ? pack.descriptionEn : pack.description}
+                      </p>
+                    </div>
+                  );
+                })()}
+
+                <button
+                  type="button"
+                  onClick={handleInstallRoutinePack}
+                  disabled={loading || !selectedRoutinePackId}
+                  className="min-h-[44px] w-full sm:w-auto rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-xs font-bold text-white shadow-md transition hover:from-amber-600 hover:to-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading
+                    ? (lang === 'en-US' ? 'Installing…' : 'Instalando…')
+                    : (lang === 'en-US' ? 'Install routine' : 'Instalar rotina')}
+                </button>
+              </>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-white/80 p-4">
+                <div className="flex items-start gap-2.5 text-xs text-amber-900">
+                  <Lock className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'en-US'
+                      ? 'Complete routine packs for each age group are included in Family Premium.'
+                      : 'Rotinas completas organizadas por idade e período do dia são um benefício do Família Premium.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className="min-h-[40px] shrink-0 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-600"
+                >
+                  {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
+                </button>
+              </div>
+            )}
+          </section>
 
           {showAddMission && (
             <form onSubmit={handleCreateMission} className="p-6 rounded-3xl bg-white border border-amber-200 shadow-md space-y-4 animate-in fade-in">
