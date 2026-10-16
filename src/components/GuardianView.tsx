@@ -590,6 +590,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
   const applyRewardTemplate = (templateId: string) => {
     setSelectedRewardTemplate(templateId);
+    setRewardRedemptionLimit('');
     const template = REWARD_TEMPLATES.find((item) => item.id === templateId);
     if (!templateId || !template) {
       setRewardTitle('');
@@ -1637,7 +1638,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Limite de Resgates (opcional)
+                  {lang === 'en-US' ? 'Redemption limit (optional)' : 'Limite de Resgates (opcional)'}
                 </label>
                 <input
                   type="number"
@@ -1645,13 +1646,15 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   max={1000}
                   step={1}
                   inputMode="numeric"
-                  placeholder="Sem limite"
+                  placeholder={lang === 'en-US' ? 'No limit' : 'Sem limite'}
                   value={rewardRedemptionLimit}
                   onChange={(e) => setRewardRedemptionLimit(e.target.value)}
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
                 />
                 <p className="mt-1 text-[11px] text-slate-400">
-                  Deixe em branco para permitir resgates sem limite. Máximo de 1000 por recompensa.
+                  {lang === 'en-US'
+                    ? 'Leave blank for unlimited redemptions. Maximum 1000 per reward.'
+                    : 'Deixe em branco para permitir resgates sem limite. Máximo de 1000 por recompensa.'}
                 </p>
               </div>
 
@@ -1716,11 +1719,17 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     {typeof reward.redemptionLimit === 'number' ? ` / ${reward.redemptionLimit}` : ''}
                   </span>
                   <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
-                    {reward.available && (reward.redemptionLimit === undefined || reward.redemptionsCount < reward.redemptionLimit)
-                      ? 'Disponível'
-                      : reward.available
-                        ? 'Limite atingido'
-                        : 'Pausado'}
+                    {lang === 'en-US'
+                      ? (reward.available && (reward.redemptionLimit === undefined || reward.redemptionsCount < reward.redemptionLimit)
+                        ? 'Available'
+                        : reward.available
+                          ? 'Limit reached'
+                          : 'Paused')
+                      : (reward.available && (reward.redemptionLimit === undefined || reward.redemptionsCount < reward.redemptionLimit)
+                        ? 'Disponível'
+                        : reward.available
+                          ? 'Limite atingido'
+                          : 'Pausado')}
                   </span>
                 </div>
               </div>
