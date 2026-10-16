@@ -41,6 +41,20 @@ export function clearStoredToken(): void {
   }
 }
 
+async function persistAuthToken(token: string): Promise<void> {
+  try {
+    setStoredToken(token);
+  } catch (error) {
+    // If storage is blocked, revoke the newly-created server session instead of leaving
+    // an unreachable live session behind. This is best-effort; preserve the storage error.
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers: Record<string, string> = {
@@ -81,7 +95,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
-    setStoredToken(data.token);
+    await persistAuthToken(data.token);
     return data;
   },
 
@@ -99,7 +113,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(params)
     });
-    setStoredToken(data.token);
+    await persistAuthToken(data.token);
     return data;
   },
 
