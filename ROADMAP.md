@@ -6,7 +6,8 @@
 - [x] Transferir componentes, domínio, store, schema SQL e documentação essencial.
 - [x] Recuperar arquivos ausentes e alinhar caminhos de imports.
 - [x] Abrir PR em rascunho para revisão isolada.
-- [x] Executar CI de destino: testes, TypeScript e build aprovados no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64).
+- [x] Executar CI de destino: testes, TypeScript e build aprovados em commits anteriores.
+- [ ] Confirmar CI verde na branch `feature/regional-pricing-language`; a execução #38902717965 falhou antes de iniciar qualquer etapa (`runner_id: 0`, lista de etapas vazia), indicando falha de runner e não resultado dos testes.
 
 ## Fase 2: Experiência mobile
 - [ ] Validar breakpoints 320, 360, 375/390, 430, 768, 1024 e 1440 px em navegadores reais.
@@ -20,6 +21,7 @@
 - [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
 - [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
 - [x] Adicionar CI para testes, lint e build em pull requests.
+- [x] Configurar disparo da CI em push e PRs da branch `feature/regional-pricing-language`; aguardando execução real do runner.
 - [x] Gerar lockfile para instalações reproduzíveis (`package-lock.json`) e atualizar CI para `npm ci`; instalação limpa validada localmente.
 - [ ] Adicionar testes de integração da API e de autorização entre famílias.
 - [ ] Adicionar teste de dependências vulneráveis e política de atualização.
@@ -38,6 +40,13 @@
 - [ ] Relatórios semanais por criança no Premium.
 - [ ] PWA/offline com sincronização.
 - [ ] Exportação de relatórios em PDF.
+
+## Internacionalização e cobrança regional (16/10/2026)
+- [x] Exibir preços regionais BRL/EUR/USD e manter a seleção do Price ID exclusivamente no servidor.
+- [x] Usar cabeçalhos de geolocalização reconhecidos do provedor (Vercel/Cloudflare); ignorar cabeçalho genérico controlável pelo cliente.
+- [x] Manter preços em BRL quando o provedor não fornecer país, evitando mostrar preço em uma moeda e cobrar outra.
+- [x] Cobrir seleção regional e fallback com testes de unidade.
+- [ ] Criar Price IDs de teste para EUR/USD, configurar segredos de sandbox e testar checkout/webhook ponta a ponta.
 
 ## Regra de liberação
 Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.
