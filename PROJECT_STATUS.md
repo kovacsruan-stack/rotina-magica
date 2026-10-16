@@ -6,7 +6,7 @@
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
 - Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. Há commits posteriores de hardening que ainda precisam de uma execução CI verde; portanto, esse resultado não valida o HEAD atual.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. A correção recente do validador de datas e demais commits posteriores ainda precisam de uma execução CI verde; portanto, esse resultado não valida o HEAD atual.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
 ## Internacionalização
@@ -27,7 +27,7 @@
 - Checkout e webhook Stripe permanecem desativados até implementação real.
 - Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
-- Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade adicionada para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings.
+- Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings. Durante esta revisão, corrigido também o escape da expressão regular no validador de datas para que reconheça dígitos corretamente; a CI do commit de correção ainda precisa confirmar os testes.
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
 - Workflow CI cobre testes de domínio/segurança, TypeScript e build.
 
