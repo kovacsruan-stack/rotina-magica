@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { PLAN_CONFIGS } from '../domain/types';
 import { MascotAvatar } from './MascotAvatar';
@@ -30,6 +30,9 @@ export function AuthAndLanding({
 }: AuthAndLandingProps) {
   const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
   const isEnglish = language === 'en';
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover' | 'resetWithToken'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
