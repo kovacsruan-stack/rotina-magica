@@ -213,6 +213,10 @@ export const PLAN_CONFIGS: Record<'free' | 'premium', PlanConfig> = {
 };
 
 export interface FamilySnapshot {
+  /** Capabilities for the authenticated account, not for the family as a whole. */
+  permissions: {
+    canEditFamilySettings: boolean;
+  };
   family: SafeFamily;
   planConfig: PlanConfig;
   stripeConfigured: boolean;
