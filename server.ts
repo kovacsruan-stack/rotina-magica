@@ -2855,7 +2855,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       if (
         shouldApplyState &&
         (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
-        metadataFamilyId
+        subscriptionFamilyId
       ) {
         const status = typeof object.status === 'string' ? object.status : 'inactive';
         const family = db.families.find((item) => item.id === subscriptionFamilyId);
