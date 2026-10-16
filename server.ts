@@ -1618,7 +1618,7 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
 
     res.json({
       confirmed,
-      snapshot: buildFamilySnapshot(req.family!)
+      snapshot: buildFamilySnapshot(req.familyId!)
     });
   } catch {
     res.status(502).json({ confirmed: false, error: 'A confirmação ainda não pôde ser concluída. Aguarde a notificação do Stripe.' });
