@@ -24,7 +24,8 @@
 - Migração de PIN legado para hash scrypt; PIN ausente exige redefinição autenticada e não recebe PIN padrão conhecido.
 - Rate limiting em login, cadastro e solicitação de recuperação de senha.
 - Recuperação por e-mail via Resend com timeout; sem configuração, o endpoint informa indisponibilidade. Token visível só pode ser habilitado em development com flag específica.
-- Checkout e webhook Stripe permanecem desativados até implementação real.
+- Stripe: adicionada dependência oficial Node SDK e implementado Checkout Sessions em modo subscription, cliente Stripe associado à família, preços mensais/anuais via variáveis de ambiente, URLs configuráveis e webhook com verificação criptográfica de assinatura. O runtime rejeita intencionalmente chaves `sk_live_` nesta fase de homologação.
+- Webhook Stripe: tratamento de eventos de assinatura (`customer.subscription.*`) e faturas (`invoice.paid`/`invoice.payment_failed`), atualização do plano da família e deduplicação persistida por ID de evento (limitada a 5.000 IDs no store JSON local). A idempotência em produção deve migrar para armazenamento transacional gerenciado.
 - Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
 - Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings. Durante esta revisão, corrigido também o escape da expressão regular no validador de datas para que reconheça dígitos corretamente; a CI do commit de correção ainda precisa confirmar os testes.
@@ -48,7 +49,7 @@
 1. **Persistência:** `server/store.ts` grava JSON local em `data/rotina-magica-db.json`. Não é banco compartilhado gerenciado e não é adequado a múltiplas instâncias.
 2. **Isolamento:** regras e testes de domínio existem, mas faltam evidências de testes de integração de todos os endpoints com duas famílias reais e tentativas de acesso cruzado.
 3. **Dependências:** não foi encontrado lockfile na raiz da branch; a instalação por intervalos semver não é totalmente reproduzível.
-4. **Cobrança:** Stripe está deliberadamente desativado; não cobrar até implementar checkout, assinatura de webhook, idempotência, reconciliação e testes.
+4. **Cobrança:** checkout e webhook foram implementados para homologação, mas ainda não estão validados por CI nem com eventos reais do Stripe em sandbox. É necessário configurar `sk_test_`, `whsec_`, dois Price IDs de teste e URLs, validar o ciclo completo e migrar idempotência/persistência para banco transacional antes de produção.
 5. **E-mail:** validar Resend, domínio verificado, entregabilidade, expiração e uso único em ambiente real.
 6. **Operação:** ainda falta prova de backup/restauração, monitoramento, alertas, rollback, política de retenção e resposta a incidentes.
 7. **Mobile/acessibilidade:** ainda faltam testes visuais e funcionais reais nos breakpoints e dispositivos definidos no roadmap.
@@ -59,9 +60,18 @@
 1. Criar lockfile e trocar CI para instalação reproduzível.
 2. Substituir o JSON store por PostgreSQL gerenciado com migrações e transações; manter exportação/backup e plano de migração de dados.
 3. Adicionar testes de API com duas famílias, sessões expiradas, autorização por recurso, resgate de recompensas concorrente e repetição de requisições.
-4. Homologar recuperação por e-mail e só então implementar billing Stripe completo.
+4. Configurar catálogo/Prices no Stripe Sandbox, credenciais de teste e endpoint de webhook; validar checkout, renovação, falha de pagamento, cancelamento e eventos duplicados.
 5. Fazer QA mobile/acessibilidade, backup/restauração e ensaio de rollback.
 
 ## Regra de liberação
 
 **Não mesclar a PR #1 nem liberar para famílias reais** até os bloqueios críticos serem resolvidos, a CI do commit candidato estar verde e a revisão manual ser concluída.
+
+
+## Stripe — homologação pendente (16/10/2026)
+
+- Conta Stripe listada pelo plugin: `linktr.ee`, contexto `acct_1UR8d5JKSqr8gbEa`, modo de testes.
+- O plugin retornou `link_id must identify an eligible linked account` ao tentar executar o planejador e a busca de operações; nenhuma chamada de escrita Stripe foi concluída e nenhum produto/preço foi criado na conta.
+- Código atualizado na branch de trabalho para usar Checkout Sessions + Billing, sem Connect, pois o Rotina Mágica vende sua própria assinatura SaaS e não distribui pagamentos a terceiros.
+- O endpoint não simula pagamentos. Se faltarem credenciais ou IDs de preços de teste, retorna indisponibilidade com a lista de configuração ausente.
+- Ainda não foi executada CI no HEAD atual, nem teste real de webhook/checkout. A branch continua não pronta para produção.
