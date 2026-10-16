@@ -12,18 +12,24 @@ import type {
 } from './domain/types.ts';
 
 const TOKEN_KEY = 'rotina_magica_token';
+let volatileToken: string | null = null;
 
 export function getStoredToken(): string | null {
   try {
-    return window.localStorage.getItem(TOKEN_KEY);
+    const storedToken = window.localStorage.getItem(TOKEN_KEY);
+    if (storedToken) {
+      volatileToken = storedToken;
+      return storedToken;
+    }
+    return volatileToken;
   } catch {
-    // Private browsing, restrictive browser policies, or storage quotas may block access.
-    // Treat unavailable storage as an unauthenticated client instead of crashing startup.
-    return null;
+    // Keep the active tab usable if storage becomes unavailable after authentication.
+    return volatileToken;
   }
 }
 
 export function setStoredToken(token: string): void {
+  volatileToken = token;
   try {
     window.localStorage.setItem(TOKEN_KEY, token);
   } catch {
@@ -34,6 +40,7 @@ export function setStoredToken(token: string): void {
 }
 
 export function clearStoredToken(): void {
+  volatileToken = null;
   try {
     window.localStorage.removeItem(TOKEN_KEY);
   } catch {
@@ -51,6 +58,7 @@ async function persistAuthToken(token: string): Promise<void> {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     }).catch(() => undefined);
+    clearStoredToken();
     throw error;
   }
 }
