@@ -61,6 +61,10 @@ export function getRegionalStripePriceId(
   cycle: RegionalBillingCycle,
   env: RegionalPriceEnvironment
 ): string | undefined {
+  // TypeScript types do not protect this boundary at runtime. Reject an
+  // unexpected cycle instead of silently resolving it to the monthly price.
+  if (cycle !== 'monthly' && cycle !== 'yearly') return undefined;
+
   const currency = getRegionalPricing(countryValue).currency;
   const region = currency === 'BRL' ? 'BR' : currency;
   const regionalKey = `STRIPE_PRICE_${region}_${cycle === 'yearly' ? 'YEARLY' : 'MONTHLY'}_ID`;
