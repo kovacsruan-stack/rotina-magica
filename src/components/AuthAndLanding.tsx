@@ -287,7 +287,7 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Criar Conta
+                  {isEnglish ? 'Create account' : 'Criar conta'}
                 </button>
                 <button
                   type="button"
@@ -302,28 +302,28 @@ export function AuthAndLanding({
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Recuperar
+                  {isEnglish ? 'Recover' : 'Recuperar'}
                 </button>
               </div>
 
               <div>
                 <h2 className="text-xl font-bold text-slate-900 font-display">
                   {authMode === 'login'
-                    ? 'Acesso dos Responsáveis'
+                    ? (isEnglish ? 'Parent and Guardian Login' : 'Acesso dos Responsáveis')
                     : authMode === 'register'
-                    ? 'Cadastro da Família'
+                    ? (isEnglish ? 'Create a Family Account' : 'Cadastro da Família')
                     : authMode === 'recover'
-                    ? 'Recuperar Senha por E-mail'
-                    : 'Definir Nova Senha com Token'}
+                    ? (isEnglish ? 'Recover Password' : 'Recuperar Senha por E-mail')
+                    : (isEnglish ? 'Set a New Password' : 'Definir Nova Senha com Token')}
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
                   {authMode === 'login'
-                    ? 'Use sua conta familiar ou os dados de demonstração preenchidos.'
+                    ? (isEnglish ? 'Sign in to manage family routines and children’s profiles.' : 'Entre para gerenciar as rotinas da família e os perfis infantis.')
                     : authMode === 'register'
-                    ? 'Crie um ambiente isolado com senhas e PIN com hash criptográfico.'
+                    ? (isEnglish ? 'Create a private family workspace with protected credentials.' : 'Crie um ambiente familiar privado com credenciais protegidas.')
                     : authMode === 'recover'
-                    ? 'Gere um link seguro de redefinição com token de uso único.'
-                    : 'Insira o token seguro e a nova senha.'}
+                    ? (isEnglish ? 'Request a secure, single-use password reset.' : 'Solicite uma recuperação segura de uso único.')
+                    : (isEnglish ? 'Enter your recovery token and choose a new password.' : 'Insira o token seguro e a nova senha.')}
                 </p>
               </div>
 
@@ -353,7 +353,7 @@ export function AuthAndLanding({
                         htmlFor="auth-family-name"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        Nome da Família *
+                        {isEnglish ? 'Family name *' : 'Nome da família *'}
                       </label>
                       <input
                         id="auth-family-name"
@@ -361,7 +361,7 @@ export function AuthAndLanding({
                         required
                         value={familyName}
                         onChange={(e) => setFamilyName(e.target.value)}
-                        placeholder="Ex.: Família Silva"
+                        placeholder={isEnglish ? "e.g. Silva Family" : "Ex.: Família Silva"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                       />
                     </div>
@@ -371,7 +371,7 @@ export function AuthAndLanding({
                         htmlFor="auth-guardian-name"
                         className="block text-xs font-semibold text-slate-700 mb-1"
                       >
-                        Seu Nome (Responsável) *
+                        {isEnglish ? 'Your name (parent/guardian) *' : 'Seu nome (responsável) *'}
                       </label>
                       <input
                         id="auth-guardian-name"
@@ -379,7 +379,7 @@ export function AuthAndLanding({
                         required
                         value={guardianName}
                         onChange={(e) => setGuardianName(e.target.value)}
-                        placeholder="Ex.: Ana Silva"
+                        placeholder={isEnglish ? "e.g. Ana Silva" : "Ex.: Ana Silva"}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                       />
                     </div>
@@ -392,7 +392,7 @@ export function AuthAndLanding({
                       htmlFor="auth-email"
                       className="block text-xs font-semibold text-slate-700 mb-1"
                     >
-                      E-mail do Responsável *
+                      {isEnglish ? 'Parent/guardian email *' : 'E-mail do responsável *'}
                     </label>
                     <input
                       id="auth-email"
@@ -400,7 +400,7 @@ export function AuthAndLanding({
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="responsavel@exemplo.com.br"
+                      placeholder={isEnglish ? "you@example.com" : "responsavel@exemplo.com.br"}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
                     />
                   </div>
@@ -408,23 +408,49 @@ export function AuthAndLanding({
 
                 {(authMode === 'login' || authMode === 'register') && (
                   <div>
-                    <label
-                      htmlFor="auth-password"
-                      className="block text-xs font-semibold text-slate-700 mb-1"
-                    >
-                      {authMode === 'register'
-                        ? 'Senha (mínimo 8 caracteres com número/símbolo) *'
-                        : 'Senha *'}
-                    </label>
-                    <input
-                      id="auth-password"
-                      type="password"
-                      maxLength={256}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-                    />
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                      <label htmlFor="auth-password" className="block text-xs font-semibold text-slate-700">
+                        {authMode === 'register'
+                          ? (isEnglish ? 'Password (8+ characters with a number/symbol) *' : 'Senha (mínimo 8 caracteres com número/símbolo) *')
+                          : (isEnglish ? 'Password *' : 'Senha *')}
+                      </label>
+                      {authMode === 'login' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode('recover');
+                            setShowPassword(false);
+                            setError(null);
+                            setSuccessMsg(null);
+                          }}
+                          className="min-h-8 text-xs font-semibold text-amber-700 underline underline-offset-2 hover:text-amber-800"
+                        >
+                          {isEnglish ? 'Forgot password?' : 'Esqueceu a senha?'}
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input
+                        id="auth-password"
+                        type={showPassword ? 'text' : 'password'}
+                        maxLength={256}
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={isEnglish ? 'Enter your password' : 'Digite sua senha'}
+                        autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-3 pr-12 text-base sm:text-sm focus:border-amber-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((visible) => !visible)}
+                        aria-label={showPassword ? (isEnglish ? 'Hide password' : 'Ocultar senha') : (isEnglish ? 'Show password' : 'Mostrar senha')}
+                        aria-pressed={showPassword}
+                        className="absolute inset-y-0 right-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -516,14 +542,14 @@ export function AuthAndLanding({
                   className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {loading
-                    ? 'Processando...'
+                    ? (isEnglish ? 'Processing…' : 'Processando…')
                     : authMode === 'login'
-                    ? 'Entrar no Painel da Família'
+                    ? (isEnglish ? 'Sign in to family dashboard' : 'Entrar no Painel da Família')
                     : authMode === 'register'
-                    ? 'Criar Conta Familiar Gratuita'
+                    ? (isEnglish ? 'Create free family account' : 'Criar Conta Familiar Gratuita')
                     : authMode === 'recover'
-                    ? 'Gerar Link Seguro de Redefinição'
-                    : 'Atualizar Senha'}
+                    ? (isEnglish ? 'Send secure reset instructions' : 'Gerar Link Seguro de Redefinição')
+                    : (isEnglish ? 'Update password' : 'Atualizar Senha')}
                 </button>
               </form>
             </div>
