@@ -287,7 +287,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    const result = await dbStore.transact((db) => {
+    const result = await dbStore.transact((db): { token?: string; familyId?: string; error?: string } => {
       // Limpeza de sessões expiradas
       const nowIso = new Date().toISOString();
       db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
@@ -296,7 +296,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       if (!family || !verifySecret(password, family.passwordHash)) {
         loginRateLimiter.recordFailure(compositeKey);
         ipRateLimiter.recordFailure(ipKey);
-        throw new Error('E-mail ou senha incorretos.');
+        // Não lançar exceção dentro da transação: isso desfaria a contagem de tentativas.
+        return { error: 'E-mail ou senha incorretos.' };
       }
 
       // Sucesso: reseta tentativas da chave composta
@@ -313,6 +314,11 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 
       return { token, familyId: family.id };
     });
+
+    if (result.error || !result.token || !result.familyId) {
+      res.status(401).json({ error: result.error || 'Falha na autenticação.' });
+      return;
+    }
 
     const snapshot = buildFamilySnapshot(result.familyId);
     res.json({ token: result.token, snapshot });
