@@ -1010,6 +1010,12 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
       return;
     }
 
+    let installationResult: {
+      createdCount: number;
+      skippedCount: number;
+      createdTitles: string[];
+    } = { createdCount: 0, skippedCount: 0, createdTitles: [] };
+
     await dbStore.transact((db) => {
       const family = db.families.find((item) => item.id === familyId);
       if (!family) throw new Error('Família não encontrada.');
@@ -1070,22 +1076,18 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
       }
 
       db.missions.push(...createdMissions);
-      (req as AuthenticatedRequest & { routineInstallResult?: { createdCount: number; skippedCount: number; createdTitles: string[] } }).routineInstallResult = {
+      installationResult = {
         createdCount: createdMissions.length,
         skippedCount,
         createdTitles: createdMissions.map((mission) => mission.title)
       };
     });
 
-    const installationResult = (req as AuthenticatedRequest & {
-      routineInstallResult?: { createdCount: number; skippedCount: number; createdTitles: string[] }
-    }).routineInstallResult;
-
     res.status(200).json({
       snapshot: buildFamilySnapshot(familyId),
-      createdCount: installationResult?.createdCount ?? 0,
-      skippedCount: installationResult?.skippedCount ?? 0,
-      createdTitles: installationResult?.createdTitles ?? []
+      createdCount: installationResult.createdCount,
+      skippedCount: installationResult.skippedCount,
+      createdTitles: installationResult.createdTitles
     });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Não foi possível instalar a rotina.' });
