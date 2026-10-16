@@ -6,7 +6,7 @@
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
 - Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A CI mais recente consultada no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64) terminou com sucesso em todas as etapas: instalação, `npm test`, `npm run lint` e `npm run build`.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. Há commits posteriores de hardening que ainda precisam de uma execução CI verde; portanto, esse resultado não valida o HEAD atual.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
 ## Internacionalização
@@ -36,7 +36,7 @@
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
 - A verificação de hashes scrypt agora rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; adicionados testes para hash excessivamente longo, caracteres inválidos e chave derivada truncada. A CI deste commit ainda precisa confirmar os testes.
 
-- GitHub Actions CI #64: sucesso no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4`; instalação, testes, tipagem e build finalizaram com sucesso.
+- GitHub Actions CI #38830607601: sucesso no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; instalação, testes, tipagem e build finalizaram com sucesso. Commits posteriores aguardam validação.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
 
 ## Bloqueios críticos para produção
