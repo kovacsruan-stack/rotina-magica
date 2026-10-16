@@ -77,6 +77,17 @@ interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
+// Refresh the PostgreSQL snapshot before API handlers read it. Fail closed instead of serving stale account data.
+app.use('/api', async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    await dbStore.refresh();
+    next();
+  } catch (error) {
+    console.error('[API] Falha ao atualizar o estado do banco:', error instanceof Error ? error.message : 'erro desconhecido');
+    res.status(503).json({ error: 'O serviço está temporariamente indisponível. Tente novamente em instantes.' });
+  }
+});
+
 function getTodayDateKey(): string {
   const now = new Date();
   const y = now.getFullYear();
@@ -1892,6 +1903,11 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
 // ============================================================================
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production' && !process.env.DATABASE_URL?.trim()) {
+    throw new Error('DATABASE_URL é obrigatória em produção. Configure PostgreSQL antes de iniciar o serviço.');
+  }
+
+  await dbStore.initialize();
   const PORT = Number(process.env.PORT) || 3000;
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1913,4 +1929,7 @@ async function startServer() {
   });
 }
 
-startServer();
+startServer().catch((error: unknown) => {
+  console.error('[Server] Não foi possível iniciar a Rotina Mágica:', error instanceof Error ? error.message : 'erro desconhecido');
+  process.exitCode = 1;
+});
