@@ -250,26 +250,6 @@ export function buildRateLimitKeys(ip: string, email: string): { compositeKey: s
   };
 }
 
-) && storedHash.length < 32) {
-    const supplied = Buffer.from(secret);
-    const stored = Buffer.from(storedHash);
-    // String length is not byte length for UTF-8; timingSafeEqual throws on unequal buffers.
-    if (supplied.length !== stored.length) return false;
-    return crypto.timingSafeEqual(supplied, stored);
-  }
-
-  // Formato legado com salt fixo
-  const legacySalt = 'rotina-magica-salt-v1';
-  try {
-    const computed = crypto.scryptSync(secret, legacySalt, 64).toString('hex');
-    const a = Buffer.from(computed, 'hex');
-    const b = Buffer.from(storedHash, 'hex');
-    if (a.length !== b.length) return false;
-    return crypto.timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Verifica se o hash armazenado precisa de upgrade para o formato moderno com salt aleatório
