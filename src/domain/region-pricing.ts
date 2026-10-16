@@ -25,14 +25,21 @@ export function getRegionalPricing(countryValue: unknown): RegionalPricing {
   return { currency: 'BRL', monthly: 14.90, yearly: 119.90 };
 }
 
-/** Accept country codes only from common hosting-proxy headers, never from query/body input. */
-export function getCountryFromRequestHeaders(headers: Record<string, string | string[] | undefined>): string {
-  const candidate = headers['x-vercel-ip-country'] ??
-    headers['cf-ipcountry'] ??
-    headers['x-country-code'];
+/** Return a country only when a recognized hosting proxy supplied it. */
+export function getTrustedCountryFromRequestHeaders(
+  headers: Record<string, string | string[] | undefined>
+): string | null {
+  // Do not trust generic headers such as X-Country-Code: clients can set them.
+  const candidate = headers['x-vercel-ip-country'] ?? headers['cf-ipcountry'];
   const value = Array.isArray(candidate) ? candidate[0] : candidate;
-  if (typeof value !== 'string' || value.trim().toUpperCase() === 'XX') return 'BR';
-  return normalizeCountryCode(value);
+  if (typeof value !== 'string' || value.trim().toUpperCase() === 'XX') return null;
+  const normalized = value.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(normalized) ? normalized : null;
+}
+
+/** Safe server-side fallback when no recognized proxy country header exists. */
+export function getCountryFromRequestHeaders(headers: Record<string, string | string[] | undefined>): string {
+  return getTrustedCountryFromRequestHeaders(headers) ?? 'BR';
 }
 
 export type RegionalBillingCycle = 'monthly' | 'yearly';
