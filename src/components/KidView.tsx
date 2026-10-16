@@ -24,7 +24,7 @@ import {
   isMissionScheduledForToday,
   isMissionUnlockedAt
 } from '../domain/rules.ts';
-import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
+import { getLocalizedMission, getLocalizedReward, getLocalizedCategory, getRewardIcon } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
 import { speechManager } from '../utils/speech.ts';
@@ -663,8 +663,8 @@ export const KidView: React.FC<KidViewProps> = ({
                   >
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 text-2xl shadow-inner">
-                          🎁
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 text-2xl shadow-inner" aria-hidden="true">
+                          {getRewardIcon(reward.icon)}
                         </div>
                         <div className="flex items-center gap-2">
                           {/* Audio button for reward */}
