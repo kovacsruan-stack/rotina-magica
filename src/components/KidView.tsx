@@ -113,12 +113,15 @@ export const KidView: React.FC<KidViewProps> = ({
       ? childMissions
       : childMissions.filter((m) => m.category === selectedCategory);
 
-  // Completions for today
-  const todayCompletions = snapshot.completions.filter(
-    (c) => c.childId === activeChild.id && c.dateKey === dateKey
-  );
-
-  const completedCount = todayCompletions.filter((c) => c.status !== 'rejected').length;
+  // Each mission may carry its own timezone, so count completion by its local date.
+  const completedCount = childMissions.filter((mission) =>
+    hasDuplicateCompletionForDate(
+      snapshot.completions,
+      mission.id,
+      activeChild.id,
+      getMissionDateKey(mission, today)
+    )
+  ).length;
   const totalCount = childMissions.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
   const isAllDone = totalCount > 0 && completedCount >= totalCount;
@@ -172,7 +175,8 @@ export const KidView: React.FC<KidViewProps> = ({
     setLoadingMissionId(mission.id);
     setActionError(null);
     try {
-      const res = await api.completeMission(mission.id, activeChild.id, dateKey);
+      const missionDateKey = getMissionDateKey(mission, clockNow);
+      const res = await api.completeMission(mission.id, activeChild.id, missionDateKey);
       onRefresh(res.snapshot);
       const loc = getLocalizedMission(mission, lang);
       setCelebration({
@@ -487,17 +491,18 @@ export const KidView: React.FC<KidViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredMissions.map((mission) => {
+              const missionDateKey = getMissionDateKey(mission, clockNow);
               const isCompleted = hasDuplicateCompletionForDate(
                 snapshot.completions,
                 mission.id,
                 activeChild.id,
-                dateKey
+                missionDateKey
               );
               const completionRecord = snapshot.completions.find(
-                (c) =>
-                  c.missionId === mission.id &&
-                  c.childId === activeChild.id &&
-                  c.dateKey === dateKey
+                (completion) =>
+                  completion.missionId === mission.id &&
+                  completion.childId === activeChild.id &&
+                  completion.dateKey === missionDateKey
               );
               const isPending = completionRecord?.status === 'pending_approval';
               const isSpeaking = playingAudioId === mission.id;
