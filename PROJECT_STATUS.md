@@ -6,7 +6,7 @@
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
 - Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. A correção recente do validador de datas e demais commits posteriores ainda precisam de uma execução CI verde; portanto, esse resultado não valida o HEAD atual.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. A execução mais recente conhecida, #38894274737 no HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56`, falhou; o endpoint de logs retornou `BlobNotFound`, então a etapa exata da falha ainda não pôde ser identificada. O resultado antigo não valida o HEAD atual.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
 ## Internacionalização
@@ -76,4 +76,4 @@
 - O endpoint não simula pagamentos. Se faltarem credenciais ou IDs de preços de teste, retorna indisponibilidade com a lista de configuração ausente. Chaves `sk_live_` são bloqueadas.
 - A sessão de checkout agora é criada com Stripe SDK e o webhook valida assinatura sobre o corpo bruto, deduplica IDs de evento e sincroniza status/plano quando encontra a família. Isso ainda não foi validado com eventos reais no sandbox.
 - Commits desta rodada: `e0a9d33` implementa Checkout Sessions/webhook; `fba8ca4` corrige o narrowing do tipo de cliente excluído do Stripe.
-- A CI do HEAD atual ainda não tem resultado confirmado; a última execução PR conhecida falhou e seus logs retornaram 404. A branch continua não pronta para produção.
+- A CI do HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56` falhou (run #38894274737); o download dos logs retornou 404/`BlobNotFound`, impedindo identificar a etapa exata. A branch continua não pronta para produção.
