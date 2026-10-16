@@ -103,9 +103,45 @@ interface AuthenticatedRequest extends Request {
 app.use('/api', async (_req: Request, res: Response, next: NextFunction) => {
   try {
     await dbStore.refresh();
+
+    // Reconcile overdue Premium access on demand so a single past_due webhook cannot extend access indefinitely.
+    const now = Date.now();
+    const gracePeriodMs = 7 * 24 * 60 * 60 * 1000;
+    const reconciliationNeeded = dbStore.read((db) =>
+      db.families.some((family) => {
+        if (family.stripeSubscriptionStatus !== 'past_due') return false;
+        const pastDueAt = family.stripePastDueSince
+          ? new Date(family.stripePastDueSince).getTime()
+          : Number.NaN;
+        return !Number.isFinite(pastDueAt) ||
+          (family.planTier === 'premium' && now - pastDueAt >= gracePeriodMs);
+      })
+    );
+
+    if (reconciliationNeeded) {
+      await dbStore.transact((db) => {
+        for (const family of db.families) {
+          if (family.stripeSubscriptionStatus !== 'past_due') continue;
+          const parsedPastDueAt = family.stripePastDueSince
+            ? new Date(family.stripePastDueSince).getTime()
+            : Number.NaN;
+
+          if (!Number.isFinite(parsedPastDueAt)) {
+            // Legacy overdue subscriptions receive one clearly recorded grace window after this deployment.
+            family.stripePastDueSince = new Date(now).toISOString();
+          } else if (
+            family.planTier === 'premium' &&
+            now - parsedPastDueAt >= gracePeriodMs
+          ) {
+            family.planTier = 'free';
+          }
+        }
+      });
+    }
+
     next();
   } catch (error) {
-    console.error('[API] Falha ao atualizar o estado do banco:', error instanceof Error ? error.message : 'erro desconhecido');
+    console.error('[API] Falha ao atualizar/reconciliar o estado do banco:', error instanceof Error ? error.message : 'erro desconhecido');
     res.status(503).json({ error: 'O serviço está temporariamente indisponível. Tente novamente em instantes.' });
   }
 });
