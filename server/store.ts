@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Pool, type PoolClient } from 'pg';
 import type { DatabaseSchema } from '../src/domain/types.ts';
+import { shouldApplySnapshotVersion } from '../src/domain/persistence.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
@@ -162,7 +163,7 @@ class ApplicationStore {
 
     // Concurrent HTTP requests can refresh simultaneously. Never let a slow response
     // overwrite a newer transaction committed by another request in this process.
-    if (incomingVersion >= this.postgresVersion) {
+    if (shouldApplySnapshotVersion(this.postgresVersion, incomingVersion)) {
       this.memoryDb = normalizeDatabase(result.rows[0].data);
       this.postgresVersion = incomingVersion;
     }
@@ -212,7 +213,7 @@ class ApplicationStore {
       const committedVersion = Number(selected.rows[0].version) + 1;
       // A refresh may have observed a newer commit from another instance while this
       // transaction was awaiting COMMIT. Do not roll the local snapshot backward.
-      if (committedVersion >= this.postgresVersion) {
+      if (shouldApplySnapshotVersion(this.postgresVersion, committedVersion)) {
         this.memoryDb = draft;
         this.postgresVersion = committedVersion;
       }
