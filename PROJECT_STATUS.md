@@ -223,3 +223,4 @@
 - Endpoints de missão agora rejeitam dias da semana desconhecidos ou duplicados tanto na criação quanto na edição; a edição também valida propriedade familiar do perfil atribuído.
 - Limites de resgate de recompensas são validados como inteiros finitos não negativos antes de persistir, evitando `Infinity` ou valores malformados no JSON local.
 - A regra de resgate agora rejeita contadores e limites de resgates que não sejam inteiros finitos não negativos, com testes de regressão adicionais. Os testes ainda não foram executados nesta sessão.
+- `needsSecretRehash` agora só considera atual o formato scrypt canônico, com salt hexadecimal de 16 bytes e chave derivada de 64 bytes; formatos incompletos ou malformados são marcados para migração. Foram adicionados testes de regressão. Os testes ainda precisam ser executados em ambiente de CI funcional.
