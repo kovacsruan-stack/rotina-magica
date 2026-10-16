@@ -294,3 +294,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Agendamento: adicionados testes para mudança de horário de verão em `America/New_York` (salto de primavera e repetição de hora no outono). Os testes foram escritos, mas não executados com sucesso nesta sessão.
 
 - Reestimativa após UX de recompensas, bloqueio de perfis arquivados e prevenção de checkout duplicado: implementação aproximada de **74%**; prontidão de lançamento permanece em **40%** até CI executável e homologação end-to-end. A diferença é intencional e não representa teste aprovado.
+
+- Exclusão LGPD ponta a ponta: a área de privacidade agora oferece exclusão permanente apenas ao titular, exigindo senha atual e digitação exata do nome da família. O endpoint aplica a mesma validação no servidor e limita tentativas; o token local só é removido após confirmação de sucesso. Falha no cancelamento Stripe preserva os dados.
