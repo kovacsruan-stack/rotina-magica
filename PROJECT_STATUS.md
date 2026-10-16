@@ -230,3 +230,5 @@ Configuração antes de homologar recuperação de senha:
 - Observabilidade mínima adicionada: endpoints públicos de liveness/readiness, identificador de requisição gerado no servidor e logs JSON sem query string nem corpos de requisição. Isso melhora diagnóstico, mas não substitui métricas/alertas e continua sem validação executada.
 
 - A seleção regional foi isolada em `src/domain/region.ts`: cabeçalhos só podem definir a moeda com opt-in e proxy confiável, e regras BRL/EUR/USD têm testes dedicados incluídos na suíte `npm test`. A validação real permanece pendente.
+
+- Billing: handlers de webhook passaram a ignorar eventos com timestamp anterior ao último aplicado e eventos de assinatura anterior quando já existe uma assinatura atual identificada. A confirmação do checkout persistirá customer/subscription IDs e um watermark temporal. A lógica tem teste unitário do comparador de timestamps, mas o fluxo completo ainda precisa de Stripe sandbox.
