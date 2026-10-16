@@ -126,3 +126,7 @@ Os webhooks têm deduplicação por ID e mantêm um timestamp por família para 
 ## Checklist de lançamento
 
 Consulte [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) para os critérios de homologação de contas e isolamento, missões, livro-razão de estrelas, Stripe em modo de teste, migração PostgreSQL, PWA e operação. Os itens só devem ser marcados após evidência reproduzível.
+
+## Atualizações de dependências
+
+O Dependabot verifica semanalmente atualizações de pacotes npm e GitHub Actions. Revise os PRs e execute a suíte completa antes de integrar atualizações; atualização automática não substitui auditoria nem testes.
