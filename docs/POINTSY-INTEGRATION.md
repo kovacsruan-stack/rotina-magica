@@ -130,3 +130,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Migração JSON→PostgreSQL: a validação prévia agora rejeita IDs duplicados, registros sem identidade, referências a famílias inexistentes, sessões/convites/tokens de recuperação inconsistentes e IDs Stripe processados duplicados antes de abrir a transação de importação. O script ainda precisa de teste com snapshots reais anonimizados e banco de homologação.
 
 - Operação: `SIGINT`/`SIGTERM` agora iniciam encerramento gracioso do HTTP e do pool PostgreSQL, com limite de 10 segundos antes de fechar conexões restantes. O comportamento ainda precisa ser observado em deploy de homologação.
+
+- A validação da migração foi extraída para `src/domain/migration-validation.ts`, com testes unitários para IDs duplicados, tenant inexistente, sessão órfã, tokens de convite/recuperação e ledger Stripe inválido. Os testes foram adicionados ao `npm test`, mas aguardam runner funcional.
