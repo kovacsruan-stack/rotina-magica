@@ -610,6 +610,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!snapshot.permissions.canEditFamilySettings) {
+      setError(lang === 'en-US'
+        ? 'Only the family owner can change family settings.'
+        : 'Somente o titular da família pode alterar essas configurações.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -2241,6 +2247,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       {activeTab === 'settings' && (
         <div className="space-y-6">
           <form onSubmit={handleUpdateSettings} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            {!snapshot.permissions.canEditFamilySettings && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                {lang === 'en-US'
+                  ? 'Family identity and parental PIN can only be changed by the family owner.'
+                  : 'Os dados da família e o PIN parental só podem ser alterados pelo titular da família.'}
+              </p>
+            )}
+            <fieldset disabled={!snapshot.permissions.canEditFamilySettings} className="space-y-4 disabled:opacity-60">
             <h4 className="text-base font-bold text-slate-800 font-heading">
               Dados da Família & Segurança Parental
             </h4>
@@ -2316,6 +2330,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Salvar Configurações
               </button>
             </div>
+            </fieldset>
           </form>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
