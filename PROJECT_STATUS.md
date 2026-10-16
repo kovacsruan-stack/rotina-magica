@@ -21,6 +21,8 @@
 - Token de reset só é retornado em desenvolvimento quando `ENABLE_DEV_RESET_TOKENS=true`.
 - Checkout e webhook Stripe desativados até integração real, validação criptográfica e idempotência.
 - Adicionados cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para rotas API inexistentes.
+- Rate limiter agora faz limpeza periódica de entradas expiradas e limita o mapa a 10.000 chaves para reduzir risco de consumo ilimitado de memória por identificadores únicos.
+- Acrescentados testes para o limite de chaves do rate limiter e rejeição de hashes scrypt malformados.
 - Corrigido fallback SPA para Express 4 e carregamento de variáveis com `dotenv/config`.
 - Datas de operação padronizadas para `America/Sao_Paulo`; o backend rejeita datas de conclusão passadas/futuras enviadas pelo cliente para impedir repetição de estrelas.
 - Alinhada dependência `esbuild` ao peer dependency de Vite 8.
@@ -34,7 +36,7 @@
 
 ## Pendências bloqueadoras para produção
 
-1. Reexecutar CI após cada nova alteração e confirmar resultado verde no commit candidato final.
+1. Confirmar CI verde no commit candidato final; a execução das novas alterações de rate limiter ainda precisa concluir.
 2. Migrar a persistência JSON para PostgreSQL/Supabase de verdade, com migrações, transações e estratégia de autenticação alinhada às políticas RLS.
 3. Testar isolamento entre famílias e autorização em todos os endpoints.
 4. Implementar checkout e webhook Stripe reais antes de cobrar clientes.
