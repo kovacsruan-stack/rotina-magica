@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - main
+      - migration/full-project-from-google-studio
 
 permissions:
   contents: read
