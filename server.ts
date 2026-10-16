@@ -27,6 +27,7 @@ import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import {
   checkFamilyDeletionBillingState,
   getCheckoutSubscriptionBlockReason,
+  isStripeSubscriptionTerminalStatus,
   isStripeEventStale,
   reconcilePastDueEntitlement,
   resolveStripeSubscriptionFamilyId
@@ -1429,17 +1430,31 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
         return;
       }
 
-      const cancelResponse = await fetch(
-        `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(family.stripeSubscriptionId!)}`,
-        {
-          method: 'DELETE',
-          signal: AbortSignal.timeout(12_000),
-          headers: { Authorization: `Bearer ${secretKey}` }
+      const subscriptionUrl = `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(family.stripeSubscriptionId!)}`;
+      const retrieveResponse = await fetch(subscriptionUrl, {
+        method: 'GET',
+        signal: AbortSignal.timeout(12_000),
+        headers: { Authorization: `Bearer ${secretKey}` }
+      });
+
+      if (retrieveResponse.status !== 404) {
+        if (!retrieveResponse.ok) {
+          res.status(502).json({ error: 'Não foi possível verificar o estado da assinatura. Os dados da conta foram preservados.' });
+          return;
         }
-      );
-      if (!cancelResponse.ok) {
-        res.status(502).json({ error: 'A assinatura não pôde ser cancelada. Os dados da conta foram preservados; tente novamente ou use o portal de cobrança.' });
-        return;
+
+        const subscription = await retrieveResponse.json().catch(() => null) as { status?: string } | null;
+        if (!isStripeSubscriptionTerminalStatus(subscription?.status)) {
+          const cancelResponse = await fetch(subscriptionUrl, {
+            method: 'DELETE',
+            signal: AbortSignal.timeout(12_000),
+            headers: { Authorization: `Bearer ${secretKey}` }
+          });
+          if (!cancelResponse.ok) {
+            res.status(502).json({ error: 'A assinatura não pôde ser cancelada. Os dados da conta foram preservados; tente novamente ou use o portal de cobrança.' });
+            return;
+          }
+        }
       }
     }
 
