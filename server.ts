@@ -113,6 +113,21 @@ interface AuthenticatedRequest extends Request {
   rawBody?: Buffer;
 }
 
+const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 180_000;
+
+/** Only accept small, optimized raster data URLs. SVG and arbitrary external URLs are rejected. */
+function validateChildPhotoDataUrl(value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (
+    typeof value !== 'string' ||
+    value.length > MAX_CHILD_PHOTO_DATA_URL_LENGTH ||
+    !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  ) {
+    throw new Error('A foto deve ser JPG, PNG ou WebP otimizada e ter no máximo 130 KB. Remova a foto ou escolha outra imagem.');
+  }
+  return value;
+}
+
 function getTodayDateKey(): string {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'America/Sao_Paulo',
@@ -742,12 +757,14 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
 app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { name, birthDate, avatarId, themeColor } = req.body as {
+    const { name, birthDate, avatarId, themeColor, photoDataUrl } = req.body as {
       name?: string;
       birthDate?: string;
       avatarId?: AvatarId;
       themeColor?: ThemeColor;
+      photoDataUrl?: unknown;
     };
+    const safePhotoDataUrl = validateChildPhotoDataUrl(photoDataUrl);
 
     const safeName = sanitizeText(name || '', 60);
     const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
@@ -790,6 +807,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
         familyId,
         name: safeName,
         birthDate: birthDate ? birthDate.trim() : undefined,
+        photoDataUrl: safePhotoDataUrl,
         avatarId: avatarId || 'fox',
         themeColor: themeColor || 'amber',
         status: 'active',
@@ -809,7 +827,8 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
   try {
     const familyId = req.familyId!;
     const { childId } = req.params;
-    const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    const { name, birthDate, avatarId, themeColor, status, photoDataUrl } = req.body as Partial<ChildProfile>;
+    const safePhotoDataUrl = photoDataUrl === undefined ? undefined : validateChildPhotoDataUrl(photoDataUrl);
     const validAvatarIds: AvatarId[] = ['fox', 'owl', 'bear', 'bunny', 'lion', 'astro'];
     const validThemeColors: ThemeColor[] = ['amber', 'sky', 'emerald', 'rose', 'violet'];
     if (avatarId !== undefined && !validAvatarIds.includes(avatarId)) {
@@ -864,6 +883,7 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
       }
       if (avatarId) child.avatarId = avatarId;
       if (themeColor) child.themeColor = themeColor;
+      if (photoDataUrl !== undefined) child.photoDataUrl = safePhotoDataUrl;
       if (status === 'active' || status === 'archived') {
         child.status = status;
       }
