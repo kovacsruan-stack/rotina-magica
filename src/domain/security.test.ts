@@ -170,3 +170,9 @@ test('verifySecret rejeita valores vazios e hashes scrypt malformados sem lança
   assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
   assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
 });
+
+
+test('validatePasswordStrength limita tamanho máximo antes de hashing', () => {
+  assert.equal(validatePasswordStrength('A1!' + 'x'.repeat(254)).valid, false);
+  assert.equal(validatePasswordStrength('A1!' + 'x'.repeat(253)).valid, true);
+});
