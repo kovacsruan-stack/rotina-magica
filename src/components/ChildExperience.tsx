@@ -483,7 +483,8 @@ export function ChildExperience({
                             aria-label={speakingMissionId === mission.id
                               ? (isEnglish ? `Stop reading mission ${mission.title}` : `Parar leitura da missão ${mission.title}`)
                               : (isEnglish ? `Listen to mission ${mission.title}` : `Ouvir a tarefa ${mission.title}`)}
-                            className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                            aria-pressed={speakingMissionId === mission.id}
+                            className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
                           >
                             <Volume2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                             {speakingMissionId === mission.id
