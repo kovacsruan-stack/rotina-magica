@@ -31,38 +31,33 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     const responsePromise = fetch(request).then(
-      (response) => ({ response, fromCache: false }),
-      async () => {
-        const cached = await caches.match('/');
-        return { response: cached || Response.error(), fromCache: true };
-      }
+      (response) => {
+        const cacheWrite = response.ok
+          ? caches.open(CACHE_NAME).then((cache) => cache.put('/', response.clone())).catch(() => {})
+          : Promise.resolve();
+        return { response, cacheWrite };
+      },
+      async () => ({ response: (await caches.match('/')) || Response.error(), cacheWrite: Promise.resolve() })
     );
 
-    // Register lifecycle work synchronously, before the fetch event can be terminated.
+    // Register lifecycle work synchronously; clone the response before returning it to the browser.
     event.respondWith(responsePromise.then(({ response }) => response));
-    event.waitUntil(
-      responsePromise.then(({ response, fromCache }) => {
-        if (!fromCache && response.ok) {
-          return caches.open(CACHE_NAME).then((cache) => cache.put('/', response.clone()));
-        }
-      }).catch(() => {})
-    );
+    event.waitUntil(responsePromise.then(({ cacheWrite }) => cacheWrite).catch(() => {}));
     return;
   }
 
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
     const responsePromise = caches.match(request).then((cached) => {
-      if (cached) return { response: cached, fromCache: true };
-      return fetch(request).then((response) => ({ response, fromCache: false }));
+      if (cached) return { response: cached, cacheWrite: Promise.resolve() };
+      return fetch(request).then((response) => {
+        const cacheWrite = response.ok && response.type === 'basic'
+          ? caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone())).catch(() => {})
+          : Promise.resolve();
+        return { response, cacheWrite };
+      });
     });
 
     event.respondWith(responsePromise.then(({ response }) => response));
-    event.waitUntil(
-      responsePromise.then(({ response, fromCache }) => {
-        if (!fromCache && response.ok && response.type === 'basic') {
-          return caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()));
-        }
-      }).catch(() => {})
-    );
+    event.waitUntil(responsePromise.then(({ cacheWrite }) => cacheWrite).catch(() => {}));
   }
 });
