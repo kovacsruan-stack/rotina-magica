@@ -236,3 +236,4 @@
 - **Importante:** esta é uma correção estática no repositório remoto. Não foram executados testes, lint ou build nesta sessão; a suíte precisa ser executada em ambiente Node/TypeScript antes de considerar a correção validada.
 
 - Recompensas: cadastro e edição agora rejeitam custos fracionários em estrelas em vez de arredondá-los silenciosamente; o custo precisa ser inteiro seguro de 1 a 1000, alinhado à regra de domínio de resgate.
+- Interface de autenticação alinhada ao limite de senha do servidor: campos de cadastro e redefinição limitam a entrada a 256 caracteres e as mensagens informam o intervalo permitido (8–256).
