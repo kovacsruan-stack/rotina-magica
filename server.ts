@@ -176,6 +176,11 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       passwordHash: _pw,
       parentPinHash: _pin,
       parentPinSalt: _salt,
+      parentPinAttempts: _pinAttempts,
+      parentPinLockedUntil: _pinLockedUntil,
+      stripeCustomerId: _stripeCustomerId,
+      stripeSubscriptionId: _stripeSubscriptionId,
+      stripePastDueSince: _stripePastDueSince,
       ...safeFamily
     } = family;
     const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
