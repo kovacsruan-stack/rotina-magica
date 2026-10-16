@@ -625,11 +625,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>Exportação de relatórios para psicólogos ou pedagogos</span>
+                    <span>Modelos de rotina por período do dia e categoria</span>
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <span>Suporte prioritário à família</span>
+                    <span>Modelos de recompensas familiares para personalizar</span>
                   </li>
                 </ul>
               </div>
