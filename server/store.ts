@@ -24,6 +24,7 @@ export interface DatabaseState {
   redemptions: RewardRedemption[];
   sessions: { token: string; familyId: string; expiresAt: string }[];
   passwordResetTokens: PasswordResetRecord[];
+  processedStripeEventIds?: string[];
 }
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
@@ -40,7 +41,8 @@ export function createEmptyDatabase(): DatabaseState {
     rewards: [],
     redemptions: [],
     sessions: [],
-    passwordResetTokens: []
+    passwordResetTokens: [],
+    processedStripeEventIds: []
   };
 }
 
@@ -513,6 +515,12 @@ class PersistentStore {
         throw new Error(
           'O arquivo de dados do Rotina Mágica não possui a estrutura esperada. Inicialização interrompida para preservar os dados.'
         );
+      }
+
+      // Migração compatível: adicionar trilha de idempotência Stripe a bancos locais antigos.
+      if (!Array.isArray(this.state.processedStripeEventIds)) {
+        this.state.processedStripeEventIds = [];
+        this.flushToDisk();
       }
 
       // Remover famílias-semente conhecidas se um arquivo de desenvolvimento
