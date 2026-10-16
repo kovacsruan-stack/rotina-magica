@@ -67,7 +67,8 @@ Não mesclar a PR nem liberar para famílias reais enquanto persistência compar
 - [x] Documentar padrões úteis: ledger append-only, isolamento por família, validação nas fronteiras, testes E2E/acessibilidade e sequência segura para PWA.
 - [ ] Inventariar todas as leituras/escritas de `PersistentStore` e definir o contrato de repositório antes de alterar runtime.
 - [ ] Escolher explicitamente driver/migrações: opção inicial recomendada `pg` + `node-pg-migrate`; avaliar Drizzle como alternativa, não instalar os dois caminhos sem justificativa.
-- [ ] Criar esquema de desenvolvimento compatível com IDs string atuais, sessões, tokens de recuperação e eventos Stripe; incluir constraints de tenant e operações idempotentes.
+- [x] Criar migration SQL inicial compatível com IDs string, sessões, tokens de recuperação e IDs de eventos Stripe em `db/migrations/001_runtime_compatible_baseline.sql` (arquivo criado; execução e revisão SQL ainda pendentes).
+- [ ] Validar migration em PostgreSQL descartável, corrigir qualquer erro e adicionar testes de integridade/concorrência antes de considerar o esquema homologado.
 - [ ] Implementar export/import dry-run com relatório de órfãos, duplicidades, contagens e checksums; não importar dados reais até validação.
 - [ ] Implementar adaptador PostgreSQL e testes de integração sem remover o store JSON de desenvolvimento até haver paridade funcional comprovada.
 - [ ] Adicionar Playwright/axe depois de definir ambiente de testes reproduzível; validar login, missões, aprovação, estrelas, resgates e acesso cruzado entre famílias.
