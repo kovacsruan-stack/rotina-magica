@@ -2792,8 +2792,20 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         eventType === 'customer.subscription.updated' ||
         eventType === 'customer.subscription.deleted';
       const isCheckoutEvent = eventType === 'checkout.session.completed';
+
+      // Newer subscriptions carry familyId in metadata. Fall back to our persisted subscription ID
+      // for legacy subscriptions that predate metadata propagation.
+      const eventSubscriptionId = isSubscriptionEvent && typeof object.id === 'string'
+        ? object.id
+        : isCheckoutEvent && typeof object.subscription === 'string'
+          ? object.subscription
+          : undefined;
+      const persistedSubscriptionFamilyId = isSubscriptionEvent && eventSubscriptionId
+        ? db.families.find((item) => item.stripeSubscriptionId === eventSubscriptionId)?.id
+        : undefined;
+      const subscriptionFamilyId = metadataFamilyId || persistedSubscriptionFamilyId;
       const affectedFamilyId = isSubscriptionEvent
-        ? metadataFamilyId
+        ? subscriptionFamilyId
         : isCheckoutEvent
           ? familyId
           : undefined;
@@ -2801,13 +2813,6 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         ? db.families.find((item) => item.id === affectedFamilyId)
         : undefined;
       let shouldApplyState = true;
-
-      // A delayed event for a previous subscription must not cancel/downgrade a newer one.
-      const eventSubscriptionId = isSubscriptionEvent && typeof object.id === 'string'
-        ? object.id
-        : isCheckoutEvent && typeof object.subscription === 'string'
-          ? object.subscription
-          : undefined;
       if (
         affectedFamily?.stripeSubscriptionId &&
         eventSubscriptionId &&
@@ -2853,7 +2858,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         metadataFamilyId
       ) {
         const status = typeof object.status === 'string' ? object.status : 'inactive';
-        const family = db.families.find((item) => item.id === metadataFamilyId);
+        const family = db.families.find((item) => item.id === subscriptionFamilyId);
         if (family) {
           if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
           if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
@@ -2878,8 +2883,8 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         }
       }
 
-      if (shouldApplyState && eventType === 'customer.subscription.deleted' && metadataFamilyId) {
-        const family = db.families.find((item) => item.id === metadataFamilyId);
+      if (shouldApplyState && eventType === 'customer.subscription.deleted' && subscriptionFamilyId) {
+        const family = db.families.find((item) => item.id === subscriptionFamilyId);
         if (family) {
           family.planTier = 'free';
           family.stripeSubscriptionStatus = 'inactive';
