@@ -118,3 +118,7 @@ A suíte inclui testes para o formato do token, link HTTPS em produção, fragme
 - Cada resposta inclui `X-Request-ID`. Logs JSON registram método, caminho sem query string, status e duração, mas não gravam corpos, e-mails, tokens nem dados das crianças.
 
 Esses endpoints não substituem alertas de disponibilidade, métricas de banco, rastreamento de erros ou verificações de restauração de backup.
+
+### Ordenação de eventos Stripe
+
+Os webhooks têm deduplicação por ID e mantêm um timestamp por família para ignorar eventos assinados entregues fora de ordem. A confirmação do checkout consulta o Stripe diretamente e grava os IDs da assinatura e do cliente. Ainda é obrigatório testar eventos repetidos e fora de ordem em sandbox antes de usar chaves live.
