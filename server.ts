@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { dbStore } from './server/store.ts';
-import { getCountryFromRequestHeaders, getRegionalPricing } from './src/domain/region-pricing.ts';
+import { getCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId } from './src/domain/region-pricing.ts';
 import {
   AvatarId,
   ChildProfile,
@@ -1399,9 +1399,11 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     res.status(400).json({ configured: false, error: 'Chave de idempotência inválida. Tente novamente.' });
     return;
   }
-  const priceId = billingCycle === 'yearly'
-    ? process.env.STRIPE_PRICE_YEARLY_ID
-    : process.env.STRIPE_PRICE_MONTHLY_ID;
+  // Resolve currency and Price ID on the server from trusted hosting headers.
+  // Ignore any client-provided currency/price ID to prevent price tampering.
+  const country = getCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
+  const regionalPricing = getRegionalPricing(country);
+  const priceId = getRegionalStripePriceId(country, billingCycle, process.env);
   const stripe = getStripeClient();
   const webhookConfigured = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_'));
 
@@ -1414,11 +1416,12 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       missingEnvVars: [
         ...(!stripe ? ['STRIPE_SECRET_KEY (sk_test_)'] : []),
         ...(!webhookConfigured ? ['STRIPE_WEBHOOK_SECRET'] : []),
-        ...(!priceId?.startsWith('price_') ? [billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'] : [])
+        ...(!priceId?.startsWith('price_') ? [`STRIPE_PRICE_${regionalPricing.currency === 'BRL' ? 'BR' : regionalPricing.currency}_${billingCycle === 'yearly' ? 'YEARLY' : 'MONTHLY'}_ID`] : [])
       ],
       selectedPlan: {
         cycle: billingCycle,
-        priceBrl: billingCycle === 'yearly' ? PLAN_CONFIGS.premium.yearlyPriceBrl : PLAN_CONFIGS.premium.monthlyPriceBrl
+        currency: regionalPricing.currency,
+        price: billingCycle === 'yearly' ? regionalPricing.yearly : regionalPricing.monthly
       }
     });
     return;
