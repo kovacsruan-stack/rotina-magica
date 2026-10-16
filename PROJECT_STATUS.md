@@ -81,6 +81,13 @@
 - A CI do HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56` falhou (run #38894274737); o download dos logs retornou 404/`BlobNotFound`, impedindo identificar a etapa exata. A branch continua não pronta para produção.
 
 
+
+## Revisão adicional — 16/10/2026
+
+- Ampliada a cobertura de testes de billing para URLs de retorno com origem parecida, portas inesperadas, fragmentos, credenciais embutidas, esquemas inseguros e entradas inválidas de idempotência.
+- Endurecidos os validadores de redirecionamento do Checkout e Customer Portal: além de exigir HTTPS e host Stripe exato, rejeitam portas não padrão. Foram adicionados testes de regressão para portas 444/8443 e para a porta HTTPS padrão 443.
+- Esta alteração foi registrada na branch de trabalho; não há evidência de execução dos testes, lint ou build após estes commits. Não considerar a nova cobertura aprovada até executar os comandos locais e obter uma CI oficial válida.
+
 ## Atualização técnica — 16/10/2026 (validação local)
 
 - HEAD de código validado: `c4b2ee2f913dada4f08b6f492f1a9c7735d825e3`.
