@@ -160,11 +160,22 @@ function getTodayDateKey(): string {
 }
 
 function getRequestCountry(req: Request): string | undefined {
-  const country = (
-    (req.headers['cf-ipcountry'] as string) ||
-    (req.headers['x-vercel-ip-country'] as string) ||
-    ''
-  ).trim().toUpperCase();
+  // Geo headers are client-spoofable unless the hosting edge overwrites them.
+  // Require explicit opt-in and a configured trusted proxy chain; otherwise use the BRL fallback.
+  const geoHeadersEnabled = process.env.TRUST_GEOIP_HEADERS?.trim().toLowerCase() === 'true';
+  const trustedProxyHops = Number(app.get('trust proxy') || 0);
+  if (!geoHeadersEnabled || !Number.isInteger(trustedProxyHops) || trustedProxyHops < 1) {
+    return undefined;
+  }
+
+  const cloudflareCountry = req.headers['cf-ipcountry'];
+  const vercelCountry = req.headers['x-vercel-ip-country'];
+  const rawCountry = typeof cloudflareCountry === 'string'
+    ? cloudflareCountry
+    : typeof vercelCountry === 'string'
+      ? vercelCountry
+      : '';
+  const country = rawCountry.trim().toUpperCase();
 
   return /^[A-Z]{2}$/.test(country) ? country : undefined;
 }
