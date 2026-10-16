@@ -26,6 +26,7 @@ import {
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import {
   checkFamilyDeletionBillingState,
+  getCheckoutSubscriptionBlockReason,
   isStripeEventStale,
   reconcilePastDueEntitlement,
   resolveStripeSubscriptionFamilyId
@@ -2495,16 +2496,17 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       return;
     }
 
-    if (
-      family.stripeSubscriptionId &&
-      (family.stripeSubscriptionStatus === 'active' || family.stripeSubscriptionStatus === 'past_due')
-    ) {
-      res.status(409).json({
-        configured: true,
-        error: family.stripeSubscriptionStatus === 'past_due'
-          ? 'Esta família já possui uma assinatura em regularização. Atualize a forma de pagamento no portal de cobrança antes de iniciar outra assinatura.'
-          : 'Esta família já possui uma assinatura ativa. Gerencie-a pelo portal de cobrança.'
-      });
+    const checkoutBlockReason = getCheckoutSubscriptionBlockReason(
+      family.stripeSubscriptionStatus,
+      family.stripeSubscriptionId
+    );
+    if (checkoutBlockReason) {
+      const message = checkoutBlockReason === 'past_due'
+        ? 'Esta família já possui uma assinatura em regularização. Atualize a forma de pagamento no portal de cobrança antes de iniciar outra assinatura.'
+        : checkoutBlockReason === 'active'
+          ? 'Esta família já possui uma assinatura ativa. Gerencie-a pelo portal de cobrança.'
+          : 'A assinatura anterior ainda está sendo sincronizada. Aguarde a atualização do Stripe ou consulte o portal de cobrança antes de iniciar outra assinatura.';
+      res.status(409).json({ configured: true, error: message });
       return;
     }
 
