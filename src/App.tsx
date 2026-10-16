@@ -86,18 +86,11 @@ export function App() {
           return;
         }
 
-        // Sessão de demonstração padrão para exploração imediata
-        const demo = await apiFetch<{ token: string; snapshot: FamilySnapshot }>(
-          '/api/auth/demo-session',
-          { method: 'POST' },
-          null
-        );
+        // Sem token válido, exibe login/cadastro. A demonstração só inicia
+        // após ação explícita do usuário em AuthAndLanding.
         if (mounted) {
-          localStorage.setItem(TOKEN_STORAGE_KEY, demo.token);
-          setToken(demo.token);
-          setSnapshot(demo.snapshot);
-          const firstActive = demo.snapshot.children.find((c) => c.status === 'active');
-          if (firstActive) setSelectedChildId(firstActive.id);
+          setSnapshot(null);
+          setToken(null);
         }
       } catch {
         if (mounted) {
