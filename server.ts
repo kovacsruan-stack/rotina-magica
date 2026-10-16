@@ -242,17 +242,34 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   }
 
   const token = authHeader.slice('Bearer '.length).trim();
-  const session = dbStore.read((db) =>
-    db.sessions.find((s) => s.token === token && new Date(s.expiresAt) > new Date())
-  );
+  const sessionContext = dbStore.read((db) => {
+    const session = db.sessions.find(
+      (item) => item.token === token && new Date(item.expiresAt) > new Date()
+    );
+    if (!session) return null;
 
-  if (!session) {
-    res.status(401).json({ error: 'Sessão inválida ou expirada. Faça login novamente.' });
+    if (session.memberId) {
+      const family = db.families.find((item) => item.id === session.familyId);
+      const member = db.familyMembers.find(
+        (item) =>
+          item.id === session.memberId &&
+          item.familyId === session.familyId &&
+          item.status === 'active'
+      );
+      // Additional guardian accounts are a Premium entitlement; revocation or downgrade disables access immediately.
+      if (!family || family.planTier !== 'premium' || !member) return null;
+    }
+
+    return session;
+  });
+
+  if (!sessionContext) {
+    res.status(401).json({ error: 'Sessão inválida, revogada ou sem acesso ativo ao plano. Entre novamente ou confirme a assinatura.' });
     return;
   }
 
-  req.familyId = session.familyId;
-  req.memberId = session.memberId;
+  req.familyId = sessionContext.familyId;
+  req.memberId = sessionContext.memberId;
   next();
 }
 
@@ -1009,6 +1026,10 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
   try {
     const familyId = req.familyId!;
     const { familyName, guardianName, currentPin, newPin } = req.body as Record<string, string>;
+    if (req.memberId && newPin) {
+      res.status(403).json({ error: 'Somente o titular da família pode alterar o PIN parental.' });
+      return;
+    }
 
     const safeFamilyName = sanitizeText(familyName || '', 100);
     const safeGuardianName = sanitizeText(guardianName || '', 100);
