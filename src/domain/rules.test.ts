@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   calculateChildStarBalance,
   isValidBirthDate,
+  isValidTimeZone,
   isValidDaysOfWeek,
   canActivateChildProfile,
   canActivateMission,
@@ -42,6 +43,16 @@ test('day-of-week validation rejects empty, duplicate, and out-of-range selectio
   assert.equal(isValidDaysOfWeek([]), false);
   assert.equal(isValidDaysOfWeek([7]), false);
   assert.equal(isValidDaysOfWeek([1, '2']), false);
+});
+
+
+test('timezone validation accepts IANA zones and rejects malformed values', () => {
+  assert.equal(isValidTimeZone('America/Sao_Paulo'), true);
+  assert.equal(isValidTimeZone('Europe/Lisbon'), true);
+  assert.equal(isValidTimeZone('UTC'), true);
+  assert.equal(isValidTimeZone(''), false);
+  assert.equal(isValidTimeZone('Mars/Olympus_Mons'), false);
+  assert.equal(isValidTimeZone(123), false);
 });
 
 test('birth date validation rejects impossible dates and future dates', () => {
