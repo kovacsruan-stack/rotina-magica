@@ -409,3 +409,69 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-5px) rotate(-2deg); }
 }
+
+
+/* Final tablet QA guardrails: flexible dashboard toolbars and long labels. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .min-h-screen > header + div > main .flex.items-center.justify-between,
+  .min-h-screen > header + div > main .flex.items-start.justify-between {
+    flex-wrap: wrap;
+    row-gap: .75rem;
+  }
+
+  .min-h-screen > header + div > main [class*="col-span-"] {
+    min-width: 0;
+  }
+
+  .min-h-screen > header + div > main h1,
+  .min-h-screen > header + div > main h2,
+  .min-h-screen > header + div > main h3 {
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main button {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main table button,
+  .min-h-screen > header + div > aside nav button {
+    white-space: normal;
+  }
+
+  .min-h-screen > header + div > main section .grid > * {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+    text-align: left;
+    justify-content: flex-start;
+  }
+
+  .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button > span:first-child {
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .min-h-screen > header + div > main .flex.items-center.justify-between,
+  .min-h-screen > header + div > main .flex.items-start.justify-between {
+    flex-wrap: wrap;
+  }
+
+  .min-h-screen > header + div > main table {
+    min-width: 620px;
+  }
+}
