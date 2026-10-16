@@ -116,9 +116,15 @@ function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurren
   return currency === 'BRL' ? process.env[`STRIPE_PRICE_${suffix}_ID`]?.trim() || undefined : undefined;
 }
 
+function isStripeSecretAllowedForEnvironment(key?: string): key is string {
+  if (!key || !key.startsWith('sk_') || key.includes('ficticia')) return false;
+  // Prevent accidentally charging real customers with a test secret (or marking the deployment as live with a test key).
+  return process.env.NODE_ENV !== 'production' || key.startsWith('sk_live_');
+}
+
 function isStripeConfigured(): boolean {
   const key = process.env.STRIPE_SECRET_KEY;
-  const hasValidKey = Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
+  const hasValidKey = isStripeSecretAllowedForEnvironment(key);
   const hasWebhookSecret = Boolean(process.env.STRIPE_WEBHOOK_SECRET?.trim());
   const hasCompletePriceSet = (['BRL', 'USD', 'EUR'] as SupportedCurrency[]).some(
     (currency) => getStripePriceId('monthly', currency) && getStripePriceId('yearly', currency)
@@ -1444,7 +1450,7 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
     const missingEnvVars: string[] = [];
 
-    if (!secretKey || !secretKey.startsWith('sk_') || secretKey.includes('ficticia')) {
+    if (!isStripeSecretAllowedForEnvironment(secretKey)) {
       missingEnvVars.push('STRIPE_SECRET_KEY');
     }
     if (!webhookSecret) missingEnvVars.push('STRIPE_WEBHOOK_SECRET');
@@ -1516,9 +1522,11 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
 
     const stripeResponse = await fetch('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST',
+      signal: AbortSignal.timeout(12_000),
       headers: {
         Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/x-www-form-urlencoded'
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Idempotency-Key': `rotina-magic-${family.id}-${billingCycle}-${Math.floor(Date.now() / 60_000)}`
       },
       body: params.toString()
     });
@@ -1558,8 +1566,8 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
     res.status(400).json({ confirmed: false, error: 'Identificador de checkout inválido.' });
     return;
   }
-  if (!secretKey || !secretKey.startsWith('sk_') || secretKey.includes('ficticia')) {
-    res.status(503).json({ confirmed: false, error: 'A confirmação de pagamento não está configurada.' });
+  if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+    res.status(503).json({ confirmed: false, error: 'A confirmação de pagamento não está configurada para este ambiente.' });
     return;
   }
 
@@ -1569,6 +1577,7 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
 
     const stripeResponse = await fetch(stripeUrl, {
       method: 'GET',
+      signal: AbortSignal.timeout(12_000),
       headers: { Authorization: `Bearer ${secretKey}` }
     });
     const checkoutSession = await stripeResponse.json().catch(() => null) as {
