@@ -643,6 +643,9 @@ export const KidView: React.FC<KidViewProps> = ({
               .filter((r) => r.available)
               .map((reward) => {
                 const canAfford = starBalance >= reward.costStars;
+                const isLimitReached = typeof reward.redemptionLimit === 'number' &&
+                  reward.redemptionLimit > 0 &&
+                  reward.redemptionsCount >= reward.redemptionLimit;
                 const isRedeeming = redeemingRewardId === reward.id;
                 const isSpeakingReward = playingAudioId === `reward-${reward.id}`;
                 const localizedReward = getLocalizedReward(reward, lang);
@@ -651,9 +654,11 @@ export const KidView: React.FC<KidViewProps> = ({
                   <div
                     key={reward.id}
                     className={`flex flex-col justify-between rounded-3xl border p-5 transition ${
-                      isSpeakingReward
-                        ? 'border-orange-400 bg-orange-50/40 shadow-md ring-2 ring-orange-300'
-                        : 'border-slate-200 bg-white shadow-xs hover:shadow-md'
+                      isLimitReached
+                        ? 'border-slate-200 bg-slate-50 opacity-75'
+                        : isSpeakingReward
+                          ? 'border-orange-400 bg-orange-50/40 shadow-md ring-2 ring-orange-300'
+                          : 'border-slate-200 bg-white shadow-xs hover:shadow-md'
                     }`}
                   >
                     <div>
@@ -707,10 +712,10 @@ export const KidView: React.FC<KidViewProps> = ({
                     <div className="mt-5 pt-3 border-t border-slate-100">
                       <button
                         type="button"
-                        disabled={!canAfford || isRedeeming}
+                        disabled={!canAfford || isLimitReached || isRedeeming}
                         onClick={() => handleRedeem(reward)}
                         className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow-xs ${
-                          canAfford
+                          canAfford && !isLimitReached
                             ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600'
                             : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                         }`}
@@ -719,9 +724,11 @@ export const KidView: React.FC<KidViewProps> = ({
                         <span>
                           {isRedeeming
                             ? '...'
-                            : canAfford
-                            ? t('redeemReward')
-                            : `${t('missingStars')} ${reward.costStars - starBalance} ${t('stars')}`}
+                            : isLimitReached
+                              ? (lang === 'en-US' ? 'Sold out' : 'Esgotado')
+                              : canAfford
+                                ? t('redeemReward')
+                                : `${t('missingStars')} ${reward.costStars - starBalance} ${t('stars')}`}
                         </span>
                       </button>
                     </div>
