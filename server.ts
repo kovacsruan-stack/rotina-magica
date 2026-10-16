@@ -1530,21 +1530,24 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
       const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
 
-      if (family && isSubscriptionEvent
-        && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+      if (family && isSubscriptionEvent) {
         const subscription = object as unknown as Stripe.Subscription;
-        family.stripeSubscriptionId = subscription.id;
-        family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
-        family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
-        // Order subscription state by the provider event creation time, not delivery time.
-        family.stripeLastEventCreated = eventCreated;
+        if (shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
+          family.stripeSubscriptionId = subscription.id;
+          family.stripeSubscriptionStatus = stripeSubscriptionStatus(subscription.status);
+          family.planTier = family.stripeSubscriptionStatus === 'active' ? 'premium' : 'free';
+          family.stripeLastEventCreated = eventCreated;
+        } else if (!family.stripeSubscriptionId && subscription.id) {
+          // An older event may still supply the ID when an invoice event arrived first,
+          // but it must never roll back newer subscription status.
+          family.stripeSubscriptionId = subscription.id;
+        }
       } else if (family && isInvoiceEvent
         && shouldApplyStripeEvent(family.stripeLastEventCreated ?? 0, eventCreated)) {
         const invoiceSubscriptionId = getInvoiceSubscriptionId(object);
         const belongsToCurrentSubscription = Boolean(invoiceSubscriptionId)
           && (!family.stripeSubscriptionId || invoiceSubscriptionId === family.stripeSubscriptionId);
-        // Invoice events may arrive before customer.subscription.created. Remember the
-        // subscription reference, but let subscription events remain authoritative for ordering.
+        // A late invoice must not reactivate a canceled subscription.
         if (belongsToCurrentSubscription && family.stripeSubscriptionStatus !== 'canceled') {
           if (!family.stripeSubscriptionId && invoiceSubscriptionId) {
             family.stripeSubscriptionId = invoiceSubscriptionId;
@@ -1557,6 +1560,9 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
             family.planTier = 'free';
           }
         }
+        // Record the event time even when the subscription is terminal, preventing
+        // older events from being replayed as a newer state transition.
+        family.stripeLastEventCreated = eventCreated;
       }
 
       processed.push(event.id);
