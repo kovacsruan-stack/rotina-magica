@@ -265,3 +265,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Exportação de dados: endpoint e interface agora reservam a exportação completa ao titular da família, mantendo a regra no servidor e evitando expor dados familiares completos por uma conta convidada.
 
 - Reforço de permissões: a exportação completa de dados está restrita ao titular tanto na API quanto na interface; o bloco de compartilhamento de acessos não mostra ações para responsáveis convidados. O percentual de implementação permanece arredondado em 73%; prontidão de lançamento permanece em 40% até validação executada.
+
+- UX e internacionalização: formulário de recompensa suporta limite opcional de resgates e informa o limite atingido. Sanitização textual preserva nomes internacionais em Unicode e elimina caracteres de controle; testes adicionados. Essas alterações foram comitadas na branch de integração, mas ainda aguardam CI verde.
