@@ -82,6 +82,7 @@ export const translations = {
     listenReward: 'Ouvir recompensa',
     stopListeningReward: 'Parar áudio',
     emptyRewards: 'Nenhuma recompensa ativa no momento na loja mágica.',
+    rewardSoldOut: 'Esgotado',
 
     // Categories
     catAll: 'Todas',
@@ -261,6 +262,7 @@ export const translations = {
     listenReward: 'Listen to reward',
     stopListeningReward: 'Stop audio',
     emptyRewards: 'No active rewards in the magic store right now.',
+    rewardSoldOut: 'Sold out',
 
     // Categories
     catAll: 'All',
