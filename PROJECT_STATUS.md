@@ -276,3 +276,13 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Exclusão LGPD: a regra de segurança da assinatura foi extraída para a camada de domínio e ganhou testes. Status `active`/`past_due` sem ID Stripe bloqueia a exclusão; assinatura identificada precisa de cancelamento confirmado antes de apagar os dados.
 
 - Internacionalização: idioma inicial agora pode seguir país inferido por cabeçalhos de borda confiáveis (BR/PT → português; demais países conhecidos → inglês), sem sobrescrever escolha manual salva; se a região não estiver disponível, mantém o idioma do navegador. Testes cobrem o mapeamento regional.
+
+
+## 13. Reforço final de recompensas e validação de entradas
+
+- A loja infantil agora mostra recompensas cujo limite foi atingido como **Esgotado/Sold out** e desabilita o botão de resgate, em vez de permitir uma tentativa que o servidor necessariamente recusaria.
+- Perfis infantis arquivados não podem solicitar resgates, mesmo se uma chamada de API for feita diretamente. A regra de domínio recebeu teste de regressão.
+- A validação de limite de resgates também rejeita contadores existentes inválidos antes de aceitar a opção sem limite.
+- Estrelas de missão e custos de recompensa precisam ser inteiros dentro dos limites definidos; a API não arredonda mais valores fracionários silenciosamente.
+- Rótulos de ícones de missões/recompensas são sanitizados e limitados a 16 caracteres antes de persistir.
+- A suíte, lint e build seguem **não verificados**: os últimos workflows de push e pull request encerraram antes dos steps, sem logs úteis (runner_id=0). Não inferir aprovação ou erro de código a partir desses resultados.
