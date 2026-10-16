@@ -52,10 +52,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(endpoint, {
-    ...options,
-    headers
-  });
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      ...options,
+      headers
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('A solicitação foi cancelada. Tente novamente.');
+    }
+    throw new Error('Não foi possível conectar ao Rotina Mágica. Verifique sua conexão e tente novamente.');
+  }
 
   const data = await res.json().catch(() => ({}));
 
