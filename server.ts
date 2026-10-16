@@ -2616,7 +2616,8 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
       payment_status?: string;
       client_reference_id?: string;
       metadata?: Record<string, unknown>;
-      subscription?: string | { status?: string } | null;
+      customer?: string | { id?: string } | null;
+      subscription?: string | { id?: string; status?: string } | null;
     } | null;
 
     if (!stripeResponse.ok || !checkoutSession?.id || checkoutSession.id !== sessionId) {
@@ -2638,6 +2639,16 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
       checkoutSession.subscription && typeof checkoutSession.subscription === 'object'
         ? checkoutSession.subscription.status
         : undefined;
+    const stripeCustomerId = typeof checkoutSession.customer === 'string'
+      ? checkoutSession.customer
+      : checkoutSession.customer && typeof checkoutSession.customer === 'object'
+        ? checkoutSession.customer.id
+        : undefined;
+    const stripeSubscriptionId = typeof checkoutSession.subscription === 'string'
+      ? checkoutSession.subscription
+      : checkoutSession.subscription && typeof checkoutSession.subscription === 'object'
+        ? checkoutSession.subscription.id
+        : undefined;
     const confirmed =
       checkoutSession.mode === 'subscription' &&
       checkoutSession.status === 'complete' &&
@@ -2650,6 +2661,14 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
         if (!family) throw new Error('Conta familiar não encontrada.');
         family.planTier = 'premium';
         family.stripeSubscriptionStatus = 'active';
+        family.stripePastDueSince = undefined;
+        if (stripeCustomerId) family.stripeCustomerId = stripeCustomerId;
+        if (stripeSubscriptionId) family.stripeSubscriptionId = stripeSubscriptionId;
+        // Confirmation queried the current subscription state directly; older webhook events must not override it.
+        family.stripeLastEventCreatedAt = Math.max(
+          family.stripeLastEventCreatedAt ?? 0,
+          Math.floor(Date.now() / 1000)
+        );
       });
     }
 
