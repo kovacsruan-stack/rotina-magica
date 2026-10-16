@@ -182,7 +182,8 @@ function countBusinessRecords(data: Record<string, unknown>): number {
     'rewards',
     'redemptions',
     'familyMembers',
-    'familyInviteTokens'
+    'familyInviteTokens',
+    'processedStripeEventIds'
   ].reduce((total, key) => total + (Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0), 0);
 }
 
