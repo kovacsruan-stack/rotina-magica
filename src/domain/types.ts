@@ -118,6 +118,8 @@ export interface ChildProfile {
   familyId: string;
   name: string;
   birthDate?: string;
+  /** Optional optimized JPEG/WebP photo data URL (created by the parent dashboard). */
+  photoDataUrl?: string;
   avatarId: AvatarId;
   themeColor: ThemeColor;
   status: 'active' | 'archived';
