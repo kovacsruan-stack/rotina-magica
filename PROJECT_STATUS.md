@@ -4,42 +4,47 @@
 
 ## Estado geral
 
-- Migração do projeto para o repositório principal em andamento na branch `migration/full-project-from-google-studio`.
-- PR #1 permanece em rascunho e não deve ser mesclada antes das validações finais.
-- Funcionalidades centrais de rotina infantil, painel dos responsáveis, missões, estrelas, recompensas, cadastro e autenticação estão presentes no código.
-- Estimativa de progresso é técnica e qualitativa; não é uma métrica automatizada de cobertura nem certificação de prontidão para produção.
+- Migração para o repositório principal segue isolada em `migration/full-project-from-google-studio`.
+- PR #1 permanece em rascunho; não mesclar antes de concluir validação e revisão.
+- O código já contém a experiência dos responsáveis e crianças, cadastro/login, missões, estrelas, recompensas, resgates, exportação e exclusão de conta.
+- A porcentagem de conclusão deve ser tratada como estimativa técnica, não como cobertura de testes nem certificação de prontidão.
 
-## Alterações recentes de segurança e operação
+## Alterações realizadas nesta rodada
 
-- Copiados `server/store.ts` e `src/domain/audit_security.test.ts` que faltavam na migração.
-- Sessão demonstrativa compartilhada não inicia automaticamente e exige ativação explícita em ambiente de desenvolvimento.
-- Novas instalações não recebem dados de demonstração por padrão; arquivo de dados inválido interrompe a inicialização para evitar sobrescrita destrutiva.
-- Contas legadas sem PIN conhecido são marcadas para redefinição autenticada, sem PIN padrão `0000`.
-- Corrigida a persistência das tentativas incorretas de PIN, que antes eram revertidas junto com a transação.
-- Recuperação por e-mail implementada via Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem configuração, o endpoint informa indisponibilidade em vez de alegar envio.
-- Rate limiting adicionado a cadastro e solicitações de recuperação.
-- Checkout e webhook Stripe permanecem desativados até implementação de checkout real, assinatura criptográfica e idempotência.
-- Adicionados cabeçalhos de segurança, CSP em produção e resposta JSON 404 para rotas API inexistentes.
-- CI configurado para testes, verificação TypeScript e build; dependência `esbuild` alinhada ao peer dependency do Vite 8.
-- Arquivo `.env.example` documenta variáveis sem credenciais reais e mantém demonstração desativada por padrão.
+- Recuperados `server/store.ts` e `src/domain/audit_security.test.ts`, ausentes na migração.
+- Removida a sessão de demonstração automática. A demonstração compartilhada exige flags explícitas e só pode ser usada em desenvolvimento.
+- Instalação nova não recebe dados demonstrativos por padrão. Arquivo JSON inválido interrompe a inicialização em vez de sobrescrever dados.
+- Contas legadas sem PIN passam a exigir redefinição autenticada, sem PIN padrão `0000`; o painel explica o procedimento.
+- Corrigido o bug que revertia a contagem de tentativas erradas do PIN quando a transação lançava erro.
+- Adicionado rate limiting para cadastro e solicitações de recuperação de senha.
+- Recuperação por e-mail implementada com Resend, timeout de 10 segundos e configuração explícita; sem provedor configurado, o endpoint informa indisponibilidade.
+- Token de reset só é retornado em desenvolvimento quando `ENABLE_DEV_RESET_TOKENS=true`.
+- Checkout e webhook Stripe desativados até integração real, validação criptográfica e idempotência.
+- Adicionados cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para rotas API inexistentes.
+- Corrigido fallback SPA para Express 4 e carregamento de variáveis com `dotenv/config`.
+- Datas de operação padronizadas para `America/Sao_Paulo`; o backend rejeita datas de conclusão passadas/futuras enviadas pelo cliente para impedir repetição de estrelas.
+- Alinhada dependência `esbuild` ao peer dependency de Vite 8.
+- Criado workflow de CI para testes de domínio/segurança, TypeScript e build.
+- Atualizados `.env.example`, README e este documento para refletir as limitações reais.
 
 ## Validação automatizada
 
-- A execução do GitHub Actions no commit `bbda345a43be430cbde98fa1631458ab88336126` concluiu com sucesso: instalação, `npm test`, `npm run lint` e `npm run build`.
-- Alterações posteriores foram enviadas e estão aguardando uma nova execução completa da CI. O sucesso do commit anterior não valida automaticamente os commits seguintes.
-- Ainda não foram executados testes de API ponta a ponta, isolamento entre famílias em runtime, testes visuais em navegador ou testes de recuperação real por e-mail em ambiente configurado.
+- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit `bbda345a43be430cbde98fa1631458ab88336126`.
+- Há alterações posteriores àquele commit. A CI dos commits mais recentes precisa terminar com sucesso antes de considerar a validação atual concluída.
+- Não foram executados testes de API ponta a ponta, isolamento multi-tenant em runtime, testes visuais em navegador, recuperação por e-mail com credenciais reais ou restauração de backup.
 
-## Bloqueios para lançamento comercial
+## Pendências bloqueadoras para produção
 
-1. Confirmar que a CI mais recente passa e corrigir eventuais regressões.
-2. Migrar persistência JSON para PostgreSQL/Supabase de verdade, com migrações, transações, estratégia de autenticação alinhada e RLS testada.
-3. Validar autorização e isolamento entre famílias em todos os endpoints.
-4. Concluir checkout e webhooks Stripe reais antes de habilitar cobrança.
-5. Testar recuperação por e-mail com domínio verificado e fluxo de token completo.
-6. Rever armazenamento de sessão no navegador, backups e restauração, monitoramento e política de retenção/exclusão de dados infantis.
-7. Validar responsividade, acessibilidade e navegação por teclado em larguras 320, 360, 390, 430, 768, 1024 e 1440 px.
-8. Adicionar testes de integração e uma estratégia de instalação reproduzível com lockfile revisado.
+1. Confirmar CI verde para o commit final e corrigir qualquer regressão.
+2. Migrar a persistência JSON para PostgreSQL/Supabase de verdade, com migrações, transações e estratégia de autenticação alinhada às políticas RLS.
+3. Testar isolamento entre famílias e autorização em todos os endpoints.
+4. Implementar checkout e webhook Stripe reais antes de cobrar clientes.
+5. Validar o fluxo de recuperação por e-mail com domínio verificado.
+6. Revisar sessão em `localStorage`, proteção contra XSS, backups/restauração, monitoramento e resposta a incidentes.
+7. Testar responsividade e acessibilidade em 320, 360, 390, 430, 768, 1024 e 1440 px.
+8. Gerar e revisar lockfile de dependências para instalações reproduzíveis.
+9. Revisar consentimento, retenção, exportação e exclusão de dados infantis sob a LGPD.
 
 ## Regra de liberação
 
-Não marcar o produto como pronto para produção nem mesclar a PR até a CI mais recente estar verde, os bloqueios críticos acima serem resolvidos e a revisão manual ser concluída.
+Não marcar o produto como pronto para produção nem mesclar a PR até a CI mais recente estar verde, os bloqueios críticos serem resolvidos e a revisão manual ser concluída.
