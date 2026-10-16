@@ -1381,6 +1381,15 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
     }
 
     const subscriptionStatus = family.stripeSubscriptionStatus;
+    const hasPotentiallyActiveStatus = subscriptionStatus === 'active' || subscriptionStatus === 'past_due';
+    if (hasPotentiallyActiveStatus && !family.stripeSubscriptionId) {
+      // Fail closed: status says billing may be active, but without the Stripe ID we cannot
+      // prove cancellation. Keep the account intact rather than risk an orphaned subscription.
+      res.status(503).json({
+        error: 'Não foi possível identificar a assinatura vinculada a esta conta. Os dados foram preservados; contate o suporte antes de excluir a conta.'
+      });
+      return;
+    }
     const hasPotentiallyActiveSubscription = Boolean(
       family.stripeSubscriptionId &&
       !['canceled', 'cancelled', 'inactive', 'incomplete_expired'].includes(subscriptionStatus || '')
