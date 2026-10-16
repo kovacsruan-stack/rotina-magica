@@ -1550,6 +1550,81 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
   }
 });
 
+// Confirma o retorno do Checkout consultando diretamente o Stripe; nunca confia apenas na query string.
+app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const { sessionId } = req.body as { sessionId?: string };
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+
+  if (typeof sessionId !== 'string' || !/^cs_(?:test|live)_[A-Za-z0-9]+$/.test(sessionId)) {
+    res.status(400).json({ confirmed: false, error: 'Identificador de checkout inválido.' });
+    return;
+  }
+  if (!secretKey || !secretKey.startsWith('sk_') || secretKey.includes('ficticia')) {
+    res.status(503).json({ confirmed: false, error: 'A confirmação de pagamento não está configurada.' });
+    return;
+  }
+
+  try {
+    const stripeUrl = new URL(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
+    stripeUrl.searchParams.append('expand[]', 'subscription');
+
+    const stripeResponse = await fetch(stripeUrl, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${secretKey}` }
+    });
+    const checkoutSession = await stripeResponse.json().catch(() => null) as {
+      id?: string;
+      mode?: string;
+      status?: string;
+      payment_status?: string;
+      client_reference_id?: string;
+      metadata?: Record<string, unknown>;
+      subscription?: string | { status?: string } | null;
+    } | null;
+
+    if (!stripeResponse.ok || !checkoutSession?.id || checkoutSession.id !== sessionId) {
+      res.status(502).json({ confirmed: false, error: 'Não foi possível verificar o checkout no Stripe.' });
+      return;
+    }
+
+    const sessionFamilyId =
+      typeof checkoutSession.metadata?.familyId === 'string'
+        ? checkoutSession.metadata.familyId
+        : checkoutSession.client_reference_id;
+
+    if (!sessionFamilyId || sessionFamilyId !== req.familyId) {
+      res.status(403).json({ confirmed: false, error: 'Este checkout não pertence à conta familiar autenticada.' });
+      return;
+    }
+
+    const subscriptionStatus =
+      checkoutSession.subscription && typeof checkoutSession.subscription === 'object'
+        ? checkoutSession.subscription.status
+        : undefined;
+    const confirmed =
+      checkoutSession.mode === 'subscription' &&
+      checkoutSession.status === 'complete' &&
+      (checkoutSession.payment_status === 'paid' || checkoutSession.payment_status === 'no_payment_required') &&
+      (subscriptionStatus === 'active' || subscriptionStatus === 'trialing');
+
+    if (confirmed) {
+      await dbStore.transact((db) => {
+        const family = db.families.find((item) => item.id === req.familyId);
+        if (!family) throw new Error('Conta familiar não encontrada.');
+        family.planTier = 'premium';
+        family.stripeSubscriptionStatus = 'active';
+      });
+    }
+
+    res.json({
+      confirmed,
+      snapshot: buildFamilySnapshot(req.family!)
+    });
+  } catch {
+    res.status(502).json({ confirmed: false, error: 'A confirmação ainda não pôde ser concluída. Aguarde a notificação do Stripe.' });
+  }
+});
+
 // Webhook Stripe: valida a assinatura HMAC do corpo bruto antes de atualizar qualquer plano.
 app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
   const signatureHeader = req.headers['stripe-signature'];
