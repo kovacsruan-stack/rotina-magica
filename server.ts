@@ -1668,6 +1668,13 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
     type?: string;
     data?: { object?: Record<string, unknown> };
   };
+  if (!event.id || !event.type) {
+    res.status(400).json({ error: 'Evento Stripe sem identificador ou tipo válido.' });
+    return;
+  }
+
+  const eventId = event.id;
+  const eventType = event.type;
   const object = event.data?.object || {};
   const metadata = object.metadata && typeof object.metadata === 'object'
     ? object.metadata as Record<string, unknown>
@@ -1679,54 +1686,66 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
   const familyId = metadataFamilyId || clientReferenceId;
 
   try {
-    if (event.type === 'checkout.session.completed' && familyId) {
-      const mode = object.mode;
-      const paymentStatus = object.payment_status;
-      if (mode === 'subscription' && (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')) {
-        await dbStore.transact((db) => {
+    let duplicate = false;
+    await dbStore.transact((db) => {
+      if (db.processedStripeEventIds.includes(eventId)) {
+        duplicate = true;
+        return;
+      }
+
+      if (eventType === 'checkout.session.completed' && familyId) {
+        const mode = object.mode;
+        const paymentStatus = object.payment_status;
+        if (
+          mode === 'subscription' &&
+          (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')
+        ) {
           const family = db.families.find((item) => item.id === familyId);
           if (family) {
             family.planTier = 'premium';
             family.stripeSubscriptionStatus = 'active';
           }
-        });
-      }
-    }
-
-    if (
-      (event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated') &&
-      metadataFamilyId
-    ) {
-      const status = typeof object.status === 'string' ? object.status : 'inactive';
-      await dbStore.transact((db) => {
-        const family = db.families.find((item) => item.id === metadataFamilyId);
-        if (!family) return;
-
-        if (status === 'active' || status === 'trialing') {
-          family.planTier = 'premium';
-          family.stripeSubscriptionStatus = 'active';
-        } else if (status === 'past_due') {
-          // Keep premium access temporarily while Stripe marks the subscription overdue.
-          family.planTier = 'premium';
-          family.stripeSubscriptionStatus = 'past_due';
-        } else {
-          family.planTier = 'free';
-          family.stripeSubscriptionStatus = 'inactive';
         }
-      });
-    }
+      }
 
-    if (event.type === 'customer.subscription.deleted' && metadataFamilyId) {
-      await dbStore.transact((db) => {
+      if (
+        (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
+        metadataFamilyId
+      ) {
+        const status = typeof object.status === 'string' ? object.status : 'inactive';
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          if (status === 'active' || status === 'trialing') {
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'active';
+          } else if (status === 'past_due') {
+            // Keep premium access temporarily while Stripe marks the subscription overdue.
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'past_due';
+          } else {
+            family.planTier = 'free';
+            family.stripeSubscriptionStatus = 'inactive';
+          }
+        }
+      }
+
+      if (eventType === 'customer.subscription.deleted' && metadataFamilyId) {
         const family = db.families.find((item) => item.id === metadataFamilyId);
         if (family) {
           family.planTier = 'free';
           family.stripeSubscriptionStatus = 'inactive';
         }
-      });
-    }
+      }
 
-    res.json({ received: true, eventId: event.id || null });
+      db.processedStripeEventIds.push(eventId);
+      // Keep a bounded event ledger; Stripe retries are idempotent across normal retry windows.
+      if (db.processedStripeEventIds.length > 10_000) {
+        db.processedStripeEventIds.splice(0, db.processedStripeEventIds.length - 10_000);
+      }
+    });
+
+    res.json({ received: true, eventId, duplicate });
+
   } catch {
     res.status(500).json({ error: 'Não foi possível processar o evento de cobrança.' });
   }
