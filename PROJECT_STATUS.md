@@ -192,3 +192,9 @@
 - Isso evita aplicar eventos a uma família diferente quando os metadados e o ID do cliente discordam. Foi incluído teste de unidade para correspondência, conflito e identificadores ausentes.
 - Ainda não há execução confirmada de testes/TypeScript/build para estes commits; tratar como alteração implementada, porém pendente de validação automatizada e sandbox.
 
+## Checkout Stripe — redução de efeitos colaterais — 16/10/2026
+
+- A validação de `APP_URL`, URL de sucesso e URL de cancelamento agora ocorre antes de qualquer chamada à API Stripe para criar ou consultar cliente. Uma configuração de URL inválida deixa de criar um cliente remoto desnecessariamente.
+- Se a consulta de um cliente Stripe já associado falhar por erro de API/rede, o checkout agora falha com resposta controlada em vez de tratar qualquer falha como cliente inexistente e tentar criar outro. Isso reduz risco de clientes duplicados/orfãos durante falhas transitórias.
+- Alteração estática registrada; como não há créditos de Actions disponíveis, não foi executada CI nem validação de runtime para este commit. A homologação sandbox continua pendente.
+
