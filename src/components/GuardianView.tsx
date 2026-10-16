@@ -285,7 +285,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 ? 'A scheduled task is ready. Open Magic Routine when it is a good time for your family.'
                 : 'Uma tarefa programada já está disponível. Abra a Rotina Mágica quando for um bom momento para sua família.',
               tag: `rotina-magica:${snapshot.family.id}:${localContext.dateKey}:${mission.id}`,
-              icon: '/icons/lumi-192.png',
+              icon: '/icons/lumi.svg',
               silent: true
             }
           );
