@@ -13,6 +13,7 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Reforçado o teste de saldo de estrelas em `src/domain/rules.test.ts`: uma transação de outra família com o mesmo `childId` e valor alto não pode alterar o saldo consultado.
 - Ajustado o CI em `.github/workflows/ci.yml` para executar em pushes e PRs das branches `integration/**`, além de `main` e `feat/**`.
 - Endurecidas as rotas em `server.ts`: um responsável convidado não pode excluir toda a família; exclusão remove membros e convites órfãos e tenta cancelar uma assinatura Stripe potencialmente ativa antes de apagar os dados.
+- Corrigido o uso direto de `X-Forwarded-For` para rate limiting: agora o servidor usa `req.ip` e só confia na cadeia de proxy se `TRUST_PROXY_HOPS` estiver configurado explicitamente.
 - Corrigida a exportação de dados para omitir hashes/estado interno de PIN e identificadores internos do Stripe.
 - Removida a data de nascimento fictícia inserida automaticamente no primeiro perfil infantil.
 - Adicionada validação de data de nascimento real, idade, avatar e tema visual dos perfis infantis.
