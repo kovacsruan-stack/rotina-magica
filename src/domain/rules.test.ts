@@ -202,6 +202,27 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
     currentBalance: 100
   });
   assert.equal(wrongFamily.allowed, false);
+
+  // Dados numéricos inválidos nunca podem autorizar um débito de estrelas.
+  for (const invalidCost of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const result = validateRewardRedemptionRequest({
+      reward: { ...reward, costStars: invalidCost },
+      child,
+      familyId: 'fam-1',
+      currentBalance: Number.MAX_SAFE_INTEGER
+    });
+    assert.equal(result.allowed, false, `costStars=${invalidCost} should be rejected`);
+  }
+
+  for (const invalidBalance of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+    const result = validateRewardRedemptionRequest({
+      reward,
+      child,
+      familyId: 'fam-1',
+      currentBalance: invalidBalance
+    });
+    assert.equal(result.allowed, false, `currentBalance=${invalidBalance} should be rejected`);
+  }
 });
 
 test('evaluateRedemptionTransition estorna estrelas apenas ao recusar ou cancelar resgate pendente/aprovado', () => {
