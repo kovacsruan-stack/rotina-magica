@@ -61,9 +61,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) {
+      // Drop one-time secrets and password material when the modal is dismissed.
       setError(null);
       setSuccessMsg(null);
       setDevTokenNotice(null);
+      setResetToken('');
+      setNewPassword('');
+      setPassword('');
+      setShowPassword(false);
       return;
     }
 
@@ -514,7 +519,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </h4>
               <form onSubmit={handleConfirmReset} className="space-y-3">
                 <input
-                  type="text"
+                  type="password"
+                  autoComplete="off"
                   required
                   placeholder={t('tokenLabel')}
                   value={resetToken}
