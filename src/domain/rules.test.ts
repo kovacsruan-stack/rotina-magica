@@ -12,6 +12,7 @@ import {
   isMissionScheduledForToday,
   getMissionDateKey,
   validateRewardRedemptionRequest,
+  validateRewardRedemptionLimit,
   evaluateRedemptionTransition,
   validateProfilePhoto,
   buildMissionSpeechText,
@@ -344,4 +345,17 @@ test('formatCurrencyPrice formats amounts correctly for BRL, USD, and EUR', () =
   assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
   assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
   assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
+});
+
+
+test('reward redemption limits validate optional, bounded, and existing-redemption cases', () => {
+  assert.deepEqual(validateRewardRedemptionLimit(undefined, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(null, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(0, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(5, 2), { valid: true, redemptionLimit: 5 });
+  assert.equal(validateRewardRedemptionLimit(1, 2).valid, false);
+  assert.equal(validateRewardRedemptionLimit(1.5, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(-1, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(1001, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit('3', 0).valid, false);
 });
