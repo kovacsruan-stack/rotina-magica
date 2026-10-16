@@ -204,3 +204,10 @@
 - O Checkout agora envia somente parâmetros documentados no objeto da sessão e mantém a chave de idempotência estável para a mesma família, ciclo e chave de requisição.
 - Revisão estática feita no trecho alterado; execução de testes, tipagem e sandbox continua pendente por indisponibilidade de créditos do Actions e ausência de execução local nesta sessão.
 
+## Banco de dados gerenciado — próxima frente — 16/10/2026
+
+- Criado `docs/POSTGRESQL_MIGRATION_PLAN.md` com fases para inventário, migração de IDs string/UUID, integridade entre famílias, sessões, persistência Stripe, transações concorrentes, RLS real, backup, rollback e critérios de aceite.
+- README e checklist de release agora apontam explicitamente para o plano e exigem homologação de banco gerenciado antes do corte.
+- **Nenhuma integração PostgreSQL foi ligada ao runtime.** O store atual continua sendo JSON local; o esquema SQL é apenas uma base de arquitetura e não corresponde integralmente ao modelo atual. Não foi escolhido provedor nem fornecidas credenciais, portanto não foi feita migração de dados.
+- Não houve execução de testes, lint, build ou integração SQL nesta rodada; GitHub Actions não foi acionado por falta de créditos.
+
