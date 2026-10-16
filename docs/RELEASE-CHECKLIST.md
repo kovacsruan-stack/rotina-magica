@@ -54,6 +54,13 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que uma conta com status active/past_due sem ID Stripe não pode ser apagada até a assinatura ser identificada.
 - [ ] Não habilitar chaves live até todos os cenários acima passarem e serem registrados.
 
+## 5.1. Permissões de responsáveis convidados
+
+- [ ] Confirmar que o titular recebe `permissions.canEditFamilySettings=true` e o responsável convidado recebe `false` após cadastro/login, convite aceito e refresh do snapshot.
+- [ ] Confirmar que a interface desabilita nome da família e PIN parental para convidados e que a API retorna 403 para tentativas diretas.
+- [ ] Confirmar que convidados não conseguem exportar dados completos, excluir família, alterar cobrança ou criar/revogar convites.
+- [ ] Confirmar que permissões são recalculadas no servidor e nunca aceitas do corpo enviado pelo cliente.
+
 ## 6. Persistência e recuperação
 
 - [ ] Fazer backup do estado atual antes de migrar dados.
