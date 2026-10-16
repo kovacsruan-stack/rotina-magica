@@ -408,7 +408,7 @@ export function ParentDashboard({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span>{{isEnglish ? "Active profiles" : "Perfis ativos"}</span>
+                <span>{isEnglish ? "Active profiles" : "Perfis ativos"}</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-900">
                   {childLimitStatus.currentCount} / {childLimitStatus.maxAllowed}
                 </span>
@@ -1135,7 +1135,7 @@ export function ParentDashboard({
                       onChange={(e) => setMissionChildId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-slate-900"
                     >
-                      <option value="all">{{isEnglish ? "All children" : "Todas as crianças"}</option>
+                      <option value="all">{isEnglish ? "All children" : "Todas as crianças"}</option>
                       {activeChildren.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1469,7 +1469,7 @@ export function ParentDashboard({
                       onChange={(e) => setRewardChildId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                     >
-                      <option value="all">{{isEnglish ? "All children" : "Todas as crianças"}</option>
+                      <option value="all">{isEnglish ? "All children" : "Todas as crianças"}</option>
                       {activeChildren.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1579,7 +1579,7 @@ export function ParentDashboard({
                       <th className="py-3 px-4">Descrição da Operação</th>
                       <th className="py-3 px-4">Criança</th>
                       <th className="py-3 px-4">Data</th>
-                      <th className="py-3 px-4 text-right">{{isEnglish ? "Stars" : "Estrelas"}</th>
+                      <th className="py-3 px-4 text-right">{isEnglish ? "Stars" : "Estrelas"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
