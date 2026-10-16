@@ -34,3 +34,29 @@ export function getCountryFromRequestHeaders(headers: Record<string, string | st
   if (typeof value !== 'string' || value.trim().toUpperCase() === 'XX') return 'BR';
   return normalizeCountryCode(value);
 }
+
+export type RegionalBillingCycle = 'monthly' | 'yearly';
+export type RegionalPriceEnvironment = Record<string, string | undefined>;
+
+/**
+ * Resolve the server-side Stripe Price ID for the detected region.
+ * Never accepts a client-supplied Price ID. Brazil keeps compatibility with
+ * the original env vars while the regional catalog is being configured.
+ */
+export function getRegionalStripePriceId(
+  countryValue: unknown,
+  cycle: RegionalBillingCycle,
+  env: RegionalPriceEnvironment
+): string | undefined {
+  const currency = getRegionalPricing(countryValue).currency;
+  const region = currency === 'BRL' ? 'BR' : currency;
+  const regionalKey = `STRIPE_PRICE_${region}_${cycle === 'yearly' ? 'YEARLY' : 'MONTHLY'}_ID`;
+  const configured = env[regionalKey]?.trim();
+  if (configured?.startsWith('price_')) return configured;
+  if (currency === 'BRL') {
+    const legacyKey = cycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID';
+    const legacy = env[legacyKey]?.trim();
+    if (legacy?.startsWith('price_')) return legacy;
+  }
+  return undefined;
+}
