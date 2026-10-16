@@ -450,7 +450,7 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
 
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
       db.passwordResetTokens.push({ tokenHash, familyId: family.id, expiresAt, used: false });
-      return { token, email: cleanEmail };
+      return { token, tokenHash, familyId: family.id, email: cleanEmail };
     });
 
     if (resetTokenData && allowDevTokens) {
@@ -482,6 +482,13 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       });
 
       if (!emailResponse.ok) {
+        // Invalida o token que não chegou ao destinatário; a remoção é limitada
+        // ao hash e à família desta solicitação, sem expor o token em logs.
+        await dbStore.transact((db) => {
+          db.passwordResetTokens = db.passwordResetTokens.filter(
+            (record) => !(record.familyId === resetTokenData.familyId && record.tokenHash === resetTokenData.tokenHash)
+          );
+        });
         // Não registrar token nem endereço completo em logs.
         console.error('Falha no provedor de e-mail de recuperação:', emailResponse.status);
         res.status(503).json({
