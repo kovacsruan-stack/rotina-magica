@@ -78,22 +78,42 @@ const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
 // Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
 
+const TTS_WINDOW_MS = 60_000;
+const TTS_MAX_REQUESTS_PER_FAMILY = 20;
+const TTS_MAX_TRACKED_FAMILIES = 10_000;
 const ttsRequestWindows = new Map<string, { windowStartedAt: number; count: number }>();
+let lastTtsWindowPruneAt = 0;
+
+function pruneTtsRequestWindows(now: number, force = false): void {
+  if (!force && now - lastTtsWindowPruneAt < 30_000) return;
+  lastTtsWindowPruneAt = now;
+  for (const [key, item] of ttsRequestWindows) {
+    if (now - item.windowStartedAt >= TTS_WINDOW_MS) ttsRequestWindows.delete(key);
+  }
+}
+
 function allowTtsRequest(familyId: string): boolean {
   const now = Date.now();
-  const window = ttsRequestWindows.get(familyId);
-  if (!window || now - window.windowStartedAt >= 60_000) {
+  pruneTtsRequestWindows(now);
+  let window = ttsRequestWindows.get(familyId);
+
+  if (window && now - window.windowStartedAt >= TTS_WINDOW_MS) {
+    ttsRequestWindows.delete(familyId);
+    window = undefined;
+  }
+
+  if (!window) {
+    // Do not grow this process-local map without bound if many distinct accounts request TTS.
+    if (ttsRequestWindows.size >= TTS_MAX_TRACKED_FAMILIES) {
+      pruneTtsRequestWindows(now, true);
+      if (ttsRequestWindows.size >= TTS_MAX_TRACKED_FAMILIES) return false;
+    }
     ttsRequestWindows.set(familyId, { windowStartedAt: now, count: 1 });
     return true;
   }
-  if (window.count >= 20) return false;
-  window.count += 1;
 
-  if (ttsRequestWindows.size > 10_000) {
-    for (const [key, item] of ttsRequestWindows) {
-      if (now - item.windowStartedAt >= 60_000) ttsRequestWindows.delete(key);
-    }
-  }
+  if (window.count >= TTS_MAX_REQUESTS_PER_FAMILY) return false;
+  window.count += 1;
   return true;
 }
 
