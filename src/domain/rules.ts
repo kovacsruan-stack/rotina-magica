@@ -156,8 +156,14 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'O limite de resgates desta recompensa já foi atingido.' };
   }
 
-  if (reward.costStars <= 0) {
+  // Estrelas são unidades inteiras. Rejeitar NaN/Infinity e frações antes de
+  // qualquer débito evita que dados malformados contaminem o ledger.
+  if (!Number.isSafeInteger(reward.costStars) || reward.costStars <= 0) {
     return { allowed: false, reason: 'Custo em estrelas inválido.' };
+  }
+
+  if (!Number.isSafeInteger(currentBalance) || currentBalance < 0) {
+    return { allowed: false, reason: 'Saldo de estrelas inválido.' };
   }
 
   if (currentBalance < reward.costStars) {
