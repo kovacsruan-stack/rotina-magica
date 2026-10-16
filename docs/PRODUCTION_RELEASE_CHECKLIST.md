@@ -4,13 +4,14 @@ This checklist is deliberately conservative. A green build is necessary, but it 
 
 ## Automated validation
 - [ ] Install dependencies in a clean environment from the committed lockfile.
-- [ ] Run `npm test`, `npm run lint`, and `npm run build` against the exact release commit.
+- [ ] Run `npm audit --audit-level=high`, `npm test`, `npm run lint`, and `npm run build` against the exact release commit. The CI workflow now includes the dependency audit; verify it actually ran.
 - [ ] Fix failures and record the commit SHA and run URLs.
 - [ ] Confirm the client bundle contains no server secrets.
 
 ## Stripe sandbox
-- [ ] Create monthly and yearly recurring **test-mode** Prices for BRL, EUR, and USD in the intended Stripe account.
-- [ ] Confirm amounts, currencies, and intervals match the product page.
+- [x] Create monthly and yearly recurring **test-mode** Prices for BRL, EUR, and USD in the intended Stripe account (catalog created; see `docs/STRIPE_ENVIRONMENT_MATRIX.md`).
+- [x] Create a separate live catalog under explicit authorization; this does not authorize activating live checkout.
+- [ ] Independently verify amounts, currencies, and intervals against the product page and run checkout in sandbox.
 - [ ] Configure `STRIPE_SECRET_KEY=sk_test_...` and the matching test webhook signing secret in the hosting secret store; never commit or paste secrets into chat.
 - [ ] Configure `STRIPE_PRICE_BR_MONTHLY_ID`, `STRIPE_PRICE_BR_YEARLY_ID`, `STRIPE_PRICE_EUR_MONTHLY_ID`, `STRIPE_PRICE_EUR_YEARLY_ID`, `STRIPE_PRICE_USD_MONTHLY_ID`, and `STRIPE_PRICE_USD_YEARLY_ID`.
 - [ ] Set success/cancel URLs to the exact deployed origin.
