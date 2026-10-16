@@ -288,6 +288,15 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
     currentBalance: 35
   });
   assert.equal(crossFamily.allowed, false);
+
+  const archivedChild = validateRewardRedemptionRequest({
+    reward,
+    child: { ...child, status: 'archived' },
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(archivedChild.allowed, false);
+  assert.match(archivedChild.reason || '', /arquivados/i);
 });
 
 test('evaluateRedemptionTransition handles state transitions and star refunds', () => {
