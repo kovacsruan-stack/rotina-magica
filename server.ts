@@ -53,8 +53,10 @@ app.use((_req, res, next) => {
 
 // Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
 const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
-// Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
+// Rate limiter por IP para evitar criação automatizada de contas e abuso do envio de e-mails.
 const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
+const registrationRateLimiter = new RateLimiter(10, 60_000, 300_000);
+const passwordResetRateLimiter = new RateLimiter(5, 60_000, 300_000);
 
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
@@ -142,6 +144,14 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
+    const registrationIp = req.socket.remoteAddress || 'unknown';
+    const registrationCheck = registrationRateLimiter.check(registrationIp);
+    if (!registrationCheck.allowed) {
+      res.status(429).json({ error: `Muitas tentativas de cadastro. Aguarde ${registrationCheck.retryAfterSeconds || 300} segundos.` });
+      return;
+    }
+    registrationRateLimiter.recordFailure(registrationIp);
+
     const {
       familyName,
       guardianName,
@@ -346,6 +356,14 @@ app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res:
 // Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
 app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
+    const resetIp = req.socket.remoteAddress || 'unknown';
+    const resetCheck = passwordResetRateLimiter.check(resetIp);
+    if (!resetCheck.allowed) {
+      res.status(429).json({ ok: false, message: 'Muitas solicitações de recuperação. Aguarde alguns minutos antes de tentar novamente.' });
+      return;
+    }
+    passwordResetRateLimiter.recordFailure(resetIp);
+
     const allowDevTokens =
       process.env.NODE_ENV === 'development' &&
       process.env.ENABLE_DEV_RESET_TOKENS === 'true';
