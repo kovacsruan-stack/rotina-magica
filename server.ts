@@ -44,6 +44,14 @@ import {
   validatePasswordStrength,
   verifySecret
 } from './src/domain/security.ts';
+import {
+  buildStripeCheckoutIdempotencyKey,
+  isBillingCycle,
+  isSafeStripeReturnUrl,
+  isStripeTestSecret,
+  isValidStripeIdempotencyKey,
+  shouldApplyStripeEvent
+} from './src/domain/billing.ts';
 
 const app = express();
 
@@ -1347,7 +1355,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
 function getStripeClient(): Stripe | null {
   const secret = process.env.STRIPE_SECRET_KEY?.trim();
   // Durante a homologação, bloquear explicitamente chaves live.
-  if (!secret || !secret.startsWith('sk_test_')) return null;
+  if (!isStripeTestSecret(secret)) return null;
   return new Stripe(secret);
 }
 
@@ -1369,11 +1377,16 @@ function stripeSubscriptionStatus(status: Stripe.Subscription.Status): 'inactive
 
 app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const cycle = req.body?.cycle;
-  if (cycle !== 'monthly' && cycle !== 'yearly') {
+  if (!isBillingCycle(cycle)) {
     res.status(400).json({ configured: false, error: 'Ciclo de cobrança inválido. Escolha mensal ou anual.' });
     return;
   }
   const billingCycle = cycle;
+  const requestIdempotencyKey = req.body?.idempotencyKey;
+  if (!isValidStripeIdempotencyKey(requestIdempotencyKey)) {
+    res.status(400).json({ configured: false, error: 'Chave de idempotência inválida. Tente novamente.' });
+    return;
+  }
   const priceId = billingCycle === 'yearly'
     ? process.env.STRIPE_PRICE_YEARLY_ID
     : process.env.STRIPE_PRICE_MONTHLY_ID;
@@ -1436,9 +1449,9 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       client_reference_id: family.id,
       metadata: { familyId: family.id, billingCycle },
       subscription_data: { metadata: { familyId: family.id, billingCycle } },
-      success_url: process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: process.env.STRIPE_CANCEL_URL || `${appUrl}/pricing`
-    }, { idempotencyKey: `rotina-magica-checkout-${family.id}-${billingCycle}-${Math.floor(Date.now() / 60000)}` });
+      success_url: successUrl,
+      cancel_url: cancelUrl
+    }, { idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey) });
 
     if (!session.url) {
       res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL de checkout.' });
