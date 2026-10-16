@@ -460,7 +460,18 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       const result = await api.createMissionsFromTemplates({
         templateIds: routinePack.missionTemplateIds,
         childId: routineChildId,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
+        customizations: Object.fromEntries(
+          routinePack.missionTemplateIds.map((templateId) => {
+            const customization = getRoutineCustomization(templateId);
+            return [templateId, {
+              scheduledTime: customization.scheduledTime || null,
+              starsReward: customization.starsReward,
+              daysOfWeek: customization.daysOfWeek,
+              requiresApproval: customization.requiresApproval
+            }];
+          })
+        )
       });
       onRefresh(result.snapshot);
 
@@ -1231,7 +1242,10 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     <select
                       id="routine-pack"
                       value={selectedRoutinePackId}
-                      onChange={(event) => setSelectedRoutinePackId(event.target.value)}
+                      onChange={(event) => {
+                        setSelectedRoutinePackId(event.target.value);
+                        setRoutineCustomizations({});
+                      }}
                       className="w-full min-h-[44px] rounded-xl border border-amber-200 bg-white px-3 py-2 text-sm outline-hidden focus:border-amber-500"
                     >
                       <option value="">{lang === 'en-US' ? 'Choose a routine' : 'Selecione uma rotina'}</option>
