@@ -1,4 +1,4 @@
-export const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 180_000;
+export const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 174_000;
 
 /**
  * Validate optional, optimized profile-photo data before it enters persistence.
