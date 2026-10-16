@@ -12,6 +12,7 @@ import {
   translateRedemptionStatus
 } from '../domain/rules';
 import { MascotAvatar } from './MascotAvatar';
+import { MascotCompanion } from './MascotCompanion';
 import { DynamicIcon } from './MissionIcon';
 
 interface ChildExperienceProps {
@@ -354,14 +355,47 @@ export function ChildExperience({
           </div>
         </section>
 
-        {/* Mascote guia visível: não substitui o avatar escolhido para a criança. */}
-        <section className="mascot-guide flex items-center gap-4 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 sm:p-5">
-          <MascotAvatar avatarId="fox" size="xl" className="mascot-float shadow-sm" />
-          <div className="min-w-0">
-            <p className="text-sm font-extrabold text-slate-900">{isEnglish ? 'Hi! I’m Lumi, your routine buddy!' : 'Oi! Eu sou a Lumi, sua amiga das rotinas!'}</p>
-            <p className="mt-1 text-sm leading-relaxed text-slate-600">{isEnglish ? 'Tap the speaker button to hear any mission read aloud.' : 'Toque no botão de alto-falante para ouvir qualquer missão em voz alta.'}</p>
+        {/* Lumi: mascote 2D com expressão contextual e leitura de incentivo. */}
+        <section className="mascot-guide flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 rounded-3xl border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-orange-50 p-4 sm:p-5">
+          <MascotCompanion
+            mood={progressPercentage === 100 ? 'celebrate' : progressPercentage > 0 ? 'encourage' : 'happy'}
+            className="mascot-float mx-auto sm:mx-0 h-28 w-24 sm:h-32 sm:w-28 shrink-0 overflow-visible"
+          />
+          <div className="min-w-0 flex-1 text-center sm:text-left">
+            <p className="text-base font-extrabold text-slate-900">{isEnglish ? 'I’m Lumi, your routine buddy!' : 'Oi! Eu sou a Lumi, sua amiga das rotinas!'}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600">{encouragementMessage}</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-500">{isEnglish ? 'Tap “Listen to task” on any card and I’ll read it for you.' : 'Toque em “Ouvir tarefa” em qualquer cartão e a Lumi vai ler para você.'}</p>
           </div>
-          <Volume2 className="ml-auto hidden sm:block h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => {
+              if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+                setFeedbackError(isEnglish
+                  ? 'Audio reading is not supported by this browser.'
+                  : 'A leitura em voz alta não está disponível neste navegador.');
+                return;
+              }
+              if (speakingMissionId === 'encouragement') {
+                stopMissionSpeech();
+                return;
+              }
+              window.speechSynthesis.cancel();
+              const utterance = new SpeechSynthesisUtterance(encouragementMessage);
+              utterance.lang = isEnglish ? 'en-US' : 'pt-BR';
+              utterance.rate = 0.86;
+              utterance.pitch = 1.08;
+              utterance.onstart = () => setSpeakingMissionId('encouragement');
+              utterance.onend = () => setSpeakingMissionId(null);
+              utterance.onerror = () => setSpeakingMissionId(null);
+              window.speechSynthesis.speak(utterance);
+              setFeedbackError(null);
+            }}
+            aria-label={speakingMissionId === 'encouragement' ? (isEnglish ? 'Stop Lumi narration' : 'Parar fala da Lumi') : (isEnglish ? 'Listen to Lumi' : 'Ouvir a Lumi')}
+            className="inline-flex min-h-11 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
+          >
+            <Volume2 className="h-5 w-5" aria-hidden="true" />
+            {speakingMissionId === 'encouragement' ? (isEnglish ? 'Stop audio' : 'Parar áudio') : (isEnglish ? 'Listen to Lumi' : 'Ouvir a Lumi')}
+          </button>
         </section>
 
         {/* Feedback de celebração ou aviso */}
