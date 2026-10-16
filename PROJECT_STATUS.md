@@ -211,4 +211,4 @@
 - **Nenhuma integração PostgreSQL foi ligada ao runtime.** O store atual continua sendo JSON local; o esquema SQL é apenas uma base de arquitetura e não corresponde integralmente ao modelo atual. Não foi escolhido provedor nem fornecidas credenciais, portanto não foi feita migração de dados.
 - Não houve execução de testes, lint, build ou integração SQL nesta rodada; GitHub Actions não foi acionado por falta de créditos.
 
-- Login: após autenticação válida, o limitador por IP também limpa as falhas anteriores. Isso evita que uma sequência de falhas seguida de login legítimo deixe uma rede compartilhada temporariamente bloqueada; a alteração ainda aguarda execução dos testes.
+- Login: foi mantida a separação entre limite por conta/IP e limite global por IP. Não limpar o limitador compartilhado após login válido evita que autenticações válidas sejam usadas para contornar a proteção contra força bruta; testes recentes ainda precisam ser executados.
