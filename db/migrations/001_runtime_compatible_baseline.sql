@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS families (
   CONSTRAINT families_email_unique UNIQUE (email),
   CONSTRAINT families_id_email_unique UNIQUE (id, email)
 );
+CREATE UNIQUE INDEX IF NOT EXISTS families_email_lower_unique ON families (LOWER(email));
 
 CREATE TABLE IF NOT EXISTS child_profiles (
   id TEXT PRIMARY KEY,
