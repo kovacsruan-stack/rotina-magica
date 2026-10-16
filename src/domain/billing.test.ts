@@ -64,6 +64,14 @@ test('known Stripe subscription ownership takes precedence over event metadata',
 });
 
 
+test('checkout blocks duplicate subscriptions while a Stripe subscription ID remains attached', () => {
+  assert.equal(getCheckoutSubscriptionBlockReason('active', 'sub_123'), 'active');
+  assert.equal(getCheckoutSubscriptionBlockReason('past_due', 'sub_123'), 'past_due');
+  assert.equal(getCheckoutSubscriptionBlockReason('inactive', 'sub_pending'), 'pending');
+  assert.equal(getCheckoutSubscriptionBlockReason('inactive', undefined), undefined);
+  assert.equal(getCheckoutSubscriptionBlockReason(undefined, '  '), undefined);
+});
+
 test('family deletion billing guard requires a known subscription for active billing', () => {
   assert.deepEqual(checkFamilyDeletionBillingState('active', undefined), {
     allowed: false,
