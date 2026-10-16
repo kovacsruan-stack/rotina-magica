@@ -35,6 +35,13 @@ test('verifySecret suporta formato legado com upgrade para formato moderno com s
   assert.equal(needsSecretRehash(modernHash), false, 'Novo hash scrypt com salt aleatório não precisa de rehash');
 });
 
+test('verifySecret rejeita com segurança segredos legados com comprimentos UTF-8 diferentes', () => {
+  // Duas strings com o mesmo número de caracteres podem ter tamanhos em bytes diferentes.
+  assert.doesNotThrow(() => verifySecret('éé', 'ab'));
+  assert.equal(verifySecret('éé', 'ab'), false);
+  assert.equal(verifySecret('senha', 'senha'), true);
+});
+
 test('PIN parental é validado corretamente com hash e rejeita PIN errado', () => {
   const pin = '4829';
   const pinHash = hashSecretSecure(pin);
