@@ -1696,6 +1696,63 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
   }
 });
 
+app.post('/api/billing/portal-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+  if (!isStripeSecretAllowedForEnvironment(secretKey)) {
+    res.status(503).json({ configured: false, error: 'O gerenciamento da assinatura não está configurado para este ambiente.' });
+    return;
+  }
+
+  const family = dbStore.read((db) => db.families.find((item) => item.id === req.familyId));
+  if (!family) {
+    res.status(404).json({ configured: true, error: 'Conta familiar não encontrada.' });
+    return;
+  }
+  if (!family.stripeCustomerId) {
+    res.status(409).json({ configured: true, error: 'Não encontramos uma assinatura vinculada a esta conta. Entre em contato com o suporte.' });
+    return;
+  }
+
+  const configuredAppUrl = process.env.APP_URL?.trim();
+  let appUrl: URL;
+  try {
+    appUrl = new URL(configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000'));
+    if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+    if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') throw new Error('HTTPS required');
+  } catch {
+    res.status(500).json({ configured: false, error: 'APP_URL precisa ser uma URL HTTPS válida em produção.' });
+    return;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      customer: family.stripeCustomerId,
+      return_url: new URL('/?billing=portal-return', appUrl).toString()
+    });
+    const stripeResponse = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
+      method: 'POST',
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        'Content-Type': 'application/x-www-form-urlencoded'
+      },
+      body: params.toString()
+    });
+    const stripePayload = await stripeResponse.json().catch(() => null) as {
+      url?: string;
+      error?: { message?: string };
+    } | null;
+
+    if (!stripeResponse.ok || !stripePayload?.url) {
+      res.status(502).json({ configured: true, error: 'Não foi possível abrir o portal de assinatura do Stripe.' });
+      return;
+    }
+    res.json({ configured: true, portalUrl: stripePayload.url });
+  } catch {
+    res.status(502).json({ configured: false, error: 'O portal de assinatura está temporariamente indisponível.' });
+  }
+});
+
 // Confirma o retorno do Checkout consultando diretamente o Stripe; nunca confia apenas na query string.
 app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { sessionId } = req.body as { sessionId?: string };
@@ -1851,6 +1908,8 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
           if (family) {
             family.planTier = 'premium';
             family.stripeSubscriptionStatus = 'active';
+            if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+            if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
           }
         }
       }
@@ -1862,6 +1921,8 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         const status = typeof object.status === 'string' ? object.status : 'inactive';
         const family = db.families.find((item) => item.id === metadataFamilyId);
         if (family) {
+          if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+          if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
           if (status === 'active' || status === 'trialing') {
             family.planTier = 'premium';
             family.stripeSubscriptionStatus = 'active';
