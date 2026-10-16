@@ -725,7 +725,7 @@ export const KidView: React.FC<KidViewProps> = ({
                           {isRedeeming
                             ? '...'
                             : isLimitReached
-                              ? (lang === 'en-US' ? 'Sold out' : 'Esgotado')
+                              ? t('rewardSoldOut')
                               : canAfford
                                 ? t('redeemReward')
                                 : `${t('missingStars')} ${reward.costStars - starBalance} ${t('stars')}`}
