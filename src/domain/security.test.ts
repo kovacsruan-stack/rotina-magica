@@ -17,6 +17,7 @@ test('validatePasswordStrength enforces minimum 8 chars and number or symbol', (
   assert.equal(validatePasswordStrength('alllettersonly').valid, false);
   assert.equal(validatePasswordStrength('Rotina123!').valid, true);
   assert.equal(validatePasswordStrength('MinhaSenha8').valid, true);
+  assert.equal(validatePasswordStrength('A1!' + 'x'.repeat(1024)).valid, false);
 });
 
 test('hashSecretSecure uses scrypt with random salt and matches with verifySecret', () => {
@@ -31,6 +32,7 @@ test('hashSecretSecure uses scrypt with random salt and matches with verifySecre
 
   assert.equal(verifySecret(password, hash1), true);
   assert.equal(verifySecret('wrong-password', hash1), false);
+  assert.equal(verifySecret('x'.repeat(1025), hash1), false);
 });
 
 test('verifySecret supports legacy hashes and flags them for rehash', () => {
@@ -61,6 +63,7 @@ test('buildRateLimitKeys builds isolated keys for composite and ip level', () =>
   const keys = buildRateLimitKeys('192.168.1.1', 'Teste@Exemplo.com');
   assert.equal(keys.compositeKey, 'ip_acc:192.168.1.1:teste@exemplo.com');
   assert.equal(keys.ipKey, 'ip:192.168.1.1');
+  assert.equal(buildRateLimitKeys('a'.repeat(100), 'e'.repeat(1000)).compositeKey.length, 64 + 254 + 7);
 });
 
 test('RateLimiter locks after maxAttempts failures and resets on success', () => {
