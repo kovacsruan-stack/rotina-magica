@@ -116,7 +116,7 @@ export class RateLimiter {
 
   private pruneExpired(now: number): void {
     this.operationsSincePrune += 1;
-    if (this.operationsSincePrune < 100 && this.attempts.size < this.maxTrackedKeys) return;
+    if (this.operationsSincePrune < 100) return;
     this.operationsSincePrune = 0;
     for (const [key, entry] of this.attempts) {
       const lockExpired = !entry.lockedUntil || entry.lockedUntil <= now;
