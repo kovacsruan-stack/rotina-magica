@@ -1,0 +1,67 @@
+export type BillingCycle = 'monthly' | 'yearly';
+
+export function isBillingCycle(value: unknown): value is BillingCycle {
+  return value === 'monthly' || value === 'yearly';
+}
+
+/** Only sandbox API keys are allowed until the production release gates are approved. */
+export function isStripeTestSecret(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const secret = value.trim();
+  return secret.startsWith('sk_test_') || secret.startsWith('rk_test_');
+}
+
+export function isValidStripeIdempotencyKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{16,100}$/.test(value);
+}
+
+/** Namespaced deterministic key prevents duplicate Checkout Sessions on retries. */
+export function buildStripeCheckoutIdempotencyKey(
+  familyId: string,
+  cycle: BillingCycle,
+  requestKey: string
+): string {
+  if (!familyId.trim() || !isBillingCycle(cycle) || !isValidStripeIdempotencyKey(requestKey)) {
+    throw new Error('Invalid Stripe checkout idempotency input.');
+  }
+  return `rotina-magica-checkout-${familyId}-${cycle}-${requestKey}`;
+}
+
+/**
+ * Stripe return URLs must remain on the configured application origin. This
+ * prevents a misconfigured environment variable from turning Checkout into an
+ * open redirect. Production requires HTTPS; localhost HTTP is only for dev.
+ */
+export function isSafeStripeReturnUrl(
+  candidate: unknown,
+  appUrl: unknown,
+  nodeEnv: unknown
+): candidate is string {
+  if (typeof candidate !== 'string' || !candidate.trim() || typeof appUrl !== 'string' || !appUrl.trim()) {
+    return false;
+  }
+  try {
+    const base = new URL(appUrl);
+    const target = new URL(candidate);
+    const validProtocol = (url: URL) => url.protocol === 'https:' || url.protocol === 'http:';
+    if (!validProtocol(base) || !validProtocol(target)) return false;
+    if (base.username || base.password || base.search || base.hash) return false;
+    if (target.username || target.password || target.hash) return false;
+    if (target.origin !== base.origin) return false;
+    if (nodeEnv === 'production' && (base.protocol !== 'https:' || target.protocol !== 'https:')) return false;
+    if (base.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Stripe webhook delivery is at-least-once and can be out of order. */
+export function shouldApplyStripeEvent(lastAppliedCreated: unknown, incomingCreated: unknown): boolean {
+  return typeof lastAppliedCreated === 'number' &&
+    Number.isFinite(lastAppliedCreated) &&
+    typeof incomingCreated === 'number' &&
+    Number.isFinite(incomingCreated) &&
+    incomingCreated > 0 &&
+    incomingCreated >= lastAppliedCreated;
+}
