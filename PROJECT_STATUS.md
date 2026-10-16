@@ -252,14 +252,16 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 | Domínio | Peso | Implementação estimada | Contribuição |
 | :--- | ---: | ---: | ---: |
 | Regras de negócio e missões | 25% | 85% | 21,25 |
-| UX e telas | 15% | 72% | 10,80 |
-| Segurança e isolamento | 20% | 86% | 17,20 |
+| UX e telas | 15% | 73% | 10,95 |
+| Segurança e isolamento | 20% | 87% | 17,40 |
 | Pagamentos e assinaturas | 15% | 72% | 10,80 |
 | Persistência e migração | 10% | 55% | 5,50 |
-| Testes automatizados e E2E | 10% | 54% | 5,40 |
-| Observabilidade e operação | 5% | 36% | 1,80 |
-| **Implementação estimada** | **100%** | | **72,75% ≈ 73%** |
+| Testes automatizados e E2E | 10% | 55% | 5,50 |
+| Observabilidade e operação | 5% | 37% | 1,85 |
+| **Implementação estimada** | **100%** | | **73,25% ≈ 73%** |
 
 **Prontidão para lançamento: aproximadamente 40%, mantida.** A diferença para implementação é intencional: os incrementos ainda não passaram por execução de testes, CI com logs válidos, homologação Stripe, validação de migração/backup nem testes reais em navegador/dispositivo.
 
 - Exportação de dados: endpoint e interface agora reservam a exportação completa ao titular da família, mantendo a regra no servidor e evitando expor dados familiares completos por uma conta convidada.
+
+- Reforço de permissões: a exportação completa de dados está restrita ao titular tanto na API quanto na interface; o bloco de compartilhamento de acessos não mostra ações para responsáveis convidados. O percentual de implementação permanece arredondado em 73%; prontidão de lançamento permanece em 40% até validação executada.
