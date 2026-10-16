@@ -181,3 +181,11 @@ Estimativa de engenharia feita em 16/10/2026, baseada nos fluxos presentes no re
 6. Testes de navegador/mobile para calendário, relatórios, PWA e voz da Lumi.
 
 Não publicar cobrança real nem declarar conformidade de produção antes de resolver esses bloqueadores.
+
+
+## 8. Hardening adicional após a baseline de 16/10/2026
+
+- **Rate limiting com memória limitada:** a classe RateLimiter agora varre registros expirados periodicamente, limita o número de chaves e recusa novas chaves quando a capacidade está cheia, sem expulsar bloqueios existentes. Continua sendo local por processo; aplicações com múltiplas instâncias precisam de um limitador compartilhado.
+- **Cabeçalhos de país protegidos:** a escolha automática de moeda deixa de confiar em cabeçalhos de geolocalização por padrão. Para usar Cloudflare/Vercel, configurar TRUST_GEOIP_HEADERS=true e TRUST_PROXY_HOPS corretamente; a infraestrutura precisa remover valores falsificados pelo cliente e bloquear bypass da origem. Sem configuração confiável, o fallback é BRL.
+- **Testes adicionados:** capacidade máxima do rate limiter e comportamento de bloqueio quando a tabela de chaves está cheia.
+- **Validação ainda pendente:** estas alterações foram feitas remotamente via API do GitHub. Não foram executados testes, lint ou build localmente; a CI precisa produzir logs válidos antes de afirmar que estão aprovados.
