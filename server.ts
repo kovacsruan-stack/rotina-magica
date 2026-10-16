@@ -1081,7 +1081,7 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
         // Return failed verification as data so PIN lockout counters are committed.
         const pinError = verifyFamilyParentPin(family, currentPin.trim());
         if (pinError) return { ok: false as const, error: pinError };
-        if (!/^\\d{4}$/.test(newPin.trim())) {
+        if (!/^\d{4}$/.test(newPin.trim())) {
           return { ok: false as const, error: 'O novo PIN parental deve conter exatamente 4 dígitos numéricos.' };
         }
         family.parentPinHash = hashSecretSecure(newPin.trim());
