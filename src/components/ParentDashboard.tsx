@@ -860,7 +860,7 @@ export function ParentDashboard({
                           className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                         >
                           <div className="flex items-center gap-3">
-                            {child && <MascotAvatar avatarId={child.avatarId} size="sm" />}
+                            {child && <MascotAvatar avatarId={child.avatarId} size="sm" photoDataUrl={child.photoDataUrl} />}
                             <div>
                               <p className="text-sm font-bold text-slate-900">
                                 {mission ? mission.title : 'Missão'}
@@ -950,7 +950,7 @@ export function ParentDashboard({
                         className="border border-slate-200 rounded-2xl p-5 flex items-center justify-between gap-4"
                       >
                         <div className="flex items-center gap-4">
-                          <MascotAvatar avatarId={child.avatarId} size="lg" />
+                          <MascotAvatar avatarId={child.avatarId} size="lg" photoDataUrl={child.photoDataUrl} />
                           <div>
                             <h3 className="text-base font-bold text-slate-900">{child.name}</h3>
                             <p className="text-xs text-slate-500 tabular-nums mt-0.5">
