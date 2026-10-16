@@ -64,7 +64,7 @@ export function AuthAndLanding({
         }
       })
       .catch(() => {
-        // Keep locale-based defaults if the hosting platform does not provide country headers.
+        // Keep the safe Brazil pricing fallback when trusted country headers are unavailable.
       });
     return () => { active = false; };
   }, []);
