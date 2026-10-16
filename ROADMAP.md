@@ -19,6 +19,7 @@
 - [x] Executar `npm test`, `npm run lint` e `npm run build` via CI.
 - [x] Adicionar cobertura de regressão para valores não finitos no razão de estrelas e limites inválidos na sanitização de texto (execução da CI ainda pendente para os commits atuais).
 - [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
+- [x] Rejeitar recompensas fracionárias de missão e saldos acumulados não seguros no razão de estrelas (testes adicionados; execução pendente).
 - [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
 - [x] Manter workflow com testes, lint e build disponíveis para execução manual quando houver orçamento.
 - [x] Definir validação manual no workflow enquanto o orçamento de Actions estiver indisponível; não há execução automática em push/PR.
