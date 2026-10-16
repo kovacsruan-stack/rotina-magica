@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { isSafeStripeCheckoutUrl } from '../domain/billing';
 import {
   Check,
   Crown,
@@ -205,18 +206,11 @@ export function ParentDashboard({
         setBillingFeedback({ message: 'O servidor não retornou o link seguro de checkout. Tente novamente.' });
         return;
       }
-      let checkoutUrl: URL;
-      try {
-        checkoutUrl = new URL(result.url);
-      } catch {
-        setBillingFeedback({ message: 'O link de checkout retornado é inválido.' });
-        return;
-      }
-      if (checkoutUrl.protocol !== 'https:' || checkoutUrl.hostname !== 'checkout.stripe.com') {
+      if (!isSafeStripeCheckoutUrl(result.url)) {
         setBillingFeedback({ message: 'O link de checkout não pertence ao Stripe. Por segurança, não abrimos o endereço.' });
         return;
       }
-      window.location.assign(checkoutUrl.toString());
+      window.location.assign(result.url);
     } catch {
       setBillingFeedback({ message: 'Não foi possível iniciar o checkout. Verifique sua conexão e tente novamente.' });
     } finally {
