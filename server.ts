@@ -24,6 +24,7 @@ import {
   ThemeColor
 } from './src/domain/types.ts';
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
+import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
 import {
   calculateChildStarBalance,
   canActivateChildProfile,
@@ -106,35 +107,26 @@ app.use('/api', async (_req: Request, res: Response, next: NextFunction) => {
 
     // Reconcile overdue Premium access on demand so a single past_due webhook cannot extend access indefinitely.
     const now = Date.now();
-    const gracePeriodMs = 7 * 24 * 60 * 60 * 1000;
     const reconciliationNeeded = dbStore.read((db) =>
-      db.families.some((family) => {
-        if (family.stripeSubscriptionStatus !== 'past_due') return false;
-        const pastDueAt = family.stripePastDueSince
-          ? new Date(family.stripePastDueSince).getTime()
-          : Number.NaN;
-        return !Number.isFinite(pastDueAt) ||
-          (family.planTier === 'premium' && now - pastDueAt >= gracePeriodMs);
-      })
+      db.families.some((family) =>
+        family.stripeSubscriptionStatus === 'past_due' &&
+        reconcilePastDueEntitlement({
+          planTier: family.planTier,
+          stripePastDueSince: family.stripePastDueSince
+        }, now).changed
+      )
     );
 
     if (reconciliationNeeded) {
       await dbStore.transact((db) => {
         for (const family of db.families) {
           if (family.stripeSubscriptionStatus !== 'past_due') continue;
-          const parsedPastDueAt = family.stripePastDueSince
-            ? new Date(family.stripePastDueSince).getTime()
-            : Number.NaN;
-
-          if (!Number.isFinite(parsedPastDueAt)) {
-            // Legacy overdue subscriptions receive one clearly recorded grace window after this deployment.
-            family.stripePastDueSince = new Date(now).toISOString();
-          } else if (
-            family.planTier === 'premium' &&
-            now - parsedPastDueAt >= gracePeriodMs
-          ) {
-            family.planTier = 'free';
-          }
+          const entitlement = reconcilePastDueEntitlement({
+            planTier: family.planTier,
+            stripePastDueSince: family.stripePastDueSince
+          }, now);
+          family.planTier = entitlement.planTier;
+          family.stripePastDueSince = entitlement.stripePastDueSince;
         }
       });
     }
@@ -2367,14 +2359,12 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
             family.stripeSubscriptionStatus = 'active';
             family.stripePastDueSince = undefined;
           } else if (status === 'past_due') {
-            const now = Date.now();
-            const parsedPastDueAt = family.stripePastDueSince
-              ? new Date(family.stripePastDueSince).getTime()
-              : Number.NaN;
-            const pastDueAt = Number.isFinite(parsedPastDueAt) ? parsedPastDueAt : now;
-            family.stripePastDueSince = new Date(pastDueAt).toISOString();
-            // Keep access for a bounded 7-day recovery window, then downgrade until payment is restored.
-            family.planTier = now - pastDueAt < 7 * 24 * 60 * 60 * 1000 ? 'premium' : 'free';
+            const entitlement = reconcilePastDueEntitlement({
+              planTier: family.planTier,
+              stripePastDueSince: family.stripePastDueSince
+            });
+            family.planTier = entitlement.planTier;
+            family.stripePastDueSince = entitlement.stripePastDueSince;
             family.stripeSubscriptionStatus = 'past_due';
           } else {
             family.planTier = 'free';
