@@ -118,3 +118,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Ícones de recompensa agora são exibidos na loja infantil e na lista do responsável; nomes legados são mapeados com fallback seguro e cobertura unitária.
 - Testes de agenda incluem transições de horário de verão; ainda aguardam execução em ambiente com CI funcional.
 - Exportação LGPD inclui responsáveis ativos e desativados sem hashes de senha e adiciona `schemaVersion` para identificar o formato exportado.
+
+- Estimativa de implementação atualizada para aproximadamente 74% após reforços de UX, autorização e cobrança. Prontidão de lançamento continua em 40% porque nenhum teste/build está comprovadamente aprovado e a homologação real permanece pendente.
