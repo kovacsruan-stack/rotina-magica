@@ -273,3 +273,9 @@
 - Corrigida a seleção automática de idioma na tela de entrada: o país detectado pelo proxy continua controlando a moeda/preço, mas não sobrescreve o idioma do navegador. Isso evita, por exemplo, forçar inglês para pessoas em Portugal que usam o navegador em português.
 - Corrigido comentário desatualizado do endpoint `/api/region`: sem cabeçalhos geográficos confiáveis, o frontend e o checkout mantêm o fallback BRL.
 - A alteração foi revisada no código e registrada na branch; build e testes de interface ainda não foram executados.
+
+## Ambiente de desenvolvimento — 16/10/2026
+
+- Declarada em `package.json` a versão mínima de Node.js `>=20.19.0`, alinhada à necessidade de um runtime moderno para a stack Vite atual.
+- README atualizado para usar `npm ci`, reproduzindo as dependências do lockfile em vez de resolver versões novamente.
+- Checklist de produção agora exige validar a versão de Node e instalar a partir do lockfile. Essas alterações de configuração/documentação não substituem a execução de `npm ci`, testes, lint e build; ainda pendentes.
