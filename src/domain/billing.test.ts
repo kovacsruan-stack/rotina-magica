@@ -79,6 +79,7 @@ test('Stripe terminal subscription statuses are normalized before account deleti
   assert.equal(isStripeSubscriptionTerminalStatus('CANCELED'), true);
   assert.equal(isStripeSubscriptionTerminalStatus('incomplete_expired'), true);
   assert.equal(isStripeSubscriptionTerminalStatus('active'), false);
+  assert.equal(isStripeSubscriptionTerminalStatus('inactive'), false);
   assert.equal(isStripeSubscriptionTerminalStatus('incomplete'), false);
   assert.equal(isStripeSubscriptionTerminalStatus(undefined), false);
 });
