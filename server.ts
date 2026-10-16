@@ -1170,10 +1170,15 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
     }
 
     await dbStore.transact((db) => {
+      const targetChildId = authorizedChildId || 'all';
+      if (targetChildId !== 'all' && !db.children.some((child) => child.id === targetChildId && child.familyId === familyId)) {
+        throw new Error('Perfil infantil inválido para esta família.');
+      }
+
       const reward: Reward = {
         id: `rew-${crypto.randomUUID()}`,
         familyId,
-        authorizedChildId: authorizedChildId || 'all',
+        authorizedChildId: targetChildId,
         title: safeTitle,
         description: safeDescription,
         icon: icon || 'gift',
@@ -1220,16 +1225,19 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1) {
-          throw new Error('O custo em estrelas deve ser maior que zero.');
+        if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
+          throw new Error('O custo em estrelas deve ser entre 1 e 1000.');
         }
         reward.costStars = Math.round(cost);
       }
+      if (updates.authorizedChildId !== undefined) {
+        if (updates.authorizedChildId !== 'all' && !db.children.some((child) => child.id === updates.authorizedChildId && child.familyId === familyId)) {
+          throw new Error('Perfil infantil inválido para esta família.');
+        }
+        reward.authorizedChildId = updates.authorizedChildId;
+      }
       if (typeof updates.available === 'boolean') {
         reward.available = updates.available;
-      }
-      if (updates.authorizedChildId) {
-        reward.authorizedChildId = updates.authorizedChildId;
       }
     });
 
