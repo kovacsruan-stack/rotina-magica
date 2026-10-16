@@ -144,6 +144,7 @@ export interface Family {
   stripeSubscriptionStatus: 'active' | 'inactive' | 'past_due';
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
+  stripePastDueSince?: string;
   lgpdConsent?: LgpdConsent;
   createdAt: string;
 }
