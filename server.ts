@@ -169,6 +169,15 @@ app.use(
   })
 );
 
+// Express 4 may leave req.body undefined when a request has no JSON payload.
+// Normalize it once so route destructuring never throws before local error handling.
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    req.body = {};
+  }
+  next();
+});
+
 interface AuthenticatedRequest extends Request {
   familyId?: string;
   memberId?: string;
@@ -376,7 +385,7 @@ app.post('/api/tts', requireAuth, async (req: AuthenticatedRequest, res: Respons
     return;
   }
 
-  const requestBody = req.body as { text?: unknown; lang?: unknown };
+  const requestBody = (req.body || {}) as { text?: unknown; lang?: unknown };
   if (
     typeof requestBody.text !== 'string' ||
     requestBody.text.trim().length === 0 ||
@@ -762,10 +771,15 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.slice('Bearer '.length).trim();
-  await dbStore.transact((db) => {
-    db.sessions = db.sessions.filter((s) => s.token !== token);
-  });
-  res.json({ ok: true });
+  try {
+    await dbStore.transact((db) => {
+      db.sessions = db.sessions.filter((s) => s.token !== token);
+    });
+    res.json({ ok: true });
+  } catch {
+    // Do not leak database internals or leave an unhandled rejection in Express 4.
+    res.status(503).json({ error: 'Não foi possível encerrar a sessão agora. Tente novamente.' });
+  }
 });
 
 async function sendPasswordResetEmail(to: string, token: string): Promise<boolean> {
