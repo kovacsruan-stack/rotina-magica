@@ -37,6 +37,7 @@ import type {
 import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
 import { MISSION_TEMPLATES, REWARD_TEMPLATES, ROUTINE_PACKS } from '../domain/templates.ts';
 import { api } from '../api.ts';
+import { getRewardIcon } from '../domain/localization.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n } from '../i18n/index.ts';
 import {
@@ -1706,7 +1707,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xl">🎁</span>
+                    <span className="text-xl" aria-hidden="true">{getRewardIcon(reward.icon)}</span>
                     <span className="font-mono-numbers font-black text-amber-600 text-sm">
                       {reward.costStars} estrelas
                     </span>
