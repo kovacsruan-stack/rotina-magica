@@ -1265,6 +1265,11 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
     return;
   }
 
+  if (req.memberId && (body.familyName !== undefined || body.guardianName !== undefined || body.newPin !== undefined)) {
+    res.status(403).json({ error: 'Somente o titular da família pode alterar os dados e o PIN da família.' });
+    return;
+  }
+
   const safeFamilyName = sanitizeText(familyName, 100);
   const safeGuardianName = sanitizeText(guardianName, 100);
 
