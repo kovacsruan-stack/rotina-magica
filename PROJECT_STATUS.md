@@ -2,6 +2,11 @@
 
 **Atualização:** 16 de outubro de 2026
 
+## Atualização adicional — 16/10/2026
+
+- Login agora rejeita senha vazia, não textual ou acima de 256 caracteres antes de executar a verificação criptográfica, reduzindo trabalho de scrypt provocado por entradas excessivas. `verifySecret` aplica o mesmo limite defensivo quando chamado fora da rota de login.
+- Adicionado teste de regressão para rejeitar uma senha de 257 caracteres no verificador. Testes, lint e build continuam pendentes no HEAD atual; nenhuma validação foi presumida.
+
 ## Estado geral
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
