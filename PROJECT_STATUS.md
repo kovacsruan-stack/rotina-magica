@@ -226,3 +226,5 @@ Configuração antes de homologar recuperação de senha:
 - [ ] Rodar lint, testes e build depois de recuperar runner/logs.
 
 - A construção de links e validação de tokens de recuperação foram extraídas para um módulo de domínio reutilizável e receberam testes unitários. O script `npm test` inclui agora essa nova suíte; não afirmar aprovação até execução com logs.
+
+- Observabilidade mínima adicionada: endpoints públicos de liveness/readiness, identificador de requisição gerado no servidor e logs JSON sem query string nem corpos de requisição. Isso melhora diagnóstico, mas não substitui métricas/alertas e continua sem validação executada.
