@@ -308,3 +308,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - A validação do importador agora é uma unidade de domínio testável (`src/domain/migration-validation.ts`) e tem cobertura para identidades duplicadas, tenant inexistente e tokens/ledger inconsistentes; ainda sem execução confirmada.
 
 - Resiliência do cliente: `src/api.ts` trata navegadores que bloqueiam `localStorage`; a leitura de sessão falha fechada sem quebrar a tela inicial, o logout não trava e a falha de persistência de token informa o problema ao usuário. Ainda falta validar manualmente os cenários em Safari/iOS e navegação privada.
+
+- A consistência de versão PostgreSQL usa uma função pura testada em `src/domain/persistence.test.ts`; os testes estão incluídos no comando `npm test`, aguardando CI funcional.
