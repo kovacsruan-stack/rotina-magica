@@ -51,7 +51,7 @@ test('tokens de reset têm entropia e hash de armazenamento consistente', () => 
 });
 
 test('sanitizeText remove delimitadores HTML e caracteres de controle', () => {
-  const clean = sanitizeText('<script>alert("hack")</script> Missão${String.fromCharCode(0)} de Estudo! <img src="x"/>', 60);
+  const clean = sanitizeText('<script>alert("hack")</script> Missão' + String.fromCharCode(0) + ' de Estudo! <img src="x"/>', 60);
   assert.equal(clean.includes('<'), false);
   assert.equal(clean.includes('>'), false);
   assert.equal(clean.includes(String.fromCharCode(0)), false);
