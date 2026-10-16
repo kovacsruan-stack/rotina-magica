@@ -32,6 +32,7 @@
 ## Evidência de validação
 
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
+- A verificação de hashes scrypt agora rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; adicionados testes para hash excessivamente longo, caracteres inválidos e chave derivada truncada. A CI deste commit ainda precisa confirmar os testes.
 
 - GitHub Actions CI #64: sucesso no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4`; instalação, testes, tipagem e build finalizaram com sucesso.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
