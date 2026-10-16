@@ -75,3 +75,30 @@ export function resolveStripeSubscriptionFamilyId(
 ): string | undefined {
   return persistedFamilyId || metadataFamilyId;
 }
+
+
+export type FamilyDeletionBillingCheck =
+  | { allowed: true; requiresCancellation: boolean }
+  | { allowed: false; reason: string };
+
+/** Prevent deleting family data when a potentially paid subscription cannot be identified/cancelled. */
+export function checkFamilyDeletionBillingState(
+  status: string | undefined,
+  subscriptionId: string | undefined
+): FamilyDeletionBillingCheck {
+  const normalizedStatus = status?.trim().toLowerCase() || 'inactive';
+  const terminalStatuses = new Set(['canceled', 'cancelled', 'inactive', 'incomplete_expired']);
+  const potentiallyActive = normalizedStatus === 'active' || normalizedStatus === 'past_due';
+
+  if (potentiallyActive && !subscriptionId?.trim()) {
+    return {
+      allowed: false,
+      reason: 'Não foi possível identificar a assinatura vinculada a esta conta.'
+    };
+  }
+
+  return {
+    allowed: true,
+    requiresCancellation: Boolean(subscriptionId?.trim() && !terminalStatuses.has(normalizedStatus))
+  };
+}
