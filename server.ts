@@ -971,7 +971,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         description: safeDescription,
         category: validCategory,
         icon: icon || 'sparkles',
-        starsReward: Math.round(stars),
+        starsReward: stars,
         daysOfWeek,
         scheduledTime: scheduledTime ? scheduledTime.trim() : undefined,
         frequency: frequency || 'daily',
