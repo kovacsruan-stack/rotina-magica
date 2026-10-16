@@ -26,6 +26,7 @@
 - Recuperação por e-mail via Resend com timeout; sem configuração, o endpoint informa indisponibilidade. Token visível só pode ser habilitado em development com flag específica.
 - Checkout e webhook Stripe permanecem desativados até implementação real.
 - Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
+- Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
 - Workflow CI cobre testes de domínio/segurança, TypeScript e build.
 
