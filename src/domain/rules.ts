@@ -9,6 +9,93 @@ import type {
 } from './types.ts';
 import { PLAN_CONFIGS } from './types.ts';
 
+export interface MissionLocalContext {
+  dateKey: string;
+  dayOfWeek: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  minutesSinceMidnight: number;
+}
+
+/**
+ * Interprets a moment in the timezone used when the family configured a mission.
+ * Legacy missions without a timezone safely fall back to the runtime's local timezone.
+ */
+export function getMissionLocalContext(
+  mission: Pick<Mission, 'timeZone'>,
+  at: Date = new Date()
+): MissionLocalContext {
+  const formatWithTimeZone = (timeZone: string): MissionLocalContext => {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(at);
+    const getPart = (type: Intl.DateTimeFormatPartTypes): string =>
+      parts.find((part) => part.type === type)?.value ?? '';
+    const year = Number(getPart('year'));
+    const month = Number(getPart('month'));
+    const day = Number(getPart('day'));
+    const hour = Number(getPart('hour'));
+    const minute = Number(getPart('minute'));
+
+    if (![year, month, day, hour, minute].every(Number.isFinite)) {
+      throw new Error('Não foi possível calcular o horário local da missão.');
+    }
+
+    return {
+      dateKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      dayOfWeek: new Date(Date.UTC(year, month - 1, day)).getUTCDay() as MissionLocalContext['dayOfWeek'],
+      minutesSinceMidnight: hour * 60 + minute
+    };
+  };
+
+  if (mission.timeZone) {
+    try {
+      return formatWithTimeZone(mission.timeZone);
+    } catch {
+      // Invalid/missing legacy timezone: use the local time as a resilient fallback.
+    }
+  }
+
+  const year = at.getFullYear();
+  const month = at.getMonth() + 1;
+  const day = at.getDate();
+
+  return {
+    dateKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+    dayOfWeek: at.getDay() as MissionLocalContext['dayOfWeek'],
+    minutesSinceMidnight: at.getHours() * 60 + at.getMinutes()
+  };
+}
+
+/** Returns true when the mission is configured for the current local day. */
+export function isMissionScheduledForToday(mission: Mission, at: Date = new Date()): boolean {
+  return Array.isArray(mission.daysOfWeek) &&
+    mission.daysOfWeek.includes(getMissionLocalContext(mission, at).dayOfWeek);
+}
+
+/**
+ * Missions without a specific time are available all day.
+ * Timed missions unlock at the scheduled minute and remain available for the rest of that day.
+ */
+export function isMissionUnlockedAt(mission: Mission, at: Date = new Date()): boolean {
+  if (!mission.scheduledTime) return true;
+
+  const match = /^(?:([01]\\d|2[0-3])):([0-5]\\d)$/.exec(mission.scheduledTime);
+  if (!match) return false;
+
+  const scheduledMinutes = Number(match[1]) * 60 + Number(match[2]);
+  return getMissionLocalContext(mission, at).minutesSinceMidnight >= scheduledMinutes;
+}
+
+/** Date key in the timezone associated with the mission. */
+export function getMissionDateKey(mission: Mission, at: Date = new Date()): string {
+  return getMissionLocalContext(mission, at).dateKey;
+}
+
 export function calculateChildStarBalance(
   transactions: StarTransaction[],
   childId: string,
