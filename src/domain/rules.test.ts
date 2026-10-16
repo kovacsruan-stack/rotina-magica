@@ -257,6 +257,26 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
     currentBalance: 35
   });
   assert.equal(pass.allowed, true);
+
+  // A limited reward stops accepting requests at its cap.
+  const cappedReward = { ...reward, redemptionLimit: 2, redemptionsCount: 2 };
+  const capped = validateRewardRedemptionRequest({
+    reward: cappedReward,
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(capped.allowed, false);
+  assert.match(capped.reason || '', /limite de resgates/i);
+
+  // Ownership checks must reject a child or reward from another family.
+  const crossFamily = validateRewardRedemptionRequest({
+    reward,
+    child: { ...child, familyId: 'other-family' },
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(crossFamily.allowed, false);
 });
 
 test('evaluateRedemptionTransition handles state transitions and star refunds', () => {
