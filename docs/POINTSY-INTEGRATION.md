@@ -124,3 +124,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Exclusão de conta agora tem ação explícita na área de privacidade, disponível apenas ao titular, com reautenticação por senha, confirmação exata do nome familiar e limite de tentativas no servidor. A sessão local só é removida após resposta de sucesso; a homologação com Stripe continua obrigatória.
 
 - A regra de exclusão não presume que `inactive` significa assinatura terminal quando um ID Stripe ainda está associado; nesse caso, exige cancelamento confirmado antes de remover dados. Cobertura unitária adicionada, execução pendente.
+
+- Persistência PostgreSQL: o snapshot em memória acompanha a versão monotônica da linha `rotina_magica_state`. Respostas de refresh que chegam atrasadas não substituem um snapshot mais novo, inclusive quando uma transação concorrente conclui durante a leitura. A mudança reduz regressões de leitura em concorrência, mas não remove a contenção do modelo JSONB singleton nem substitui testes multi-instância.
