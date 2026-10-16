@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { dbStore } from './server/store.ts';
-import { getCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId } from './src/domain/region-pricing.ts';
+import { getCountryFromRequestHeaders, getTrustedCountryFromRequestHeaders, getRegionalPricing, getRegionalStripePriceId } from './src/domain/region-pricing.ts';
 import {
   AvatarId,
   ChildProfile,
@@ -58,9 +58,10 @@ const app = express();
 
 // Use only trusted hosting-proxy country headers; never infer country from a raw IP client-side.
 app.get('/api/region', (req: Request, res: Response) => {
-  const country = getCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
+  const country = getTrustedCountryFromRequestHeaders(req.headers as Record<string, string | string[] | undefined>);
   res.setHeader('Cache-Control', 'private, no-store');
-  res.json({ country, pricing: getRegionalPricing(country) });
+  // Null tells the browser to retain its locale-based fallback when the host has no geo headers.
+  res.json({ country, pricing: country ? getRegionalPricing(country) : null });
 });
 
 // Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
