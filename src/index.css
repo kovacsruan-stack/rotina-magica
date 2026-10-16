@@ -312,29 +312,28 @@
   }
 
   .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
     gap: .5rem;
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: visible;
     padding: .85rem 0 .35rem;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-    -webkit-overflow-scrolling: touch;
   }
 
   .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button {
-    flex: 0 0 auto;
-    width: max-content;
-    max-width: 90vw;
-    min-height: 44px;
-    white-space: nowrap;
+    min-width: 0;
+    width: 100%;
+    min-height: 48px;
+    white-space: normal;
+    justify-content: flex-start;
     gap: .65rem;
     padding: .75rem .9rem;
+    text-align: left;
   }
 
   .min-h-screen > header + div > aside nav[aria-label="Menu Lateral"] button > span:first-child {
-    white-space: nowrap;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .min-h-screen > header + div > main {
