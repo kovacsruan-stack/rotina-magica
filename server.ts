@@ -198,6 +198,39 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
   });
 }
 
+function verifyFamilyParentPin(
+  family: import('./src/domain/types.ts').Family,
+  cleanPin: string,
+  now = Date.now()
+): string | null {
+  if (family.parentPinLockedUntil && new Date(family.parentPinLockedUntil).getTime() > now) {
+    const remainingSeconds = Math.ceil(
+      (new Date(family.parentPinLockedUntil).getTime() - now) / 1000
+    );
+    return `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`;
+  }
+
+  if (!verifySecret(cleanPin, family.parentPinHash)) {
+    const attempts = (family.parentPinAttempts || 0) + 1;
+    family.parentPinAttempts = attempts;
+
+    if (attempts >= 5) {
+      family.parentPinLockedUntil = new Date(now + 60_000).toISOString();
+      family.parentPinAttempts = 0;
+      return 'PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.';
+    }
+
+    return `PIN incorreto. Tentativa ${attempts} de 5.`;
+  }
+
+  family.parentPinAttempts = 0;
+  family.parentPinLockedUntil = undefined;
+  if (needsSecretRehash(family.parentPinHash)) {
+    family.parentPinHash = hashSecretSecure(cleanPin);
+  }
+  return null;
+}
+
 function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -724,49 +757,22 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   try {
-    await dbStore.transact((db) => {
-      const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+    const result = await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === familyId);
+      if (!family) return { ok: false as const, error: 'Família não encontrada.' };
 
-      const now = Date.now();
-      if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
-        const remainingSeconds = Math.ceil(
-          (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
-        );
-        throw new Error(
-          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
-        );
-      }
-
-      const isMatch = verifySecret(cleanPin, fam.parentPinHash);
-
-      if (!isMatch) {
-        const attempts = (fam.parentPinAttempts || 0) + 1;
-        fam.parentPinAttempts = attempts;
-
-        if (attempts >= 5) {
-          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
-          fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
-          fam.parentPinAttempts = 0;
-          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
-        }
-
-        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
-      }
-
-      // Sucesso: reseta contador de tentativas
-      fam.parentPinAttempts = 0;
-      fam.parentPinLockedUntil = undefined;
-
-      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
-      if (needsSecretRehash(fam.parentPinHash)) {
-        fam.parentPinHash = hashSecretSecure(cleanPin);
-      }
+      // Return the failure as data so lockout counters are committed instead of rolled back.
+      const error = verifyFamilyParentPin(family, cleanPin);
+      return error ? { ok: false as const, error } : { ok: true as const };
     });
 
+    if (!result.ok) {
+      res.status(403).json({ error: result.error });
+      return;
+    }
     res.json({ ok: true });
-  } catch (err) {
-    res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
+  } catch {
+    res.status(403).json({ error: 'Acesso parental negado.' });
   }
 });
 
