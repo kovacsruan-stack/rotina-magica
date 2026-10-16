@@ -133,6 +133,7 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       family: safeFamily,
       planConfig,
       stripeConfigured: isStripeConfigured(),
+      billingPortalAvailable: Boolean(family.stripeCustomerId),
       children: db.children.filter((c) => c.familyId === familyId),
       missions: db.missions.filter((m) => m.familyId === familyId),
       completions: db.completions.filter((c) => c.familyId === familyId),
