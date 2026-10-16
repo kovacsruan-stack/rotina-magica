@@ -79,3 +79,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - A rota de fallback da SPA foi ajustada para a sintaxe de wildcard do Express 4, que é a versão declarada nas dependências.
 
 - Expurgados tokens de recuperação consumidos/expirados ao iniciar novas solicitações para evitar crescimento histórico da coleção. Ao concluir redefinição, a interface remove o token da memória local e volta ao modo de login.
+
+- Extraída a validação de token e a construção do link para `src/domain/password-reset.ts`, com testes independentes para formato, HTTPS em produção e uso do fragmento. A suíte passou a incluir `src/domain/password-reset.test.ts`; o resultado da execução permanece pendente.
