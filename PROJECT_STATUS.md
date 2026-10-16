@@ -240,3 +240,10 @@
 
 - CI: workflow alterado para execução manual via `workflow_dispatch`, sem disparos automáticos em push/PR, para preservar o orçamento de GitHub Actions. Testes, lint e build permanecem definidos, mas não foram executados.
 - Rate limiter: ao atingir a capacidade de chaves, novas chaves falham fechadas em vez de expulsar entradas e apagar bloqueios ativos; foi adicionada cobertura de regressão para esse cenário. Ainda requer execução da suíte.
+
+
+## Validação regional e evidência de CI — 16/10/2026
+
+- O resolvedor de Price ID regional agora rejeita ciclos de cobrança inesperados em runtime, em vez de interpretar qualquer valor diferente de `yearly` como mensal. Foi adicionado teste de regressão para ciclo inválido.
+- Os testes de preço regional agora deixam explícito que a política aplica EUR aos países europeus atualmente suportados, incluindo Reino Unido e Suíça; isso documenta a política comercial atual, não uma afirmação de que esses países usam o euro como moeda oficial.
+- Corrigidas referências contraditórias neste status e no checklist de produção: CI é exclusivamente manual no momento e nenhum commit recente deve ser tratado como validado sem uma execução registrada. O teste de regressão, lint e build não foram executados nesta alteração.
