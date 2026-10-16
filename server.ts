@@ -1394,6 +1394,8 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
       });
       return;
     }
+    // Count every deletion attempt, including correct credentials when the provider is unavailable.
+    accountDeletionLimiter.recordFailure(familyId);
 
     const { password, confirmation } = req.body as { password?: string; confirmation?: string };
     if (
@@ -1403,11 +1405,9 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
       confirmation.trim() !== family.familyName ||
       !verifySecret(password, family.passwordHash)
     ) {
-      accountDeletionLimiter.recordFailure(familyId);
       res.status(400).json({ error: 'Confirme a senha atual e informe o nome exato da família para excluir a conta.' });
       return;
     }
-    accountDeletionLimiter.recordSuccess(familyId);
 
     const billingCheck = checkFamilyDeletionBillingState(
       family.stripeSubscriptionStatus,
