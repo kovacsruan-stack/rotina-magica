@@ -261,9 +261,9 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
 app.post('/api/auth/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body as Record<string, string>;
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!cleanEmail || !password) {
+    if (!isValidEmailAddress(cleanEmail) || !password) {
       res.status(400).json({ error: 'Preencha seu e-mail e senha para entrar.' });
       return;
     }
@@ -406,13 +406,13 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     }
 
     const { email } = req.body as { email?: string };
-    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     const genericResponse = {
       ok: true,
       message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram enviadas.'
     };
 
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    if (!isValidEmailAddress(cleanEmail)) {
       res.json(genericResponse);
       return;
     }
