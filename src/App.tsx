@@ -234,6 +234,7 @@ export function App() {
         onRequestPasswordReset={handleRequestPasswordReset}
         onResetPassword={handleResetPassword}
         onEnterDemoFamily={handleEnterDemoFamily}
+        demoEnabled={import.meta.env.DEV}
       />
     );
   }
