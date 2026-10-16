@@ -9,7 +9,10 @@ export function hashSecretSecure(secret: string): string {
 
 /** Verifica hashes modernos e formatos legados durante a migração de credenciais. */
 export function verifySecret(secret: string, storedHash: string): boolean {
-  if (typeof secret !== 'string' || typeof storedHash !== 'string' || !storedHash || !secret) return false;
+  // The application password policy caps credentials at 256 characters. Enforce
+  // the same bound here so non-route callers cannot trigger expensive scrypt work
+  // with an oversized input.
+  if (typeof secret !== 'string' || secret.length > 256 || typeof storedHash !== 'string' || !storedHash || !secret) return false;
 
   if (storedHash.startsWith('scrypt$')) {
     const parts = storedHash.split('$');
