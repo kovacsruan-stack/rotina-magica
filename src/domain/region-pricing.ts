@@ -59,11 +59,11 @@ export function getRegionalStripePriceId(
   const region = currency === 'BRL' ? 'BR' : currency;
   const regionalKey = `STRIPE_PRICE_${region}_${cycle === 'yearly' ? 'YEARLY' : 'MONTHLY'}_ID`;
   const configured = env[regionalKey]?.trim();
-  if (configured?.startsWith('price_')) return configured;
+  if (configured && /^price_[A-Za-z0-9]+$/.test(configured)) return configured;
   if (currency === 'BRL') {
     const legacyKey = cycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID';
     const legacy = env[legacyKey]?.trim();
-    if (legacy?.startsWith('price_')) return legacy;
+    if (legacy && /^price_[A-Za-z0-9]+$/.test(legacy)) return legacy;
   }
   return undefined;
 }
