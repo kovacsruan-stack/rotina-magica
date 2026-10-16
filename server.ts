@@ -21,6 +21,7 @@ import {
   SupportedCurrency,
   ThemeColor
 } from './src/domain/types.ts';
+import { MISSION_TEMPLATES } from './src/domain/templates.ts';
 import {
   calculateChildStarBalance,
   canActivateChildProfile,
@@ -963,6 +964,131 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao criar missão.' });
+  }
+});
+
+app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const body = req.body as {
+      templateIds?: unknown;
+      childId?: unknown;
+      timeZone?: unknown;
+    };
+    const templateIds = body.templateIds;
+    const childId = typeof body.childId === 'string' ? body.childId : 'all';
+    const timeZone = typeof body.timeZone === 'string' && body.timeZone.trim()
+      ? body.timeZone.trim()
+      : 'America/Sao_Paulo';
+
+    if (
+      !Array.isArray(templateIds) ||
+      templateIds.length < 1 ||
+      templateIds.length > 20 ||
+      !templateIds.every((id): id is string => typeof id === 'string')
+    ) {
+      res.status(400).json({ error: 'Selecione entre 1 e 20 modelos de missão válidos.' });
+      return;
+    }
+
+    const uniqueTemplateIds = [...new Set(templateIds)];
+    if (uniqueTemplateIds.length !== templateIds.length) {
+      res.status(400).json({ error: 'O pacote contém modelos duplicados.' });
+      return;
+    }
+
+    const templates = uniqueTemplateIds.map((id) => MISSION_TEMPLATES.find((item) => item.id === id));
+    if (templates.some((item) => !item)) {
+      res.status(400).json({ error: 'Um ou mais modelos de missão não são válidos.' });
+      return;
+    }
+
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+    } catch {
+      res.status(400).json({ error: 'Fuso horário inválido.' });
+      return;
+    }
+
+    await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === familyId);
+      if (!family) throw new Error('Família não encontrada.');
+      if (family.planTier !== 'premium') {
+        throw new Error('A instalação de rotinas completas está disponível no Família Premium.');
+      }
+
+      if (childId !== 'all') {
+        const ownsChild = db.children.some(
+          (child) => child.id === childId && child.familyId === familyId && child.status === 'active'
+        );
+        if (!ownsChild) throw new Error('Perfil infantil inválido para esta família.');
+      }
+
+      const createdMissions: Mission[] = [];
+      let skippedCount = 0;
+
+      for (const template of templates as NonNullable<(typeof templates)[number]>[]) {
+        const normalizedTitle = template.title.trim().toLocaleLowerCase('pt-BR');
+        const alreadyExists = db.missions.some((mission) =>
+          mission.familyId === familyId &&
+          mission.status === 'active' &&
+          mission.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle &&
+          (mission.childId === childId || mission.childId === 'all')
+        );
+
+        if (alreadyExists) {
+          skippedCount += 1;
+          continue;
+        }
+
+        createdMissions.push({
+          id: `mis-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId,
+          title: template.title,
+          description: template.description,
+          category: template.category,
+          icon: template.icon,
+          starsReward: template.starsReward,
+          daysOfWeek: [...template.daysOfWeek],
+          scheduledTime: template.scheduledTime,
+          timeZone,
+          frequency: 'daily',
+          requiresApproval: template.requiresApproval,
+          status: 'active',
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      const activeMissionCount = db.missions.filter(
+        (mission) => mission.familyId === familyId && mission.status === 'active'
+      ).length;
+      if (activeMissionCount + createdMissions.length > PLAN_CONFIGS.premium.maxActiveMissions) {
+        throw new Error(
+          `Essa rotina precisa de ${createdMissions.length} vagas, mas o plano permite no máximo ${PLAN_CONFIGS.premium.maxActiveMissions} missões ativas.`
+        );
+      }
+
+      db.missions.push(...createdMissions);
+      (req as AuthenticatedRequest & { routineInstallResult?: { createdCount: number; skippedCount: number; createdTitles: string[] } }).routineInstallResult = {
+        createdCount: createdMissions.length,
+        skippedCount,
+        createdTitles: createdMissions.map((mission) => mission.title)
+      };
+    });
+
+    const installationResult = (req as AuthenticatedRequest & {
+      routineInstallResult?: { createdCount: number; skippedCount: number; createdTitles: string[] }
+    }).routineInstallResult;
+
+    res.status(200).json({
+      snapshot: buildFamilySnapshot(familyId),
+      createdCount: installationResult?.createdCount ?? 0,
+      skippedCount: installationResult?.skippedCount ?? 0,
+      createdTitles: installationResult?.createdTitles ?? []
+    });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Não foi possível instalar a rotina.' });
   }
 });
 
