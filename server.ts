@@ -127,6 +127,7 @@ const ipRateLimiter = new RateLimiter(25, 60_000, 120_000, 10_000);
 const registrationRateLimiter = new RateLimiter(5, 15 * 60_000, 15 * 60_000, 10_000);
 const passwordResetRequestLimiter = new RateLimiter(3, 15 * 60_000, 15 * 60_000, 10_000);
 const passwordResetConfirmLimiter = new RateLimiter(10, 15 * 60_000, 15 * 60_000, 10_000);
+const accountDeletionLimiter = new RateLimiter(3, 15 * 60_000, 15 * 60_000, 10_000);
 
 const TTS_WINDOW_MS = 60_000;
 const TTS_MAX_REQUESTS_PER_FAMILY = 20;
@@ -1385,6 +1386,28 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
       res.status(404).json({ error: 'Conta familiar não encontrada.' });
       return;
     }
+
+    const deletionRateCheck = accountDeletionLimiter.check(familyId);
+    if (!deletionRateCheck.allowed) {
+      res.status(429).json({
+        error: `Muitas tentativas de exclusão. Aguarde ${deletionRateCheck.retryAfterSeconds} segundo(s) antes de tentar novamente.`
+      });
+      return;
+    }
+
+    const { password, confirmation } = req.body as { password?: string; confirmation?: string };
+    if (
+      typeof password !== 'string' ||
+      !password ||
+      typeof confirmation !== 'string' ||
+      confirmation.trim() !== family.familyName ||
+      !verifySecret(password, family.passwordHash)
+    ) {
+      accountDeletionLimiter.recordFailure(familyId);
+      res.status(400).json({ error: 'Confirme a senha atual e informe o nome exato da família para excluir a conta.' });
+      return;
+    }
+    accountDeletionLimiter.recordSuccess(familyId);
 
     const billingCheck = checkFamilyDeletionBillingState(
       family.stripeSubscriptionStatus,
