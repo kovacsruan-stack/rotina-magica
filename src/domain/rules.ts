@@ -344,3 +344,46 @@ export function formatCurrencyPrice(amount: number, currency: SupportedCurrency 
       return `R$ ${amount.toFixed(2).replace('.', ',')}`;
   }
 }
+
+
+export type RedemptionLimitValidation =
+  | { valid: true; redemptionLimit?: number }
+  | { valid: false; reason: string };
+
+/**
+ * A redemption limit is optional (unlimited when omitted/zero/null).
+ * Lowering the limit below redemptions already recorded would corrupt its meaning.
+ */
+export function validateRewardRedemptionLimit(
+  value: unknown,
+  redemptionsCount: number
+): RedemptionLimitValidation {
+  if (value === undefined || value === null || value === 0) {
+    return { valid: true, redemptionLimit: undefined };
+  }
+
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 1000
+  ) {
+    return {
+      valid: false,
+      reason: 'O limite de resgates deve ser um número inteiro entre 1 e 1000, ou zero para remover o limite.'
+    };
+  }
+
+  if (!Number.isInteger(redemptionsCount) || redemptionsCount < 0) {
+    return { valid: false, reason: 'A quantidade de resgates existente está inválida.' };
+  }
+
+  if (value < redemptionsCount) {
+    return {
+      valid: false,
+      reason: 'O limite não pode ser inferior à quantidade de resgates já realizados.'
+    };
+  }
+
+  return { valid: true, redemptionLimit: value };
+}
