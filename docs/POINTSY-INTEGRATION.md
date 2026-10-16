@@ -138,3 +138,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - A regra monotônica de versão do snapshot foi extraída para `src/domain/persistence.ts` e coberta por teste unitário; refreshes e commits usam a mesma regra.
 
 - A preferência de idioma também é resiliente a falhas de `localStorage`: o app continua com o idioma do navegador e mantém a mudança em memória mesmo quando não pode persistir a escolha. A detecção regional opcional não falha se a leitura de storage estiver bloqueada.
+
+- O token da sessão tem fallback apenas em memória para a aba já autenticada se o acesso ao armazenamento falhar depois do login. Se o token recém-emitido não puder ser persistido, a aplicação tenta revogar a sessão no servidor e limpa o fallback; não se promete persistência após recarregar o navegador.
