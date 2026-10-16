@@ -267,10 +267,29 @@ export const api = {
   },
 
   // Billing
-  async getCheckoutSession(cycle: 'monthly' | 'yearly'): Promise<any> {
+  async getCheckoutSession(cycle: 'monthly' | 'yearly'): Promise<{
+    configured: boolean;
+    checkoutUrl?: string;
+    sessionId?: string;
+    cycle?: 'monthly' | 'yearly';
+    currency?: 'BRL' | 'USD' | 'EUR';
+    error?: string;
+    missingEnvVars?: string[];
+  }> {
     return request('/api/billing/checkout-session', {
       method: 'POST',
       body: JSON.stringify({ cycle })
+    });
+  },
+
+  async confirmCheckoutSession(sessionId: string): Promise<{
+    confirmed: boolean;
+    snapshot?: FamilySnapshot | null;
+    error?: string;
+  }> {
+    return request('/api/billing/checkout-session/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ sessionId })
     });
   }
 };
