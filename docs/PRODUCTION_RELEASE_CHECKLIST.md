@@ -12,7 +12,7 @@ This checklist is deliberately conservative. A green build is necessary, but it 
 - [ ] Test backup restoration and rollback before routing production traffic to PostgreSQL.
 
 ## Automated validation
-- [ ] Install dependencies in a clean environment from the committed lockfile.
+- [ ] Use Node.js `>=20.19.0` (declared in `package.json`) and install dependencies in a clean environment with `npm ci` from the committed lockfile.
 - [ ] Run `npm audit --audit-level=high`, `npm test`, `npm run lint`, and `npm run build` against the exact release commit. CI is manual-only (`workflow_dispatch`) to avoid unplanned GitHub Actions usage; explicitly run it when budget is available and retain the run URL and commit SHA.
 - [ ] Fix failures and record the commit SHA and run URLs.
 - [ ] Confirm the client bundle contains no server secrets.
