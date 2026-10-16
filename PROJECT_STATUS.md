@@ -234,3 +234,30 @@ Configuração antes de homologar recuperação de senha:
 - Billing: handlers de webhook passaram a ignorar eventos com timestamp anterior ao último aplicado e eventos de assinatura anterior quando já existe uma assinatura atual identificada. A confirmação do checkout persistirá customer/subscription IDs e um watermark temporal. A lógica tem teste unitário do comparador de timestamps, mas o fluxo completo ainda precisa de Stripe sandbox.
 
 - Permissões: bloqueada a alteração de identidade da família e PIN parental por contas convidadas; somente o titular pode modificar essas configurações. Moeda regional estendida a Andorra, Mónaco, San Marino e Vaticano, com testes unitários.
+
+
+## 11. Incrementos posteriores na branch de integração
+
+- Corrigida a propagação da permissão de titular no snapshot retornado após revogar um responsável; snapshots agora refletem a identidade autenticada também nessa resposta.
+- A resolução de eventos Stripe prioriza o vínculo persistido entre ID da assinatura e família; metadados são fallback para a primeira notificação de uma nova assinatura. Isso reduz o risco de metadados inconsistentes alterarem a família errada.
+- A validação de limite de resgates foi centralizada no domínio e ganhou testes para valores opcionais, limites inválidos, limite inferior ao número de resgates já feitos, recompensa esgotada e isolamento entre famílias.
+- Adicionado Dependabot para revisões semanais de dependências npm e GitHub Actions.
+- Adicionado `docs/RELEASE-CHECKLIST.md` com critérios verificáveis para autenticação, isolamento, agenda/fusos, livro-razão, Stripe, PostgreSQL, PWA e deploy.
+- **Sem mudança na prontidão de lançamento:** a suíte, lint e build ainda não foram executados com sucesso nesta sessão; CI segue sem logs de steps devido a falha inicial do runner.
+
+## 12. Estimativa revisada após incrementos de integração
+
+Esta estimativa mede a presença das funcionalidades e proteções no código, não sua validação em execução. É uma revisão de engenharia, não uma métrica automática.
+
+| Domínio | Peso | Implementação estimada | Contribuição |
+| :--- | ---: | ---: | ---: |
+| Regras de negócio e missões | 25% | 85% | 21,25 |
+| UX e telas | 15% | 72% | 10,80 |
+| Segurança e isolamento | 20% | 86% | 17,20 |
+| Pagamentos e assinaturas | 15% | 72% | 10,80 |
+| Persistência e migração | 10% | 55% | 5,50 |
+| Testes automatizados e E2E | 10% | 54% | 5,40 |
+| Observabilidade e operação | 5% | 36% | 1,80 |
+| **Implementação estimada** | **100%** | | **72,75% ≈ 73%** |
+
+**Prontidão para lançamento: aproximadamente 40%, mantida.** A diferença para implementação é intencional: os incrementos ainda não passaram por execução de testes, CI com logs válidos, homologação Stripe, validação de migração/backup nem testes reais em navegador/dispositivo.
