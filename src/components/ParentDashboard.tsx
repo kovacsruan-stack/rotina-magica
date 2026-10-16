@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Crown,
@@ -129,6 +129,9 @@ export function ParentDashboard({
 }: ParentDashboardProps) {
   const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
   const isEnglish = language === 'en';
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
 
