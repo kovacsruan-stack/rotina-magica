@@ -48,11 +48,29 @@ export function ChildExperience({
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   const [speakingMissionId, setSpeakingMissionId] = useState<string | null>(null);
 
+  const stopMissionSpeech = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeakingMissionId(null);
+  };
+
   useEffect(() => () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
   }, []);
+
+  useEffect(() => {
+    stopMissionSpeech();
+    // Stop narration when changing child, language or the active section.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubTab, currentChild?.id, language]);
+
+  const handleRequestParentExit = () => {
+    stopMissionSpeech();
+    onRequestParentExit();
+  };
 
   const speakMission = (mission: Mission) => {
     if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
@@ -91,7 +109,7 @@ export function ChildExperience({
           </p>
           <button
             type="button"
-            onClick={onRequestParentExit}
+            onClick={handleRequestParentExit}
             className="px-5 py-3 bg-slate-900 text-white text-sm font-semibold rounded-xl hover:bg-slate-800 transition-colors"
           >
             {isEnglish ? "Back to Parent Dashboard" : "Voltar ao Painel dos Responsáveis"}
@@ -141,6 +159,7 @@ export function ChildExperience({
   );
 
   const handleComplete = async (mission: Mission) => {
+    stopMissionSpeech();
     setFeedbackError(null);
     setSubmittingId(mission.id);
     try {
