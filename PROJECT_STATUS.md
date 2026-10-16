@@ -300,3 +300,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Billing guard adicional: o status local `inactive` não é mais tratado como prova de que a assinatura Stripe terminou quando ainda existe um ID associado. A exclusão exige cancelamento confirmado para esse caso; há teste unitário, ainda não executado.
 
 - Persistência: o cache em memória acompanha a versão do estado PostgreSQL e ignora refresh/commit local que chegaria depois de uma versão mais nova já observada. Isso evita regressão local por respostas concorrentes fora de ordem; a arquitetura JSONB em linha única ainda precisa ser avaliada para escala.
+
+- Migração: o importador valida identidade e vínculo de tenant antes de gravar no PostgreSQL e interrompe a operação em caso de inconsistência, preservando o estado atual. Falta validar com uma cópia anonimizada representativa antes de produção.
