@@ -1,8 +1,9 @@
 # PROJECT_STATUS.md — Rotina Mágica
 
 **Auditoria complementar:** 16 de outubro de 2026  
-**Branch de trabalho:** `feat/mission-scheduling-premium-templates-stripe-lumi`  
-**Estado desta branch:** alterações implementadas no repositório, mas build, lint e testes ainda precisam ser executados no ambiente do projeto.
+**Branch de trabalho desta rodada:** `integration/pointsy-ledger-isolation`  
+**Branch base do produto:** `feat/mission-scheduling-premium-templates-stripe-lumi`  
+**Estado desta branch:** hardening incremental e testes de regressão adicionados; build, lint e testes ainda precisam ser executados no ambiente do projeto.
 
 > **Importante sobre a auditoria anterior:** a versão deste documento que estava em `main` registrava build/lint aprovados e 26 testes passando. Esses resultados históricos não foram reproduzidos nesta sessão e não devem ser considerados validação das novas alterações desta branch.
 
