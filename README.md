@@ -130,3 +130,7 @@ Consulte [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) para os crité
 ## Atualizações de dependências
 
 O Dependabot verifica semanalmente atualizações de pacotes npm e GitHub Actions. Revise os PRs e execute a suíte completa antes de integrar atualizações; atualização automática não substitui auditoria nem testes.
+
+### Runtime suportado
+
+Use Node.js **22.18.0 ou superior** (`.nvmrc` e `engines.node` definem a versão mínima). A suíte de testes usa os recursos nativos de execução de TypeScript do Node 22.18+.
