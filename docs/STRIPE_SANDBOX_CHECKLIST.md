@@ -58,3 +58,19 @@ Copie o signing secret específico desse endpoint para `STRIPE_WEBHOOK_SECRET`. 
 Registrar a execução de `npm test`, `npm run lint` e `npm run build` no mesmo commit candidato, além dos resultados dos testes ponta a ponta acima. A CI atual deve terminar com etapas executadas e resultado real; um run que falha com `runner_id: 0` e sem etapas não comprova falha nem sucesso do código.
 
 **Bloqueios antes de produção:** persistência transacional compartilhada, isolamento entre famílias, testes reais de API, e-mail/recuperação, backup e restauração, monitoramento, revisão LGPD e homologação mobile/acessibilidade.
+
+
+## 6. Catálogo de teste criado em 16/10/2026
+
+Produto: `Rotina Mágica` — `prod_VS5ClonrYxn5nM`.
+
+| Região | Ciclo | Price ID de teste |
+|---|---|---|
+| Brasil | Mensal — R$ 14,90 | `price_1URB2aJKSqr8gbEa2RCsv6Ky` |
+| Brasil | Anual — R$ 119,90 | `price_1URB2fJKSqr8gbEajTU6HwKe` |
+| Europa | Mensal — € 4,99 | `price_1URB2lJKSqr8gbEacEhD7L36` |
+| Europa | Anual — € 39,99 | `price_1URB2rJKSqr8gbEa19XC9dPh` |
+| EUA/Canadá | Mensal — US$ 4,99 | `price_1URB2wJKSqr8gbEazLvfFLjz` |
+| EUA/Canadá | Anual — US$ 39,99 | `price_1URB32JKSqr8gbEaCWclddUO` |
+
+Os IDs acima são exclusivos do modo de teste. Copie-os para as variáveis de ambiente correspondentes apenas no ambiente de homologação. Ainda falta configurar credenciais de teste e webhook e executar os casos de teste da seção 4.
