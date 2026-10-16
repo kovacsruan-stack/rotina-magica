@@ -110,3 +110,5 @@
 - Segurança adicional: removido o uso de `X-Country-Code` genérico como fonte de país, pois o cliente pode falsificá-lo; validação de Price ID agora exige o formato `price_[A-Za-z0-9]+`.
 - CI foi ajustada para executar em push e PR da branch de trabalho. A execução #38902717965 falhou antes de iniciar etapas (`runner_id: 0`, `steps: []`), semelhante ao problema operacional anterior; nenhum resultado de testes, lint ou build foi produzido por essa execução.
 - Não foi realizada homologação de checkout/webhook Stripe em sandbox e nenhum Price ID foi criado na conta Stripe nesta rodada.
+
+- A tentativa de reexecução da CI #38903085926 também falhou antes das etapas (tentativa 2, sem runner e sem steps); não foi possível obter evidência executável para os commits atuais.
