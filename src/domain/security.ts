@@ -9,9 +9,15 @@ export function sanitizeText(text: string, maxLength = 255): string {
   return sanitized.slice(0, maxLength);
 }
 
+export const MAX_PASSWORD_LENGTH = 1024;
+
 export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
   if (!password || typeof password !== 'string') {
     return { valid: false, reason: 'A senha é obrigatória.' };
+  }
+
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return { valid: false, reason: 'A senha deve conter no máximo 1024 caracteres.' };
   }
 
   if (password.length < 8) {
@@ -36,7 +42,9 @@ export function hashSecretSecure(secret: string): string {
 }
 
 export function verifySecret(secret: string, storedHash: string): boolean {
-  if (!secret || !storedHash) return false;
+  // Bound attacker-controlled input before invoking the CPU-intensive scrypt operation.
+  if (typeof secret !== 'string' || secret.length === 0 || secret.length > MAX_PASSWORD_LENGTH) return false;
+  if (typeof storedHash !== 'string' || !storedHash) return false;
 
   try {
     if (storedHash.startsWith('scrypt$')) {
@@ -86,8 +94,11 @@ export function hashResetToken(token: string): string {
 }
 
 export function buildRateLimitKeys(clientIp: string, email: string): { compositeKey: string; ipKey: string } {
-  const normalizedIp = (clientIp || '127.0.0.1').trim();
-  const normalizedEmail = (email || '').trim().toLowerCase();
+  // Bound both parts so attacker-controlled identifiers cannot create huge Map keys.
+  const normalizedIp = (typeof clientIp === 'string' && clientIp.trim()
+    ? clientIp.trim().slice(0, 64)
+    : 'unknown');
+  const normalizedEmail = (typeof email === 'string' ? email.trim().slice(0, 254) : '').toLowerCase();
   return {
     compositeKey: `ip_acc:${normalizedIp}:${normalizedEmail}`,
     ipKey: `ip:${normalizedIp}`
