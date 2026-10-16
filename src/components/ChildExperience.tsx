@@ -142,10 +142,10 @@ export function ChildExperience({
 
   const encouragementMessage =
     progressPercentage === 100
-      ? 'Uau! Você completou todas as missões do dia! Que orgulho!'
+      ? (isEnglish ? 'Wow! You completed all of today’s missions! Amazing!' : 'Uau! Você completou todas as missões do dia! Que orgulho!')
       : progressPercentage >= 50
-      ? 'Você já passou da metade das missões de hoje! Continue brilhando!'
-      : 'Cada pequena missão cumprida deixa o seu dia mais divertido!';
+      ? (isEnglish ? 'You’re more than halfway through today’s missions! Keep shining!' : 'Você já passou da metade das missões de hoje! Continue brilhando!')
+      : (isEnglish ? 'Every little mission makes your day more fun!' : 'Cada pequena missão cumprida deixa o seu dia mais divertido!');
 
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-slate-900 flex flex-col">
@@ -184,6 +184,8 @@ export function ChildExperience({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            <label htmlFor="child-language-main" className="sr-only">Language / Idioma</label>
+            <select id="child-language-main" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
             <button
               type="button"
               onClick={onRequestParentExit}
@@ -452,8 +454,8 @@ export function ChildExperience({
         {activeSubTab === 'rewards' && (
           <section className="space-y-6" aria-label="Catálogo de Recompensas">
             <div>
-              <h2 className="text-xl font-bold text-slate-900 font-display">
-                Baú de Recompensas
+              <h2 className="text-xl font-bold text-slate-900 font-display">{
+                {isEnglish ? "Reward Chest" : "Baú de Recompensas"}
               </h2>
               <p className="text-sm text-slate-600 mt-0.5">
                 Troque suas estrelas conquistadas por momentos especiais em família!
@@ -525,8 +527,8 @@ export function ChildExperience({
             {/* Histórico de Pedidos da Criança */}
             {childRedemptions.length > 0 && (
               <div className="bg-white border border-slate-200 rounded-3xl p-4 sm:p-6 space-y-4">
-                <h3 className="text-base font-bold text-slate-900">
-                  Meus Pedidos de Recompensa
+                <h3 className="text-base font-bold text-slate-900">{
+                  {isEnglish ? "My Reward Requests" : "Meus Pedidos de Recompensa"}
                 </h3>
                 <div className="divide-y divide-slate-100">
                   {childRedemptions.map((red) => (
