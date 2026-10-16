@@ -122,18 +122,20 @@ export class RateLimiter {
       const lockExpired = !entry.lockedUntil || entry.lockedUntil <= now;
       if (lockExpired && now - entry.lastAttempt > this.windowMs) this.attempts.delete(key);
     }
-    while (this.attempts.size >= this.maxTrackedKeys) {
-      const oldestKey = this.attempts.keys().next().value;
-      if (oldestKey === undefined) break;
-      this.attempts.delete(oldestKey);
-    }
   }
 
   check(key: string): { allowed: boolean; retryAfterSeconds?: number; attemptsLeft?: number } {
     const now = Date.now();
     this.pruneExpired(now);
     const entry = this.attempts.get(key);
-    if (!entry) return { allowed: true, attemptsLeft: this.maxAttempts };
+    if (!entry) {
+      // Nunca evictar um bloqueio ativo para abrir espaço a uma chave nova.
+      // Sob pressão de memória, falhar fechado para identificadores ainda não rastreados.
+      if (this.attempts.size >= this.maxTrackedKeys) {
+        return { allowed: false, retryAfterSeconds: Math.ceil(this.windowMs / 1000), attemptsLeft: 0 };
+      }
+      return { allowed: true, attemptsLeft: this.maxAttempts };
+    }
     if (entry.lockedUntil && entry.lockedUntil > now) {
       return { allowed: false, retryAfterSeconds: Math.ceil((entry.lockedUntil - now) / 1000) };
     }
@@ -148,7 +150,11 @@ export class RateLimiter {
   recordFailure(key: string): { locked: boolean; retryAfterSeconds?: number; attemptsLeft: number } {
     const now = Date.now();
     this.pruneExpired(now);
-    const entry = this.attempts.get(key) || { count: 0, lastAttempt: now };
+    const existing = this.attempts.get(key);
+    if (!existing && this.attempts.size >= this.maxTrackedKeys) {
+      return { locked: true, retryAfterSeconds: Math.ceil(this.windowMs / 1000), attemptsLeft: 0 };
+    }
+    const entry = existing || { count: 0, lastAttempt: now };
     if (now - entry.lastAttempt > this.windowMs) entry.count = 0;
     entry.count += 1;
     entry.lastAttempt = now;
