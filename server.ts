@@ -1449,13 +1449,33 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       return;
     }
 
+    // Validate local configuration before making Stripe API calls or creating a remote customer.
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
+    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
+    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
+      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
+      res.status(503).json({
+        configured: false,
+        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
+        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
+      });
+      return;
+    }
+
     let customerId = family.stripeCustomerId;
     if (customerId) {
       try {
         const customer = await stripe.customers.retrieve(customerId);
         if ('deleted' in customer && customer.deleted) customerId = undefined;
-      } catch {
-        customerId = undefined;
+      } catch (error) {
+        // Never create a replacement customer when retrieval may have failed transiently.
+        console.error('Falha ao verificar cliente Stripe existente:', error instanceof Error ? error.message : 'erro desconhecido');
+        res.status(502).json({
+          configured: false,
+          error: 'Não foi possível verificar o cliente de cobrança. Tente novamente mais tarde.'
+        });
+        return;
       }
     }
     if (!customerId) {
@@ -1469,19 +1489,6 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
         const current = db.families.find((item) => item.id === family.id);
         if (current) current.stripeCustomerId = customer.id;
       });
-    }
-
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-    const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
-    const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
-    if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
-      || !isSafeStripeReturnUrl(cancelUrl, appUrl, process.env.NODE_ENV)) {
-      res.status(503).json({
-        configured: false,
-        error: 'As URLs de retorno do Stripe precisam usar a mesma origem da aplicação e HTTPS em produção.',
-        missingEnvVars: ['APP_URL', 'STRIPE_SUCCESS_URL', 'STRIPE_CANCEL_URL']
-      });
-      return;
     }
     const session = await stripe.checkout.sessions.create({
       mode: 'subscription',
