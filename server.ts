@@ -24,7 +24,7 @@ import {
   ThemeColor
 } from './src/domain/types.ts';
 import { MISSION_TEMPLATES } from './src/domain/templates.ts';
-import { reconcilePastDueEntitlement } from './src/domain/billing.ts';
+import { isStripeEventStale, reconcilePastDueEntitlement } from './src/domain/billing.ts';
 import { buildPasswordResetUrl, isValidPasswordResetToken } from './src/domain/password-reset.ts';
 import { currencyForCountry, getTrustedCountry } from './src/domain/region.ts';
 import {
@@ -281,6 +281,7 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       stripeCustomerId: _stripeCustomerId,
       stripeSubscriptionId: _stripeSubscriptionId,
       stripePastDueSince: _stripePastDueSince,
+      stripeLastEventCreatedAt: _stripeLastEventCreatedAt,
       ...safeFamily
     } = family;
     const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
@@ -1310,6 +1311,7 @@ app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Resp
       stripeCustomerId: _stripeCustomerId,
       stripeSubscriptionId: _stripeSubscriptionId,
       stripePastDueSince: _stripePastDueSince,
+      stripeLastEventCreatedAt: _stripeLastEventCreatedAt,
       ...safeFamily
     } = family;
 
@@ -2701,6 +2703,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
   const event = req.body as {
     id?: string;
     type?: string;
+    created?: number;
     data?: { object?: Record<string, unknown> };
   };
   if (!event.id || !event.type) {
@@ -2710,6 +2713,9 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
 
   const eventId = event.id;
   const eventType = event.type;
+  const eventCreatedAt = typeof event.created === 'number' && Number.isSafeInteger(event.created) && event.created >= 0
+    ? event.created
+    : undefined;
   const object = event.data?.object || {};
   const metadata = object.metadata && typeof object.metadata === 'object'
     ? object.metadata as Record<string, unknown>
@@ -2728,63 +2734,101 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         return;
       }
 
-      if (eventType === 'checkout.session.completed' && familyId) {
-        const mode = object.mode;
-        const paymentStatus = object.payment_status;
-        if (
-          mode === 'subscription' &&
-          (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')
-        ) {
-          const family = db.families.find((item) => item.id === familyId);
-          if (family) {
-            family.planTier = 'premium';
-            family.stripeSubscriptionStatus = 'active';
-            if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
-            if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
-            family.stripePastDueSince = undefined;
-          }
+      const isSubscriptionEvent =
+        eventType === 'customer.subscription.created' ||
+        eventType === 'customer.subscription.updated' ||
+        eventType === 'customer.subscription.deleted';
+      const affectedFamilyId = isSubscriptionEvent ? metadataFamilyId : (eventType === 'checkout.session.completed' ? familyId : undefined);
+      const affectedFamily = affectedFamilyId
+        ? db.families.find((item) => item.id === affectedFamilyId)
+        : undefined;
+      let shouldApplyState = true;
+
+      // A delayed event for a previous subscription must not cancel/downgrade a newer one.
+      const eventSubscriptionId = isSubscriptionEvent && typeof object.id === 'string'
+        ? object.id
+        : eventType === 'checkout.session.completed' && typeof object.subscription === 'string'
+          ? object.subscription
+          : undefined;
+      if (
+        affectedFamily?.stripeSubscriptionId &&
+        eventSubscriptionId &&
+        affectedFamily.stripeSubscriptionId !== eventSubscriptionId &&
+        (
+          eventType !== 'customer.subscription.created' ||
+          affectedFamily.stripeSubscriptionStatus !== 'inactive'
+        )
+      ) {
+        shouldApplyState = false;
+      }
+
+      if (shouldApplyState && affectedFamily && eventCreatedAt !== undefined) {
+        if (isStripeEventStale(affectedFamily.stripeLastEventCreatedAt, eventCreatedAt)) {
+          shouldApplyState = false;
+        } else {
+          affectedFamily.stripeLastEventCreatedAt = eventCreatedAt;
         }
       }
 
-      if (
-        (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
-        metadataFamilyId
-      ) {
-        const status = typeof object.status === 'string' ? object.status : 'inactive';
-        const family = db.families.find((item) => item.id === metadataFamilyId);
-        if (family) {
-          if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
-          if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
-          if (status === 'active' || status === 'trialing') {
-            family.planTier = 'premium';
-            family.stripeSubscriptionStatus = 'active';
-            family.stripePastDueSince = undefined;
-          } else if (status === 'past_due') {
-            const entitlement = reconcilePastDueEntitlement({
-              planTier: family.planTier,
-              stripePastDueSince: family.stripePastDueSince
-            });
-            family.planTier = entitlement.planTier;
-            family.stripePastDueSince = entitlement.stripePastDueSince;
-            family.stripeSubscriptionStatus = 'past_due';
-          } else {
+      if (shouldApplyState) {
+        if (eventType === 'checkout.session.completed' && familyId) {
+          const mode = object.mode;
+          const paymentStatus = object.payment_status;
+          if (
+            mode === 'subscription' &&
+            (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')
+          ) {
+            const family = db.families.find((item) => item.id === familyId);
+            if (family) {
+              family.planTier = 'premium';
+              family.stripeSubscriptionStatus = 'active';
+              if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+              if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
+              family.stripePastDueSince = undefined;
+            }
+          }
+        }
+  
+        if (
+          (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
+          metadataFamilyId
+        ) {
+          const status = typeof object.status === 'string' ? object.status : 'inactive';
+          const family = db.families.find((item) => item.id === metadataFamilyId);
+          if (family) {
+            if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+            if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
+            if (status === 'active' || status === 'trialing') {
+              family.planTier = 'premium';
+              family.stripeSubscriptionStatus = 'active';
+              family.stripePastDueSince = undefined;
+            } else if (status === 'past_due') {
+              const entitlement = reconcilePastDueEntitlement({
+                planTier: family.planTier,
+                stripePastDueSince: family.stripePastDueSince
+              });
+              family.planTier = entitlement.planTier;
+              family.stripePastDueSince = entitlement.stripePastDueSince;
+              family.stripeSubscriptionStatus = 'past_due';
+            } else {
+              family.planTier = 'free';
+              family.stripeSubscriptionStatus = 'inactive';
+              family.stripePastDueSince = undefined;
+            }
+          }
+        }
+  
+        if (eventType === 'customer.subscription.deleted' && metadataFamilyId) {
+          const family = db.families.find((item) => item.id === metadataFamilyId);
+          if (family) {
             family.planTier = 'free';
             family.stripeSubscriptionStatus = 'inactive';
             family.stripePastDueSince = undefined;
+            family.stripeSubscriptionId = undefined;
           }
         }
-      }
-
-      if (eventType === 'customer.subscription.deleted' && metadataFamilyId) {
-        const family = db.families.find((item) => item.id === metadataFamilyId);
-        if (family) {
-          family.planTier = 'free';
-          family.stripeSubscriptionStatus = 'inactive';
-          family.stripePastDueSince = undefined;
-          family.stripeSubscriptionId = undefined;
+  
         }
-      }
-
       db.processedStripeEventIds.push(eventId);
       // Keep a bounded event ledger; Stripe retries are idempotent across normal retry windows.
       if (db.processedStripeEventIds.length > 10_000) {
