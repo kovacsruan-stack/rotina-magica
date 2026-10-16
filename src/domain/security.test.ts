@@ -123,6 +123,45 @@ test('RateLimiter limita o número de chaves para evitar crescimento ilimitado d
   assert.equal((limiter as any).attempts.size <= 10_000, true);
 });
 
+test('needsSecretRehash rejeita formatos scrypt incompletos ou não canônicos', () => {
+  assert.equal(needsSecretRehash(hashSecretSecure('Senha123!')), false);
+  assert.equal(needsSecretRehash('scrypt$incompleto'), true);
+  assert.equal(needsSecretRehash('scrypt
+  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+ + 'z'.repeat(32) + '
+  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+ + 'b'.repeat(128)), true);
+  assert.equal(needsSecretRehash('scrypt
+  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+ + 'a'.repeat(32) + '
+  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+ + 'b'.repeat(12)), true);
+});
+
 test('verifySecret rejeita valores vazios e hashes scrypt malformados sem lançar exceção', () => {
   assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
   assert.equal(verifySecret('Senha123!', ''), false);
