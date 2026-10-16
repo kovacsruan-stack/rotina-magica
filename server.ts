@@ -617,17 +617,27 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     }
 
     const resetTokenData = await dbStore.transact((db) => {
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family) return null;
+      const family = db.families.find((item) => item.email.toLowerCase() === cleanEmail);
+      const familyMember = family
+        ? undefined
+        : db.familyMembers.find(
+            (member) => member.email.toLowerCase() === cleanEmail && member.status === 'active'
+          );
+      const familyId = family?.id || familyMember?.familyId;
+      if (!familyId) return null;
 
       const { token, tokenHash } = generatePasswordResetToken();
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
+      const familyMemberId = familyMember?.id;
 
-      // Invalida tokens anteriores não usados
-      db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
+      // Invalidate previous reset tokens only for this specific account.
+      db.passwordResetTokens = db.passwordResetTokens.filter(
+        (item) => item.familyId !== familyId || item.familyMemberId !== familyMemberId
+      );
       db.passwordResetTokens.push({
         tokenHash,
-        familyId: family.id,
+        familyId,
+        familyMemberId,
         expiresAt,
         used: false
       });
@@ -677,16 +687,23 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
         throw new Error('Token de recuperação expirado ou já utilizado. Solicite um novo link.');
       }
 
-      const family = db.families.find((f) => f.id === record.familyId);
-      if (!family) {
-        throw new Error('Conta familiar associada não encontrada.');
+      if (record.familyMemberId) {
+        const familyMember = db.familyMembers.find(
+          (member) => member.id === record.familyMemberId && member.familyId === record.familyId
+        );
+        if (!familyMember) throw new Error('Conta do responsável convidado não encontrada.');
+
+        familyMember.passwordHash = hashSecretSecure(newPassword!);
+        record.used = true;
+        db.sessions = db.sessions.filter((session) => session.memberId !== familyMember.id);
+      } else {
+        const family = db.families.find((item) => item.id === record.familyId);
+        if (!family) throw new Error('Conta familiar associada não encontrada.');
+
+        family.passwordHash = hashSecretSecure(newPassword!);
+        record.used = true;
+        db.sessions = db.sessions.filter((session) => session.familyId !== family.id);
       }
-
-      family.passwordHash = hashSecretSecure(newPassword!);
-      record.used = true;
-
-      // Invalida sessões ativas da família para forçar novo login com a nova senha
-      db.sessions = db.sessions.filter((s) => s.familyId !== family.id);
     });
 
     res.json({ ok: true, message: 'Senha atualizada com sucesso. Faça login com a nova senha.' });
