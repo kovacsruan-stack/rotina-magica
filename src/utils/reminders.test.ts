@@ -40,6 +40,12 @@ test('reminder history persists and detects a mission already announced', () => 
       setItem(key: string, value: string) { storage.set(key, value); }
     }
   }, () => {
+    assert.equal(loadFamilyReminderSetting('family-2'), false);
+    saveFamilyReminderSetting('family-2', true);
+    assert.equal(loadFamilyReminderSetting('family-2'), true);
+    saveFamilyReminderSetting('family-2', false);
+    assert.equal(loadFamilyReminderSetting('family-2'), false);
+
     assert.equal(wasFamilyReminderShown('family-2', 'mission-7', '2026-10-16'), false);
     markFamilyReminderShown('family-2', 'mission-7', '2026-10-16');
     assert.equal(wasFamilyReminderShown('family-2', 'mission-7', '2026-10-16'), true);
