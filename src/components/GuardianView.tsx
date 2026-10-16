@@ -22,7 +22,8 @@ import {
   CreditCard,
   DollarSign,
   Pencil,
-  Lock
+  Lock,
+  BarChart3
 } from 'lucide-react';
 import type {
   AvatarId,
@@ -55,7 +56,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const { lang, t } = useI18n();
 
   const [activeTab, setActiveTab] = useState<
-    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
+    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'reports' | 'plans' | 'settings'
   >('approvals');
 
   const [loading, setLoading] = useState(false);
@@ -470,7 +471,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       )}
 
       {/* RESPONSIVE NAVIGATION TABS (Smooth horizontal scroll on mobile/tablet, 7-col grid on desktop) */}
-      <div className="flex overflow-x-auto lg:grid lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
+      <div className="flex overflow-x-auto lg:grid lg:grid-cols-8 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
         <button
           type="button"
           onClick={() => setActiveTab('approvals')}
@@ -542,7 +543,20 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setActiveTab('plans')}
+          onClick={() => setActiveTab('reports')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'reports'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <BarChart3 className="h-3.5 w-3.5 text-violet-500 shrink-0" />
+          <span>{lang === 'en-US' ? 'Weekly report' : 'Relatório semanal'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('plans')
           className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'plans'
               ? 'bg-white text-slate-900 shadow-sm'
@@ -1479,7 +1493,206 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* 6. PLANS & MULTI-CURRENCY TAB */}
+      {/* 6. WEEKLY FAMILY REPORT */}
+      {activeTab === 'reports' && (
+        <div className="space-y-5">
+          {snapshot.family.planTier !== 'premium' ? (
+            <section className="rounded-3xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white p-6 sm:p-8">
+              <div className="mx-auto max-w-xl text-center space-y-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-100 text-violet-700">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-black text-slate-900">
+                  {lang === 'en-US' ? 'Your family’s weekly progress' : 'A evolução semanal da sua família'}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {lang === 'en-US'
+                    ? 'Family Premium includes a seven-day summary of completed missions, pending approvals, earned stars and habit categories.'
+                    : 'O Família Premium inclui um resumo de 7 dias com missões concluídas, aprovações pendentes, estrelas ganhas e categorias de hábitos.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className="min-h-[44px] rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-violet-700"
+                >
+                  {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
+                </button>
+              </div>
+            </section>
+          ) : (() => {
+            const reportCutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            const recentCompletions = snapshot.completions.filter(
+              (completion) => new Date(completion.completedAt).getTime() >= reportCutoff
+            );
+            const recentTransactions = snapshot.transactions.filter(
+              (transaction) =>
+                new Date(transaction.createdAt).getTime() >= reportCutoff &&
+                transaction.type === 'mission_reward' &&
+                transaction.amount > 0
+            );
+            const approvedCount = recentCompletions.filter((item) => item.status === 'approved').length;
+            const pendingCount = recentCompletions.filter((item) => item.status === 'pending_approval').length;
+            const starsEarned = recentTransactions.reduce((total, item) => total + item.amount, 0);
+            const categoryCounts = MISSION_CATEGORIES.map((category) => ({
+              category,
+              count: recentCompletions.filter(
+                (completion) => snapshot.missions.find((mission) => mission.id === completion.missionId)?.category === category
+              ).length
+            })).filter((item) => item.count > 0).sort((a, b) => b.count - a.count);
+            const maxCategoryCount = Math.max(1, ...categoryCounts.map((item) => item.count));
+            const reportRows = snapshot.children
+              .filter((child) => child.status === 'active')
+              .map((child) => {
+                const childCompletions = recentCompletions.filter((item) => item.childId === child.id);
+                const childStars = recentTransactions
+                  .filter((item) => item.childId === child.id)
+                  .reduce((sum, item) => sum + item.amount, 0);
+                return {
+                  name: child.name,
+                  approved: childCompletions.filter((item) => item.status === 'approved').length,
+                  pending: childCompletions.filter((item) => item.status === 'pending_approval').length,
+                  rejected: childCompletions.filter((item) => item.status === 'rejected').length,
+                  stars: childStars
+                };
+              });
+
+            const exportCsv = () => {
+              const header = ['Criança', 'Missões aprovadas', 'Pendentes', 'Recusadas', 'Estrelas ganhas'];
+              const rows = reportRows.map((item) => [item.name, item.approved, item.pending, item.rejected, item.stars]);
+              const escapeCsv = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+              const csv = [header, ...rows].map((row) => row.map(escapeCsv).join(';')).join('\r\n');
+              const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const anchor = document.createElement('a');
+              anchor.href = url;
+              anchor.download = `rotina-magica-relatorio-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(anchor);
+              anchor.click();
+              anchor.remove();
+              URL.revokeObjectURL(url);
+            };
+
+            return (
+              <div className="space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900">
+                      {lang === 'en-US' ? 'Family weekly report' : 'Relatório semanal da família'}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {lang === 'en-US'
+                        ? 'Rolling seven-day period, based on completion and star records.'
+                        : 'Período móvel de sete dias, com base nos registros de conclusões e estrelas.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={exportCsv}
+                    className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Download className="h-4 w-4" />
+                    {lang === 'en-US' ? 'Export CSV' : 'Exportar CSV'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                  {[
+                    {
+                      label: lang === 'en-US' ? 'Approved missions' : 'Missões aprovadas',
+                      value: approvedCount,
+                      icon: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
+                      bg: 'bg-emerald-50'
+                    },
+                    {
+                      label: lang === 'en-US' ? 'Pending approval' : 'Aguardando aprovação',
+                      value: pendingCount,
+                      icon: <Clock className="h-5 w-5 text-amber-600" />,
+                      bg: 'bg-amber-50'
+                    },
+                    {
+                      label: lang === 'en-US' ? 'Stars earned' : 'Estrelas ganhas',
+                      value: starsEarned,
+                      icon: <Star className="h-5 w-5 text-orange-500" />,
+                      bg: 'bg-orange-50'
+                    },
+                    {
+                      label: lang === 'en-US' ? 'Active children' : 'Crianças ativas',
+                      value: reportRows.length,
+                      icon: <Users className="h-5 w-5 text-sky-600" />,
+                      bg: 'bg-sky-50'
+                    }
+                  ].map((card) => (
+                    <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                      <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${card.bg}`}>
+                        {card.icon}
+                      </div>
+                      <div className="text-2xl font-black tabular-nums text-slate-900">{card.value}</div>
+                      <div className="mt-1 text-xs text-slate-500">{card.label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {lang === 'en-US' ? 'Progress by child' : 'Progresso por criança'}
+                  </h4>
+                  <div className="mt-4 divide-y divide-slate-100">
+                    {reportRows.length === 0 ? (
+                      <p className="py-5 text-sm text-slate-500">
+                        {lang === 'en-US' ? 'No active child profiles yet.' : 'Ainda não existem perfis infantis ativos.'}
+                      </p>
+                    ) : reportRows.map((row) => (
+                      <div key={row.name} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-slate-800">{row.name}</p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {lang === 'en-US'
+                              ? `${row.approved} approved · ${row.pending} pending · ${row.rejected} rejected`
+                              : `${row.approved} aprovadas · ${row.pending} pendentes · ${row.rejected} recusadas`}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+                          ★ {row.stars} {lang === 'en-US' ? 'stars' : 'estrelas'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {lang === 'en-US' ? 'Habit categories' : 'Categorias de hábitos'}
+                  </h4>
+                  {categoryCounts.length === 0 ? (
+                    <p className="mt-3 text-xs text-slate-500">
+                      {lang === 'en-US' ? 'No completed missions in the last seven days yet.' : 'Ainda não há missões registradas nos últimos sete dias.'}
+                    </p>
+                  ) : (
+                    <div className="mt-4 space-y-3">
+                      {categoryCounts.map((item) => (
+                        <div key={item.category}>
+                          <div className="mb-1 flex items-center justify-between gap-3 text-xs">
+                            <span className="font-semibold text-slate-700">{item.category}</span>
+                            <span className="tabular-nums text-slate-500">{item.count}</span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-violet-500 transition-all"
+                              style={{ width: `${Math.round((item.count / maxCategoryCount) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* 7. PLANS & MULTI-CURRENCY TAB */}
       {activeTab === 'plans' && (
         <div className="space-y-6">
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
