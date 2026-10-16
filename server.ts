@@ -35,6 +35,7 @@ import {
   buildRateLimitKeys,
   generatePasswordResetToken,
   hashResetToken,
+  isValidEmailAddress,
   hashSecretSecure,
   needsSecretRehash,
   RateLimiter,
@@ -191,8 +192,8 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Informe o nome do responsável.' });
       return;
     }
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail.includes('@') || cleanEmail.length < 5) {
+    const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+    if (!isValidEmailAddress(cleanEmail)) {
       res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
       return;
     }
