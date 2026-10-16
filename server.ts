@@ -3029,9 +3029,7 @@ async function startServer() {
     const shutdownTimeout = setTimeout(() => {
       console.error('[Server] Encerramento gracioso excedeu 10 segundos; fechando conexões restantes.');
       server.closeAllConnections();
-      void dbStore.close().catch(() => undefined).finally(() => {
-        process.exitCode = 1;
-      });
+      process.exitCode = 1;
     }, 10_000);
     shutdownTimeout.unref();
 
