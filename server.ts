@@ -34,6 +34,7 @@ import {
   isValidCalendarDateKey,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
+import { validateChildPhotoDataUrl } from './src/domain/child-profile.ts';
 import {
   buildRateLimitKeys,
   generatePasswordResetToken,
@@ -111,21 +112,6 @@ app.use(
 interface AuthenticatedRequest extends Request {
   familyId?: string;
   rawBody?: Buffer;
-}
-
-const MAX_CHILD_PHOTO_DATA_URL_LENGTH = 180_000;
-
-/** Only accept small, optimized raster data URLs. SVG and arbitrary external URLs are rejected. */
-function validateChildPhotoDataUrl(value: unknown): string | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  if (
-    typeof value !== 'string' ||
-    value.length > MAX_CHILD_PHOTO_DATA_URL_LENGTH ||
-    !/^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
-  ) {
-    throw new Error('A foto deve ser JPG, PNG ou WebP otimizada e ter no máximo 130 KB. Remova a foto ou escolha outra imagem.');
-  }
-  return value;
 }
 
 function getTodayDateKey(): string {
