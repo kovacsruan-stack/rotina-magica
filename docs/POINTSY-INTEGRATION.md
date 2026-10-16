@@ -97,3 +97,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - O endpoint de configurações agora impede responsáveis convidados de alterar o nome/identidade da família ou o PIN parental; essas alterações ficam reservadas ao titular.
 
 - Adicionado checklist de release cobrindo autorização de contas convidadas, limites de resgate, cenários Stripe em sandbox, recuperação de senha, migração/backup PostgreSQL e validação PWA. O checklist é um plano de aceite, não evidência de execução.
+
+- A exportação completa de dados familiares foi restringida ao titular no servidor, e a interface oculta o botão para responsáveis convidados. A API continua sendo a barreira de segurança; a ocultação visual é apenas UX.
