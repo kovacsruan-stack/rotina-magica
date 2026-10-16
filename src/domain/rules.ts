@@ -18,6 +18,16 @@ export function isValidDaysOfWeek(value: unknown): value is DayOfWeek[] {
     new Set(value).size === value.length;
 }
 
+export function isValidTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 100) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function isValidBirthDate(value: unknown, today = new Date()): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
