@@ -41,8 +41,9 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     redemptions: data.redemptions as unknown[],
     familyMembers: Array.isArray(data.familyMembers) ? data.familyMembers : [],
     familyInviteTokens: Array.isArray(data.familyInviteTokens) ? data.familyInviteTokens : [],
+    // Preserve malformed entries so validateSnapshotIntegrity rejects them instead of silently dropping ledger history.
     processedStripeEventIds: Array.isArray(data.processedStripeEventIds)
-      ? data.processedStripeEventIds.filter((id): id is string => typeof id === 'string')
+      ? data.processedStripeEventIds as string[]
       : []
   };
 }
