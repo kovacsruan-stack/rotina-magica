@@ -22,6 +22,10 @@ test('currency selection uses BRL fallback, EUR country set, and USD for other f
   assert.equal(currencyForCountry('BR'), 'BRL');
   assert.equal(currencyForCountry('PT'), 'EUR');
   assert.equal(currencyForCountry('bg'), 'EUR');
+  assert.equal(currencyForCountry('AD'), 'EUR');
+  assert.equal(currencyForCountry('MC'), 'EUR');
+  assert.equal(currencyForCountry('SM'), 'EUR');
+  assert.equal(currencyForCountry('VA'), 'EUR');
   assert.equal(currencyForCountry('US'), 'USD');
   assert.equal(currencyForCountry('CA'), 'USD');
 });
