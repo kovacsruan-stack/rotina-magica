@@ -151,6 +151,7 @@ export const App: React.FC = () => {
   const handleAuthSuccess = async (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
+    setInitialResetToken(null);
     setMode('kid');
     if (newSnapshot.children.length > 0) {
       setActiveChildId(newSnapshot.children[0].id);
@@ -288,6 +289,10 @@ export const App: React.FC = () => {
           onClose={() => {
             setIsAuthModalOpen(false);
             setInitialResetToken(null);
+          }}
+          onResetComplete={() => {
+            setInitialResetToken(null);
+            setAuthModalMode('login');
           }}
           onSuccess={handleAuthSuccess}
         />
