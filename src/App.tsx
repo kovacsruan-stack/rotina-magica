@@ -8,6 +8,7 @@ import { KidView } from './components/KidView.tsx';
 import { GuardianView } from './components/GuardianView.tsx';
 import { PinModal } from './components/PinModal.tsx';
 import { UpgradeModal } from './components/UpgradeModal.tsx';
+import { FamilyInvitePage } from './components/FamilyInvitePage.tsx';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -26,6 +27,10 @@ export const App: React.FC = () => {
     message: string;
   } | null>(null);
   const [pendingCheckoutSessionId, setPendingCheckoutSessionId] = useState<string | null>(null);
+  const [familyInviteToken, setFamilyInviteToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return new URL(window.location.href).searchParams.get('invite');
+  });
 
   useEffect(() => {
     const init = async () => {
@@ -147,6 +152,29 @@ export const App: React.FC = () => {
     }
   };
 
+  const clearFamilyInviteToken = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('invite');
+    window.history.replaceState(
+      {},
+      document.title,
+      `${url.pathname}${url.search}${url.hash}`
+    );
+    setFamilyInviteToken(null);
+  };
+
+  const handleFamilyInviteAccepted = (newSnapshot: FamilySnapshot) => {
+    setSnapshot(newSnapshot);
+    setMode('kid');
+    setIsAuthModalOpen(false);
+    if (newSnapshot.children.length > 0) setActiveChildId(newSnapshot.children[0].id);
+    clearFamilyInviteToken();
+  };
+
+  const handleFamilyInviteCancel = () => {
+    clearFamilyInviteToken();
+  };
+
   const handleRefresh = (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     if (activeChildId && !newSnapshot.children.some((c) => c.id === activeChildId)) {
@@ -177,6 +205,16 @@ export const App: React.FC = () => {
           Carregando a Rotina Mágica...
         </p>
       </div>
+    );
+  }
+
+  if (familyInviteToken) {
+    return (
+      <FamilyInvitePage
+        token={familyInviteToken}
+        onAccepted={handleFamilyInviteAccepted}
+        onCancel={handleFamilyInviteCancel}
+      />
     );
   }
 
