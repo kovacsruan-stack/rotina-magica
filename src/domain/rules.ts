@@ -210,6 +210,10 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'A recompensa ou o perfil não pertencem a esta família.' };
   }
 
+  if (child.status !== 'active') {
+    return { allowed: false, reason: 'Perfis arquivados não podem solicitar resgates.' };
+  }
+
   if (!reward.available) {
     return { allowed: false, reason: 'Esta recompensa está temporariamente indisponível.' };
   }
