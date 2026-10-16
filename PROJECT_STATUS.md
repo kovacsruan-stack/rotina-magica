@@ -198,3 +198,9 @@
 - Se a consulta de um cliente Stripe já associado falhar por erro de API/rede, o checkout agora falha com resposta controlada em vez de tratar qualquer falha como cliente inexistente e tentar criar outro. Isso reduz risco de clientes duplicados/orfãos durante falhas transitórias.
 - Alteração estática registrada; como não há créditos de Actions disponíveis, não foi executada CI nem validação de runtime para este commit. A homologação sandbox continua pendente.
 
+## Idempotência do Checkout Stripe — 16/10/2026
+
+- Removido o parâmetro adicional `integration_identifier` aleatório da criação de Checkout Session. Ele variava entre tentativas mesmo quando a chave de idempotência era a mesma, podendo fazer uma repetição legítima enviar parâmetros diferentes para a mesma chave.
+- O Checkout agora envia somente parâmetros documentados no objeto da sessão e mantém a chave de idempotência estável para a mesma família, ciclo e chave de requisição.
+- Revisão estática feita no trecho alterado; execução de testes, tipagem e sandbox continua pendente por indisponibilidade de créditos do Actions e ausência de execução local nesta sessão.
+
