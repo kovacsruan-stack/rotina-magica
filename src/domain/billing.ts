@@ -63,3 +63,15 @@ export function isStripeEventStale(
   }
   return eventCreatedAt < lastAppliedCreatedAt;
 }
+
+
+/**
+ * Prefer a known subscription-to-family ownership mapping over mutable Stripe metadata.
+ * Metadata is needed only for the first event before the subscription ID is persisted.
+ */
+export function resolveStripeSubscriptionFamilyId(
+  persistedFamilyId?: string,
+  metadataFamilyId?: string
+): string | undefined {
+  return persistedFamilyId || metadataFamilyId;
+}
