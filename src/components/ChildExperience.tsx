@@ -147,7 +147,7 @@ export function ChildExperience({
   const progressPercentage =
     todaysMissions.length > 0
       ? Math.round((completedOrPendingCount / todaysMissions.length) * 100)
-      : 100;
+      : 0;
 
   const availableRewards: Reward[] = snapshot.rewards.filter(
     (r) =>
@@ -197,7 +197,9 @@ export function ChildExperience({
   };
 
   const encouragementMessage =
-    progressPercentage === 100
+    todaysMissions.length === 0
+      ? (isEnglish ? 'You have no missions planned for today. Enjoy your free time or ask a grown-up to add a fun mission!' : 'Hoje você não tem missões programadas. Aproveite seu tempo livre ou peça a um responsável uma nova tarefa divertida!')
+      : progressPercentage === 100
       ? (isEnglish ? 'Wow! You completed all of today’s missions! Amazing!' : 'Uau! Você completou todas as missões do dia! Que orgulho!')
       : progressPercentage >= 50
       ? (isEnglish ? 'You’re more than halfway through today’s missions! Keep shining!' : 'Você já passou da metade das missões de hoje! Continue brilhando!')
@@ -346,7 +348,14 @@ export function ChildExperience({
                 {isEnglish ? `${completedOrPendingCount} of ${todaysMissions.length} complete (${progressPercentage}%)` : `${completedOrPendingCount} de ${todaysMissions.length} concluídas (${progressPercentage}%)`}
               </span>
             </div>
-            <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="w-full h-4 bg-slate-100 rounded-full overflow-hidden"
+              role="progressbar"
+              aria-label={isEnglish ? "Today's mission progress" : "Progresso das missões de hoje"}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPercentage}
+            >
               <div
                 className="h-full bg-emerald-500 transition-transform duration-200 origin-left"
                 style={{ transform: `scaleX(${progressPercentage / 100})` }}
