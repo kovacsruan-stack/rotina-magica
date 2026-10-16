@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Pool, type PoolClient } from 'pg';
-import type { DatabaseSchema, Family } from '../src/domain/types.ts';
-import { hashSecretSecure } from '../src/domain/security.ts';
+import type { DatabaseSchema } from '../src/domain/types.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
@@ -64,7 +63,9 @@ class ApplicationStore {
   private initialized = false;
 
   constructor() {
-    this.memoryDb = this.loadFromDisk();
+    // A production PostgreSQL deployment must import existing JSON data explicitly through the migration utility.
+    // Never bootstrap the live database silently from a possibly stale file on the application server.
+    this.memoryDb = POSTGRES_ENABLED ? createInitialDatabase() : this.loadFromDisk();
     if (POSTGRES_ENABLED) {
       this.pool = new Pool({
         connectionString: DATABASE_URL,
