@@ -33,6 +33,7 @@
 - `verifySecret` compara o tamanho real em bytes UTF-8 no caminho de compatibilidade com segredos legados antes de chamar `timingSafeEqual`, evitando exceção quando duas strings têm o mesmo número de caracteres, mas comprimentos em bytes diferentes. Foi adicionado teste de regressão para esse caso.
 - `sanitizeText` normaliza limites de tamanho inválidos e negativos para impedir comportamento inesperado ao limitar entradas; foram adicionados testes para limite negativo e `NaN`.
 - `calculateChildStarBalance` ignora valores de transação não finitos (`NaN`/`Infinity`) para que dados numéricos corrompidos não contaminem o saldo; foi adicionado teste de regressão. Isso é uma defesa de domínio e não substitui validação de integridade na persistência.
+- Validação centralizada e conservadora de e-mail aplicada ao cadastro, login e recuperação de senha, com testes para espaços, `@` duplicado, domínio sem ponto, rótulos inválidos, limites de comprimento e formatos comuns. A confirmação de posse do endereço ainda depende de verificação por e-mail.
 
 ## Evidência de validação
 
