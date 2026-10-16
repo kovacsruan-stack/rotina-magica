@@ -33,7 +33,7 @@ O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Es
 - Gratuito: até 1 perfil infantil ativo e 10 missões ativas.
 - Família Premium: Brasil R$ 14,90/mês ou R$ 119,90/ano; Europa € 4,99/mês ou € 39,99/ano; EUA/Canadá US$ 4,99/mês ou US$ 39,99/ano. Os preços internacionais são propostas comerciais e só devem ser cobrados após configurar os Price IDs correspondentes no Stripe.
 
-A cobrança Stripe e o webhook permanecem bloqueados até configurar e validar os Price IDs de cada moeda em sandbox. A página usa `/api/region` para ler o país informado por cabeçalhos confiáveis do provedor de hospedagem; se não houver cabeçalho, usa o idioma/região do navegador como fallback. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
+A cobrança Stripe e o webhook permanecem bloqueados até configurar e validar os Price IDs de cada moeda em sandbox. O passo a passo de homologação está em [docs/STRIPE_SANDBOX_CHECKLIST.md](./docs/STRIPE_SANDBOX_CHECKLIST.md). A página usa `/api/region` para ler o país informado por cabeçalhos confiáveis do provedor de hospedagem; se não houver cabeçalho, usa o idioma/região do navegador como fallback. A recuperação de senha por e-mail usa Resend quando `RESEND_API_KEY` e `EMAIL_FROM` estão configurados; sem eles, o endpoint falha de forma explícita em vez de afirmar que enviou um e-mail. O modo de token visível é permitido somente em development com `ENABLE_DEV_RESET_TOKENS=true`.
 
 ## Status e liberação
 
