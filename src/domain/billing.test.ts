@@ -68,3 +68,33 @@ test('Customer Portal redirects accept only Stripe billing HTTPS host', () => {
   assert.equal(isSafeStripePortalUrl('https://checkout.stripe.com/c/pay/cs_test_example'), false);
   assert.equal(isSafeStripePortalUrl('https://evil.example/billing'), false);
 });
+
+test('Stripe return URL validation rejects malformed origins and unsafe URL components', () => {
+  const appUrl = 'https://app.example.com';
+  const production = 'production';
+
+  assert.equal(isSafeStripeReturnUrl('https://app.example.com/path?ok=1', appUrl, production), true);
+  assert.equal(isSafeStripeReturnUrl('https://app.example.com.evil.test/path', appUrl, production), false);
+  assert.equal(isSafeStripeReturnUrl('https://app.example.com:444/path', appUrl, production), false);
+  assert.equal(isSafeStripeReturnUrl('https://app.example.com/path#fragment', appUrl, production), false);
+  assert.equal(isSafeStripeReturnUrl('https://user@app.example.com/path', appUrl, production), false);
+  assert.equal(isSafeStripeReturnUrl('data:text/html,hello', appUrl, production), false);
+  assert.equal(isSafeStripeReturnUrl('https://app.example.com/path', 'https://app.example.com/?unexpected=1', production), false);
+  assert.equal(isSafeStripeReturnUrl('http://127.0.0.1:3000/path', 'http://127.0.0.1:3000', production), false);
+});
+
+test('Stripe checkout idempotency key rejects invalid inputs before composing a key', () => {
+  assert.throws(() => buildStripeCheckoutIdempotencyKey('', 'monthly', 'checkout-attempt-00000001'));
+  assert.throws(() => buildStripeCheckoutIdempotencyKey('family-1', 'weekly' as any, 'checkout-attempt-00000001'));
+  assert.throws(() => buildStripeCheckoutIdempotencyKey('family-1', 'monthly', 'too-short'));
+  assert.throws(() => buildStripeCheckoutIdempotencyKey('family-1', 'yearly', 'invalid key with spaces'));
+});
+
+test('Stripe webhook ordering rejects absent, non-finite, and invalid timestamps', () => {
+  assert.equal(shouldApplyStripeEvent(undefined, 100), false);
+  assert.equal(shouldApplyStripeEvent(100, undefined), false);
+  assert.equal(shouldApplyStripeEvent(Infinity, 101), false);
+  assert.equal(shouldApplyStripeEvent(100, Infinity), false);
+  assert.equal(shouldApplyStripeEvent(100, 0), false);
+  assert.equal(shouldApplyStripeEvent(100, -1), false);
+});
