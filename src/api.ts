@@ -188,6 +188,22 @@ export const api = {
     });
   },
 
+  async createMissionsFromTemplates(data: {
+    templateIds: string[];
+    childId?: string;
+    timeZone: string;
+  }): Promise<{
+    snapshot: FamilySnapshot;
+    createdCount: number;
+    skippedCount: number;
+    createdTitles: string[];
+  }> {
+    return request('/api/missions/from-templates', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+  },
+
   async updateMission(
     missionId: string,
     updates: Partial<Mission>
