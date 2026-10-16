@@ -57,11 +57,6 @@ export function AuthAndLanding({
         if (['BRL', 'EUR', 'USD'].includes(pricing.currency) && Number.isFinite(pricing.monthly) && Number.isFinite(pricing.yearly)) {
           setRegionalPricing({ country, currency: pricing.currency, monthly: pricing.monthly, yearly: pricing.yearly });
         }
-        if (!localStorage.getItem('rotina_magica_language')) {
-          const nextLanguage = country === 'BR' ? 'pt-BR' : 'en';
-          setLanguage(nextLanguage);
-          document.documentElement.lang = nextLanguage;
-        }
       })
       .catch(() => {
         // Keep the safe Brazil pricing fallback when trusted country headers are unavailable.
