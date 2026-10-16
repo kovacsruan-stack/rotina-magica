@@ -95,3 +95,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 
 - A moeda regional também reconhece os microestados europeus (Andorra, Mónaco, San Marino e Vaticano) que usam oficialmente o euro; testes cobrem esses códigos além da adoção búlgara de 2026.
 - O endpoint de configurações agora impede responsáveis convidados de alterar o nome/identidade da família ou o PIN parental; essas alterações ficam reservadas ao titular.
+
+- Adicionado checklist de release cobrindo autorização de contas convidadas, limites de resgate, cenários Stripe em sandbox, recuperação de senha, migração/backup PostgreSQL e validação PWA. O checklist é um plano de aceite, não evidência de execução.
