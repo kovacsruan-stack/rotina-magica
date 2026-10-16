@@ -148,11 +148,18 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'Esta recompensa não está atribuída a este perfil.' };
   }
 
-  if (
-    typeof reward.redemptionLimit === 'number' &&
-    reward.redemptionLimit > 0 &&
-    reward.redemptionsCount >= reward.redemptionLimit
-  ) {
+  if (!Number.isSafeInteger(reward.redemptionsCount) || reward.redemptionsCount < 0) {
+    return { allowed: false, reason: 'Contagem de resgates inválida.' };
+  }
+
+  if (reward.redemptionLimit !== undefined &&
+      (!Number.isSafeInteger(reward.redemptionLimit) || reward.redemptionLimit < 0)) {
+    return { allowed: false, reason: 'Limite de resgates inválido.' };
+  }
+
+  if (typeof reward.redemptionLimit === 'number' &&
+      reward.redemptionLimit > 0 &&
+      reward.redemptionsCount >= reward.redemptionLimit) {
     return { allowed: false, reason: 'O limite de resgates desta recompensa já foi atingido.' };
   }
 
