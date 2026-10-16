@@ -155,6 +155,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [newGuardianName, setNewGuardianName] = useState(snapshot.family.guardianName);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Currency preference for billing preview
   const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('BRL');
@@ -646,8 +649,40 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       a.href = url;
       a.download = `rotina-magica-export-${snapshot.family.id}.json`;
       a.click();
+      window.URL.revokeObjectURL(url);
     } catch (err) {
       setError('Falha ao exportar arquivo.');
+    }
+  };
+
+  const handleDeleteAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!snapshot.permissions.canEditFamilySettings) {
+      setError(lang === 'en-US'
+        ? 'Only the family owner can delete the account.'
+        : 'Somente o titular da família pode excluir a conta.');
+      return;
+    }
+    if (deleteAccountConfirmation.trim() !== snapshot.family.familyName) {
+      setError(lang === 'en-US'
+        ? 'Enter the exact family name to confirm deletion.'
+        : 'Digite o nome exato da família para confirmar a exclusão.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    setError(null);
+    try {
+      await api.deleteAccount(deleteAccountPassword, deleteAccountConfirmation);
+      // The API clears the stored token only after the server confirms deletion.
+      window.location.assign('/');
+    } catch (err) {
+      setError(err instanceof Error
+        ? err.message
+        : (lang === 'en-US' ? 'The account could not be deleted safely.' : 'Não foi possível excluir a conta com segurança.'));
+    } finally {
+      setDeletingAccount(false);
+      setDeleteAccountPassword('');
     }
   };
 
@@ -2560,6 +2595,69 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             )}
           </div>
+
+          {snapshot.permissions.canEditFamilySettings && (
+            <section className="rounded-3xl border border-rose-200 bg-rose-50/50 p-6 shadow-xs space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-rose-900">
+                    {lang === 'en-US' ? 'Permanently delete family account' : 'Excluir permanentemente a conta familiar'}
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-rose-800">
+                    {lang === 'en-US'
+                      ? 'This permanently removes family profiles, routines, star history, rewards and invited guardian access. An active Stripe subscription must be cancelled first. If cancellation cannot be confirmed, your data will be preserved.'
+                      : 'Esta ação apaga permanentemente perfis, rotinas, extrato de estrelas, recompensas e acessos de responsáveis convidados. Uma assinatura Stripe ativa precisa ser cancelada primeiro. Se o cancelamento não for confirmado, seus dados serão preservados.'}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleDeleteAccount} className="space-y-3">
+                <div>
+                  <label htmlFor="delete-account-password" className="mb-1 block text-xs font-bold text-rose-900">
+                    {lang === 'en-US' ? 'Current account password' : 'Senha atual da conta'}
+                  </label>
+                  <input
+                    id="delete-account-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={deleteAccountPassword}
+                    onChange={(event) => setDeleteAccountPassword(event.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm outline-hidden focus:border-rose-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="delete-account-confirmation" className="mb-1 block text-xs font-bold text-rose-900">
+                    {lang === 'en-US'
+                      ? `Type the exact family name: ${snapshot.family.familyName}`
+                      : `Digite exatamente o nome da família: ${snapshot.family.familyName}`}
+                  </label>
+                  <input
+                    id="delete-account-confirmation"
+                    type="text"
+                    autoComplete="off"
+                    required
+                    value={deleteAccountConfirmation}
+                    onChange={(event) => setDeleteAccountConfirmation(event.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm outline-hidden focus:border-rose-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={deletingAccount || loading || !deleteAccountPassword || deleteAccountConfirmation.trim() !== snapshot.family.familyName}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {deletingAccount
+                    ? (lang === 'en-US' ? 'Deleting account…' : 'Excluindo conta…')
+                    : (lang === 'en-US' ? 'Delete account permanently' : 'Excluir conta permanentemente')}
+                </button>
+              </form>
+            </section>
+          )}
         </div>
       )}
     </div>
