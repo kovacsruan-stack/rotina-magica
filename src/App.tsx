@@ -35,7 +35,7 @@ export function App() {
   const [snapshot, setSnapshot] = useState<FamilySnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [viewMode, setViewMode] = useState<'parent' | 'child'>('parent');
-  const [parentTab, setParentTab] = useState<ParentTab>('overview');
+  const [parentTab, setParentTab] = useState<ParentTab>(() => window.location.pathname.startsWith('/billing/') ? 'settings' : 'overview');
   const [selectedChildId, setSelectedChildId] = useState<string>('');
 
   // Modal de PIN Parental para sair da Experiência Infantil e voltar ao Painel dos Responsáveis
