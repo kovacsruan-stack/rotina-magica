@@ -59,7 +59,10 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Fazer backup do estado atual antes de migrar dados.
 - [ ] Executar dry-run de migração e conferir contagens de famílias, crianças, missões, conclusões, transações e recompensas.
 - [ ] Executar migração apenas para destino vazio e verificar os dados depois da importação.
+- [ ] Confirmar que o validador de migração rejeita IDs duplicados, família inexistente, sessões inválidas e tokens de convite/recuperação órfãos sem alterar o destino.
+- [ ] Confirmar que um destino com eventos Stripe processados, mesmo sem registros de família, não é tratado como vazio.
 - [ ] Testar concorrência de escritas em duas instâncias e falha durante transação.
+- [ ] Sob leituras concorrentes, confirmar que um refresh atrasado não substitui em memória uma versão PostgreSQL mais recente.
 - [ ] Definir rotina de backup PostgreSQL, retenção e teste de restauração.
 - [ ] Planejar a migração do documento JSONB único para tabelas normalizadas antes de escalar tráfego.
 
@@ -75,6 +78,8 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Verificar que respostas /api usam no-store e não entram no cache do service worker.
 - [ ] Testar instalação PWA, atualização do service worker e navegação offline limitada em Android/iOS/desktop.
 - [ ] Confirmar lembretes com app aberto e documentar que notificações push em segundo plano ainda não existem.
+- [ ] Simular localStorage indisponível/cheio e confirmar que preferências e histórico de lembretes não interrompem a navegação.
+- [ ] Enviar SIGTERM/SIGINT em homologação e confirmar fechamento HTTP/pool PostgreSQL sem perder transações em andamento; testar também falha durante inicialização.
 - [ ] Configurar remetente verificado no Resend e verificar entrega de e-mails.
 - [ ] Definir alertas, monitoramento, procedimento de rollback e responsável pelo atendimento de incidentes.
 
