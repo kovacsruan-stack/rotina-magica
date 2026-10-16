@@ -2284,6 +2284,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
             family.stripeSubscriptionStatus = 'active';
             if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
             if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
+            family.stripePastDueSince = undefined;
           }
         }
       }
@@ -2300,13 +2301,21 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
           if (status === 'active' || status === 'trialing') {
             family.planTier = 'premium';
             family.stripeSubscriptionStatus = 'active';
+            family.stripePastDueSince = undefined;
           } else if (status === 'past_due') {
-            // Keep premium access temporarily while Stripe marks the subscription overdue.
-            family.planTier = 'premium';
+            const now = Date.now();
+            const parsedPastDueAt = family.stripePastDueSince
+              ? new Date(family.stripePastDueSince).getTime()
+              : Number.NaN;
+            const pastDueAt = Number.isFinite(parsedPastDueAt) ? parsedPastDueAt : now;
+            family.stripePastDueSince = new Date(pastDueAt).toISOString();
+            // Keep access for a bounded 7-day recovery window, then downgrade until payment is restored.
+            family.planTier = now - pastDueAt < 7 * 24 * 60 * 60 * 1000 ? 'premium' : 'free';
             family.stripeSubscriptionStatus = 'past_due';
           } else {
             family.planTier = 'free';
             family.stripeSubscriptionStatus = 'inactive';
+            family.stripePastDueSince = undefined;
           }
         }
       }
@@ -2316,6 +2325,8 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         if (family) {
           family.planTier = 'free';
           family.stripeSubscriptionStatus = 'inactive';
+          family.stripePastDueSince = undefined;
+          family.stripeSubscriptionId = undefined;
         }
       }
 
