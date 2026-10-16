@@ -240,10 +240,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     }
 
     // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
-    const clientIp =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    // Não confiar diretamente em X-Forwarded-For: clientes podem falsificar
+    // esse cabeçalho quando a aplicação não está atrás de proxy confiável.
+    // Configure proxy confiável explicitamente antes de usar IP encaminhado.
+    const clientIp = req.socket.remoteAddress || 'unknown';
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
 
     const compositeCheck = loginRateLimiter.check(compositeKey);
@@ -298,6 +298,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
+  if (process.env.NODE_ENV === 'production') {
+    res.status(404).json({ error: 'A demonstração compartilhada está desativada em produção.' });
+    return;
+  }
   try {
     const result = await dbStore.transact((db) => {
       let demoFamily = db.families.find((f) => f.id === 'fam-oliveira-01');
@@ -378,8 +382,8 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
     // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
     const allowDevTokens =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+      process.env.NODE_ENV === 'development' &&
+      process.env.ENABLE_DEV_RESET_TOKENS === 'true';
 
     res.json({
       ...genericResponse,
