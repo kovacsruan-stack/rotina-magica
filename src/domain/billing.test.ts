@@ -87,6 +87,10 @@ test('family deletion billing guard requires a known subscription for active bil
     allowed: true,
     requiresCancellation: false
   });
+  assert.deepEqual(checkFamilyDeletionBillingState('inactive', 'sub_pending'), {
+    allowed: true,
+    requiresCancellation: true
+  });
   assert.deepEqual(checkFamilyDeletionBillingState('canceled', 'sub_old'), {
     allowed: true,
     requiresCancellation: false
