@@ -269,7 +269,18 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const applyMissionTemplate = (templateId: string) => {
     setSelectedMissionTemplate(templateId);
     const template = MISSION_TEMPLATES.find((item) => item.id === templateId);
-    if (!template) return;
+    if (!templateId || !template) {
+      setMissionTitle('');
+      setMissionDescription('');
+      setMissionCategory('Higiene');
+      setMissionStars(5);
+      setMissionDays([0, 1, 2, 3, 4, 5, 6]);
+      setMissionRequiresApproval(true);
+      setMissionIcon('sparkles');
+      setMissionScheduledTime('');
+      setMissionChildId('all');
+      return;
+    }
 
     setMissionTitle(template.title);
     setMissionDescription(template.description);
@@ -286,7 +297,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const applyRewardTemplate = (templateId: string) => {
     setSelectedRewardTemplate(templateId);
     const template = REWARD_TEMPLATES.find((item) => item.id === templateId);
-    if (!template) return;
+    if (!templateId || !template) {
+      setRewardTitle('');
+      setRewardDescription('');
+      setRewardCost(30);
+      setRewardIcon('🎁');
+      return;
+    }
 
     setRewardTitle(template.title);
     setRewardDescription(template.description);
