@@ -13,9 +13,12 @@ export function loadFamilyReminderSetting(familyId: string): boolean {
 
 export function saveFamilyReminderSetting(familyId: string, enabled: boolean): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(`${REMINDER_SETTING_PREFIX}${familyId}`, String(enabled));
+  try {
+    window.localStorage.setItem(`${REMINDER_SETTING_PREFIX}${familyId}`, String(enabled));
+  } catch {
+    // Storage can be disabled or full; reminders remain optional and must not crash settings.
+  }
 }
-
 function readReminderHistory(familyId: string): Record<string, number> {
   if (typeof window === 'undefined') return {};
   try {
