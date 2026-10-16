@@ -310,6 +310,10 @@
     width: 100%;
   }
 
+  .min-h-screen > header + div > aside {
+    grid-column: 1 / -1;
+  }
+
   .min-h-screen > header + div > aside > div {
     min-width: 0;
     padding: clamp(1rem, 2vw, 1.25rem);
