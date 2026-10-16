@@ -4,6 +4,7 @@ import {
   PREMIUM_PAST_DUE_GRACE_PERIOD_MS,
   checkFamilyDeletionBillingState,
   getCheckoutSubscriptionBlockReason,
+  isStripeSubscriptionTerminalStatus,
   isStripeEventStale,
   resolveStripeSubscriptionFamilyId,
   reconcilePastDueEntitlement
@@ -71,6 +72,15 @@ test('checkout blocks duplicate subscriptions while a Stripe subscription ID rem
   assert.equal(getCheckoutSubscriptionBlockReason('inactive', 'sub_pending'), 'pending');
   assert.equal(getCheckoutSubscriptionBlockReason('inactive', undefined), undefined);
   assert.equal(getCheckoutSubscriptionBlockReason(undefined, '  '), undefined);
+});
+
+test('Stripe terminal subscription statuses are normalized before account deletion', () => {
+  assert.equal(isStripeSubscriptionTerminalStatus('canceled'), true);
+  assert.equal(isStripeSubscriptionTerminalStatus('CANCELED'), true);
+  assert.equal(isStripeSubscriptionTerminalStatus('incomplete_expired'), true);
+  assert.equal(isStripeSubscriptionTerminalStatus('active'), false);
+  assert.equal(isStripeSubscriptionTerminalStatus('incomplete'), false);
+  assert.equal(isStripeSubscriptionTerminalStatus(undefined), false);
 });
 
 test('family deletion billing guard requires a known subscription for active billing', () => {
