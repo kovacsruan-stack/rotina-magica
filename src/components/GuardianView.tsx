@@ -1643,21 +1643,23 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                <label htmlFor="reward-redemption-limit" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   {lang === 'en-US' ? 'Redemption limit (optional)' : 'Limite de Resgates (opcional)'}
                 </label>
                 <input
+                  id="reward-redemption-limit"
                   type="number"
                   min={1}
                   max={1000}
                   step={1}
                   inputMode="numeric"
+                  aria-describedby="reward-redemption-limit-help"
                   placeholder={lang === 'en-US' ? 'No limit' : 'Sem limite'}
                   value={rewardRedemptionLimit}
                   onChange={(e) => setRewardRedemptionLimit(e.target.value)}
                   className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
                 />
-                <p className="mt-1 text-[11px] text-slate-400">
+                <p id="reward-redemption-limit-help" className="mt-1 text-[11px] text-slate-400">
                   {lang === 'en-US'
                     ? 'Leave blank for unlimited redemptions. Maximum 1000 per reward.'
                     : 'Deixe em branco para permitir resgates sem limite. Máximo de 1000 por recompensa.'}
