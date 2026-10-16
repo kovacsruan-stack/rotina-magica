@@ -298,8 +298,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
 });
 
 app.post('/api/auth/demo-session', async (_req: Request, res: Response) => {
-  if (process.env.NODE_ENV === 'production') {
-    res.status(404).json({ error: 'A demonstração compartilhada está desativada em produção.' });
+  if (process.env.NODE_ENV !== 'development' || process.env.ENABLE_DEMO_MODE !== 'true') {
+    res.status(404).json({ error: 'A demonstração compartilhada está desativada. Habilite-a explicitamente apenas em desenvolvimento.' });
     return;
   }
   try {
