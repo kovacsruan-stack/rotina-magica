@@ -451,11 +451,11 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   try {
-    await dbStore.transact((db) => {
+    const outcome = await dbStore.transact((db): { error?: string } => {
       const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+      if (!fam) return { error: 'Família não encontrada.' };
       if (fam.parentPinResetRequired) {
-        throw new Error('Por segurança, defina um novo PIN nas configurações da família antes de entrar no painel dos responsáveis.');
+        return { error: 'Por segurança, defina um novo PIN nas configurações da família antes de entrar no painel dos responsáveis.' };
       }
 
       const now = Date.now();
@@ -463,37 +463,38 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
         const remainingSeconds = Math.ceil(
           (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
         );
-        throw new Error(
-          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
-        );
+        return {
+          error: `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
+        };
       }
 
       const isMatch = verifySecret(cleanPin, fam.parentPinHash);
-
       if (!isMatch) {
         const attempts = (fam.parentPinAttempts || 0) + 1;
         fam.parentPinAttempts = attempts;
 
         if (attempts >= 5) {
-          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
           fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
           fam.parentPinAttempts = 0;
-          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
+          return { error: 'PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.' };
         }
 
-        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
+        // Retornar erro após a transação permitir que a contagem seja persistida.
+        return { error: `PIN incorreto. Tentativa ${attempts} de 5.` };
       }
 
-      // Sucesso: reseta contador de tentativas
       fam.parentPinAttempts = 0;
       fam.parentPinLockedUntil = undefined;
-
-      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
       if (needsSecretRehash(fam.parentPinHash)) {
         fam.parentPinHash = hashSecretSecure(cleanPin);
       }
+      return {};
     });
 
+    if (outcome.error) {
+      res.status(403).json({ error: outcome.error });
+      return;
+    }
     res.json({ ok: true });
   } catch (err) {
     res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
