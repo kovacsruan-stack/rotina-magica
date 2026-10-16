@@ -23,10 +23,12 @@ export function calculateChildStarBalance(
 ): number {
   const rawTotal = transactions
     .filter(
-      (tx) => tx.familyId === familyId && tx.childId === childId && Number.isFinite(tx.amount)
+      (tx) => tx.familyId === familyId && tx.childId === childId && Number.isSafeInteger(tx.amount)
     )
     .reduce((acc, tx) => acc + tx.amount, 0);
-  return Math.max(0, rawTotal);
+  // Safe individual amounts can still overflow when accumulated. Never expose
+  // Infinity or an imprecise balance to authorize a reward redemption.
+  return Number.isSafeInteger(rawTotal) ? Math.max(0, rawTotal) : 0;
 }
 
 /**
