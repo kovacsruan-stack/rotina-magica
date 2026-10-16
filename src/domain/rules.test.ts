@@ -6,6 +6,9 @@ import {
   canActivateMission,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  isMissionUnlockedAt,
+  isMissionScheduledForToday,
+  getMissionDateKey,
   validateRewardRedemptionRequest,
   evaluateRedemptionTransition,
   validateProfilePhoto,
@@ -13,6 +16,60 @@ import {
   formatCurrencyPrice
 } from './rules.ts';
 import type { ChildProfile, Mission, MissionCompletion, Reward, StarTransaction } from './types.ts';
+
+const scheduleTestMission = (overrides: Partial<Mission> = {}): Mission => ({
+  id: 'schedule-test',
+  familyId: 'family-test',
+  childId: 'all',
+  title: 'Missão de teste',
+  category: 'Higiene',
+  icon: 'sparkles',
+  starsReward: 5,
+  daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+  frequency: 'daily',
+  requiresApproval: false,
+  status: 'active',
+  createdAt: '2026-10-16T00:00:00.000Z',
+  ...overrides
+});
+
+test('missions without a scheduled time are available all day', () => {
+  const mission = scheduleTestMission({ timeZone: 'America/Sao_Paulo' });
+
+  assert.equal(isMissionUnlockedAt(mission, new Date('2026-10-16T02:00:00.000Z')), true);
+  assert.equal(isMissionUnlockedAt(mission, new Date('2026-10-16T23:59:00.000Z')), true);
+});
+
+test('timed missions remain locked until their scheduled local minute', () => {
+  const mission = scheduleTestMission({
+    scheduledTime: '08:30',
+    timeZone: 'America/Sao_Paulo'
+  });
+
+  // 11:29 UTC is 08:29 in São Paulo; the task must remain locked.
+  assert.equal(isMissionUnlockedAt(mission, new Date('2026-10-16T11:29:00.000Z')), false);
+  // The exact scheduled minute unlocks the task; it remains available afterwards.
+  assert.equal(isMissionUnlockedAt(mission, new Date('2026-10-16T11:30:00.000Z')), true);
+  assert.equal(isMissionUnlockedAt(mission, new Date('2026-10-16T18:00:00.000Z')), true);
+});
+
+test('mission day and completion date are calculated in the configured timezone', () => {
+  const mission = scheduleTestMission({
+    daysOfWeek: [5],
+    timeZone: 'America/Sao_Paulo'
+  });
+  const now = new Date('2026-10-16T02:00:00.000Z');
+
+  assert.equal(isMissionScheduledForToday(mission, now), true);
+  assert.equal(getMissionDateKey(mission, now), '2026-10-15');
+  assert.equal(
+    isMissionScheduledForToday(
+      scheduleTestMission({ daysOfWeek: [4], timeZone: 'America/Sao_Paulo' }),
+      now
+    ),
+    true
+  );
+});
 
 test('calculateChildStarBalance computes accurate star sums and debits', () => {
   const transactions: StarTransaction[] = [
