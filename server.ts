@@ -913,8 +913,8 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
     }
 
     const stars = Number(starsReward);
-    if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-      res.status(400).json({ error: 'A quantidade de estrelas deve ser entre 1 e 100.' });
+    if (!Number.isSafeInteger(stars) || stars < 1 || stars > 100) {
+      res.status(400).json({ error: 'A quantidade de estrelas deve ser um número inteiro entre 1 e 100.' });
       return;
     }
 
@@ -1030,10 +1030,10 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
       if (updates.starsReward !== undefined) {
         const stars = Number(updates.starsReward);
-        if (!Number.isFinite(stars) || stars < 1 || stars > 100) {
-          throw new Error('A recompensa deve estar entre 1 e 100 estrelas.');
+        if (!Number.isSafeInteger(stars) || stars < 1 || stars > 100) {
+          throw new Error('A recompensa deve ser um número inteiro entre 1 e 100 estrelas.');
         }
-        mission.starsReward = Math.round(stars);
+        mission.starsReward = stars;
       }
       if (updates.daysOfWeek !== undefined) {
         const validDayCodes = new Set(DAYS_OF_WEEK.map((day) => day.id));
