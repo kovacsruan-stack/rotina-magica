@@ -1251,7 +1251,7 @@ app.delete('/api/family/members/:memberId', requireAuth, async (req: Authenticat
       res.status(400).json({ error: result.error });
       return;
     }
-    res.json({ snapshot: buildFamilySnapshot(result.familyId) });
+    res.json({ snapshot: buildFamilySnapshot(result.familyId, !req.memberId) });
   } catch {
     res.status(500).json({ error: 'Não foi possível remover o acesso agora. Tente novamente.' });
   }
