@@ -94,3 +94,17 @@ Não mesclar a PR nem liberar para famílias reais enquanto persistência compar
 - [ ] Planejar armazenamento privado de fotos em object storage antes de crescer além da demonstração; definir retenção/exclusão e controles de acesso.
 - [ ] Fazer teste de usabilidade com crianças pré-leitoras e responsáveis, mantendo imagem e áudio opcionais.
 - Mais detalhes: `docs/CHILD_EXPERIENCE_ACCESSIBILITY.md`.
+
+
+## Experiência infantil e responsividade tablet (16/10/2026)
+- [x] Adicionar upload opcional de foto de perfil infantil, otimizada no navegador e validada no backend (JPG/PNG/WebP, limite estrito; mascote continua disponível se não houver foto).
+- [x] Adicionar testes unitários para validar os dados de foto e rejeitar SVG, URLs remotas, conteúdo inválido e arquivos acima do limite.
+- [x] Exibir a foto escolhida no seletor de perfil e nas telas que reutilizam o avatar.
+- [x] Incluir a companheira 2D Lumi com expressões contextuais, animação suave e mensagem de incentivo.
+- [x] Adicionar leitura de missões por voz usando a API de fala do navegador, além da leitura do incentivo da Lumi; oferecer ação para parar o áudio.
+- [x] Reduzir a navegação infantil em tablet para as abas compactas quando não há largura suficiente.
+- [x] Reorganizar o menu dos responsáveis em uma grade compacta em tablet, reduzir competição entre navegação principal e ações do cabeçalho, e evitar a compressão do conteúdo.
+- [ ] Verificar o resultado no preview atualizado em larguras de celular, tablet, notebook e desktop; esta rodada alterou o código, mas não executou QA visual automatizado.
+- [ ] Executar `npm test`, `npm run lint` e `npm run build` no HEAD atual. Não declarar os testes aprovados até haver execução real.
+- [ ] Para produção, substituir fotos base64 na persistência por storage privado de objetos com URLs assinadas e política de retenção/exclusão; o data URL limitado é uma solução de transição para o store atual.
+- [ ] Revisar consentimento e tratamento de fotos de crianças, documentando finalidade, retenção, exclusão e acesso restrito aos responsáveis.
