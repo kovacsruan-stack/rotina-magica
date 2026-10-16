@@ -1253,9 +1253,10 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
     return;
   }
 
-  res.json({
-    configured: true,
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready`
+  // Não simular checkout: só habilitar quando houver criação real de sessão Stripe.
+  res.status(503).json({
+    configured: false,
+    error: 'Checkout ainda não implementado. A cobrança permanece desativada para evitar pagamentos ou assinaturas inconsistentes.'
   });
 });
 
@@ -1264,14 +1265,14 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
   const signature = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  if (!webhookSecret || !signature) {
-    res.status(400).json({
-      error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
-    });
-    return;
-  }
-
-  res.json({ received: true });
+  // Não aceitar eventos até validar a assinatura criptograficamente e processar
+  // os eventos com idempotência. Presença de cabeçalho/segredo não autentica webhook.
+  void webhookSecret;
+  void signature;
+  res.status(503).json({
+    received: false,
+    error: 'Webhook Stripe desativado até a validação criptográfica e o processamento idempotente serem implementados.'
+  });
 });
 
 // ============================================================================
