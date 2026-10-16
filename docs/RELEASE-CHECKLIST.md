@@ -100,3 +100,5 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que a exclusão exige senha atual e nome exato da família, bloqueia contas convidadas e limita tentativas inválidas.
 - [ ] Confirmar que a sessão local permanece ativa se a exclusão falhar e só é removida após resposta de sucesso.
 - [ ] Confirmar que a falha ao cancelar uma assinatura Stripe preserva todos os dados familiares.
+
+- [ ] Confirmar que status local `inactive` com ID Stripe persistido exige cancelamento antes da exclusão; status sem ID não deve tentar cancelar assinatura desconhecida.
