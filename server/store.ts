@@ -463,7 +463,8 @@ export function migrateExistingUsersPin(db: DatabaseState): MigrationResult {
       // controlada em vez de conceder acesso parental com 0000.
       const temporaryUnknownPin = String(crypto.randomInt(0, 10_000)).padStart(4, '0');
       family.parentPinHash = hashSecretSecure(temporaryUnknownPin);
-      details.push(`Família ${family.id}: PIN ausente substituído por um PIN aleatório não divulgado; acesso parental deve ser recuperado pelo fluxo administrativo.`);
+      family.parentPinResetRequired = true;
+      details.push(`Família ${family.id}: PIN ausente substituído por hash aleatório; é obrigatório definir novo PIN autenticado.`);
       changed = true;
     }
 
