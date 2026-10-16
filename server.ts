@@ -28,6 +28,7 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  isValidCalendarDateKey,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
 import {
@@ -720,6 +721,13 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       res.status(400).json({ error: 'Informe o nome ou apelido da criança (mínimo de 2 letras).' });
       return;
     }
+    if (birthDate) {
+      const today = getTodayDateKey();
+      if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
+        res.status(400).json({ error: 'Informe uma data de nascimento válida, no formato AAAA-MM-DD, que não seja futura.' });
+        return;
+      }
+    }
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -755,6 +763,13 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
     const familyId = req.familyId!;
     const { childId } = req.params;
     const { name, birthDate, avatarId, themeColor, status } = req.body as Partial<ChildProfile>;
+    if (birthDate !== undefined && birthDate !== '') {
+      const today = getTodayDateKey();
+      if (!isValidCalendarDateKey(birthDate) || birthDate > today) {
+        res.status(400).json({ error: 'Informe uma data de nascimento válida, no formato AAAA-MM-DD, que não seja futura.' });
+        return;
+      }
+    }
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
