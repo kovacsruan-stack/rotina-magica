@@ -222,3 +222,4 @@
 
 - Endpoints de missão agora rejeitam dias da semana desconhecidos ou duplicados tanto na criação quanto na edição; a edição também valida propriedade familiar do perfil atribuído.
 - Limites de resgate de recompensas são validados como inteiros finitos não negativos antes de persistir, evitando `Infinity` ou valores malformados no JSON local.
+- A regra de resgate agora rejeita contadores e limites de resgates que não sejam inteiros finitos não negativos, com testes de regressão adicionais. Os testes ainda não foram executados nesta sessão.
