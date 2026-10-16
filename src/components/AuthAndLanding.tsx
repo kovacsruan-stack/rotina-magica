@@ -28,11 +28,44 @@ export function AuthAndLanding({
   onEnterDemoFamily,
   demoEnabled = false
 }: AuthAndLandingProps) {
-  const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => localStorage.getItem('rotina_magica_language') === 'en' ? 'en' : 'pt-BR');
+  const [language, setLanguage] = useState<'pt-BR' | 'en'>(() => {
+    const saved = localStorage.getItem('rotina_magica_language');
+    if (saved === 'en' || saved === 'pt-BR') return saved;
+    return /^en(?:-|$)/i.test(navigator.language || '') ? 'en' : 'pt-BR';
+  });
+  const [regionalPricing, setRegionalPricing] = useState<{ country: string; currency: 'BRL' | 'EUR' | 'USD'; monthly: number; yearly: number }>(() => {
+    const locale = (typeof navigator !== 'undefined' ? navigator.language : 'pt-BR').toLowerCase();
+    if (locale.includes('-us') || locale.includes('-ca')) return { country: locale.endsWith('-ca') ? 'CA' : 'US', currency: 'USD', monthly: 4.99, yearly: 39.99 };
+    if (/-(at|be|cy|de|ee|es|fi|fr|gr|hr|ie|it|lt|lu|lv|mt|nl|pt|sk|si)/.test(locale)) return { country: locale.slice(-2).toUpperCase(), currency: 'EUR', monthly: 4.99, yearly: 39.99 };
+    return { country: 'BR', currency: 'BRL', monthly: 14.90, yearly: 119.90 };
+  });
   const isEnglish = language === 'en';
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/region', { headers: { Accept: 'application/json' } })
+      .then((response) => response.ok ? response.json() : null)
+      .then((result) => {
+        if (!active || !result?.pricing) return;
+        const country = typeof result.country === 'string' ? result.country : 'BR';
+        const pricing = result.pricing;
+        if (['BRL', 'EUR', 'USD'].includes(pricing.currency) && Number.isFinite(pricing.monthly) && Number.isFinite(pricing.yearly)) {
+          setRegionalPricing({ country, currency: pricing.currency, monthly: pricing.monthly, yearly: pricing.yearly });
+        }
+        if (!localStorage.getItem('rotina_magica_language')) {
+          const nextLanguage = country === 'BR' ? 'pt-BR' : 'en';
+          setLanguage(nextLanguage);
+          document.documentElement.lang = nextLanguage;
+        }
+      })
+      .catch(() => {
+        // Keep locale-based defaults if the hosting platform does not provide country headers.
+      });
+    return () => { active = false; };
+  }, []);
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'recover' | 'resetWithToken'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -543,8 +576,10 @@ export function AuthAndLanding({
             <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
               <h3 className="text-lg font-bold text-slate-900">{PLAN_CONFIGS.premium.name}</h3>
               <p className="text-2xl font-bold text-slate-900 tabular-nums">
-                R$ 14,90/mês <span className="text-xs font-normal text-slate-500">ou R$ 119,90/ano</span>
+                {new Intl.NumberFormat(isEnglish ? 'en-US' : 'pt-BR', { style: 'currency', currency: regionalPricing.currency }).format(regionalPricing.monthly)}{isEnglish ? '/month' : '/mês'}
+                <span className="block text-xs font-normal text-slate-500">{isEnglish ? 'or' : 'ou'} {new Intl.NumberFormat(isEnglish ? 'en-US' : 'pt-BR', { style: 'currency', currency: regionalPricing.currency }).format(regionalPricing.yearly)}{isEnglish ? '/year' : '/ano'}</span>
               </p>
+              <p className="text-[11px] text-slate-500">{isEnglish ? 'Prices shown for your region. Final billing availability depends on payment configuration.' : 'Preços exibidos para sua região. A cobrança depende da configuração do pagamento.'}</p>
               <ul className="space-y-2 text-xs text-slate-600">
                 {PLAN_CONFIGS.premium.features.map((f) => (
                   <li key={f} className="flex items-center gap-2">
