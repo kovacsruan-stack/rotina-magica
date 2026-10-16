@@ -223,7 +223,7 @@ export function ChildExperience({
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              Minhas Missões ({todaysMissions.length})
+              {isEnglish ? `My Missions (${todaysMissions.length})` : `Minhas Missões (${todaysMissions.length})`}
             </button>
             <button
               type="button"
@@ -234,7 +234,7 @@ export function ChildExperience({
                   : 'text-slate-700 hover:text-slate-900'
               }`}
             >
-              Baú de Recompensas ({availableRewards.length})
+              {isEnglish ? `Reward Chest (${availableRewards.length})` : `Baú de Recompensas (${availableRewards.length})`}
             </button>
           </nav>
 
@@ -243,11 +243,11 @@ export function ChildExperience({
             <select id="child-language-main" aria-label="Language / Idioma" value={language} onChange={(e) => { const next = e.target.value === 'en' ? 'en' : 'pt-BR'; setLanguage(next); localStorage.setItem('rotina_magica_language', next); }} className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-semibold"><option value="pt-BR">🇧🇷 PT</option><option value="en">🇺🇸 EN</option></select>
             <button
               type="button"
-              onClick={onRequestParentExit}
+              onClick={handleRequestParentExit}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 min-h-[40px]"
             >
               <Lock className="w-3.5 h-3.5" />
-              Área dos Pais
+              {isEnglish ? 'Parent Area' : 'Área dos Pais'}
             </button>
           </div>
         </div>
@@ -265,7 +265,7 @@ export function ChildExperience({
                 : 'text-slate-700'
             }`}
           >
-            Missões ({todaysMissions.length})
+            {isEnglish ? `Missions (${todaysMissions.length})` : `Missões (${todaysMissions.length})`}
           </button>
           <button
             type="button"
@@ -276,7 +276,7 @@ export function ChildExperience({
                 : 'text-slate-700'
             }`}
           >
-            Recompensas ({availableRewards.length})
+            {isEnglish ? `Rewards (${availableRewards.length})` : `Recompensas (${availableRewards.length})`}
           </button>
         </div>
 
@@ -309,10 +309,10 @@ export function ChildExperience({
               <MascotAvatar avatarId={currentChild.avatarId} size="xl" photoDataUrl={currentChild.photoDataUrl} />
               <div>
                 <p className="text-xs font-semibold text-amber-700 mb-1">
-                  Olá, explorador(a) das estrelas!
+                  {isEnglish ? 'Hello, star explorer!' : 'Olá, explorador(a) das estrelas!'}
                 </p>
                 <h1 className="text-2xl md:text-3xl font-bold text-slate-900 font-display">
-                  Dia Mágico de {currentChild.name}
+                  {isEnglish ? `${currentChild.name}'s Magic Day` : `Dia Mágico de ${currentChild.name}`}
                 </h1>
                 <p className="text-sm text-slate-600 mt-1">{encouragementMessage}</p>
               </div>
@@ -339,10 +339,10 @@ export function ChildExperience({
           <div className="mt-6 pt-5 border-t border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs sm:text-sm font-semibold mb-2">
               <span className="text-slate-700">
-                Progresso das missões de hoje
+                {isEnglish ? "Today's mission progress" : 'Progresso das missões de hoje'}
               </span>
               <span className="text-slate-900 tabular-nums">
-                {completedOrPendingCount} de {todaysMissions.length} concluídas ({progressPercentage}%)
+                {isEnglish ? `${completedOrPendingCount} of ${todaysMissions.length} complete (${progressPercentage}%)` : `${completedOrPendingCount} de ${todaysMissions.length} concluídas (${progressPercentage}%)`}
               </span>
             </div>
             <div className="w-full h-4 bg-slate-100 rounded-full overflow-hidden">
@@ -379,7 +379,7 @@ export function ChildExperience({
               onClick={() => setCelebrationMessage(null)}
               className="px-3 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 rounded-lg transition-colors whitespace-nowrap"
             >
-              Entendi!
+              {isEnglish ? 'Got it!' : 'Entendi!'}
             </button>
           </div>
         )}
@@ -395,7 +395,7 @@ export function ChildExperience({
               onClick={() => setFeedbackError(null)}
               className="text-xs font-semibold underline ml-4 whitespace-nowrap"
             >
-              Fechar
+              {isEnglish ? 'Close' : 'Fechar'}
             </button>
           </div>
         )}
@@ -408,17 +408,17 @@ export function ChildExperience({
                 {isEnglish ? "Today’s Missions" : "Missões de Hoje"}
               </h2>
               <span className="text-xs text-slate-500">
-                Toque em &ldquo;Concluir Missão&rdquo; quando terminar cada tarefa
+                {isEnglish ? 'Tap “Complete mission” after you finish a task' : 'Toque em “Concluir missão” quando terminar a tarefa'}
               </span>
             </div>
 
             {todaysMissions.length === 0 ? (
               <div className="bg-white border border-slate-200 rounded-3xl p-8 text-center">
                 <p className="text-base font-semibold text-slate-800">
-                  Nenhuma missão programada para hoje!
+                  {isEnglish ? 'No missions scheduled for today!' : 'Nenhuma missão programada para hoje!'}
                 </p>
                 <p className="text-sm text-slate-500 mt-1">
-                  Aproveite para brincar ou peça aos seus responsáveis para criar novas missões.
+                  {isEnglish ? 'Enjoy some playtime, or ask your parent to add a new mission.' : 'Aproveite para brincar ou peça aos seus responsáveis para criar novas missões.'}
                 </p>
               </div>
             ) : (
@@ -465,7 +465,7 @@ export function ChildExperience({
                             )}
                             <span aria-hidden="true">·</span>
                             <span className="font-semibold text-amber-700 tabular-nums">
-                              +{mission.starsReward} estrelas
+                              +{mission.starsReward} {isEnglish ? 'stars' : 'estrelas'}
                             </span>
                           </div>
 
@@ -537,7 +537,7 @@ export function ChildExperience({
                 {isEnglish ? "Reward Chest" : "Baú de Recompensas"}
               </h2>
               <p className="text-sm text-slate-600 mt-0.5">
-                Troque suas estrelas conquistadas por momentos especiais em família!
+                {isEnglish ? 'Trade your stars for special moments with your family!' : 'Troque suas estrelas conquistadas por momentos especiais em família!'}
               </p>
             </div>
 
@@ -561,13 +561,13 @@ export function ChildExperience({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
                           <span className="font-semibold text-amber-800 tabular-nums">
-                            Custo: {reward.costStars} estrelas
+                            {isEnglish ? 'Cost' : 'Custo'}: {reward.costStars} {isEnglish ? 'stars' : 'estrelas'}
                           </span>
                           {reward.redemptionLimit && (
                             <>
                               <span aria-hidden="true">·</span>
                               <span className="tabular-nums">
-                                Restam {Math.max(0, reward.redemptionLimit - reward.redemptionsCount)}
+                                {isEnglish ? 'Left' : 'Restam'} {Math.max(0, reward.redemptionLimit - reward.redemptionsCount)}
                               </span>
                             </>
                           )}
