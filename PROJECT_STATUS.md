@@ -178,3 +178,10 @@
 - A CI foi ampliada para executar `npm audit --audit-level=high` antes dos testes. É uma alteração do workflow, não evidência de que a auditoria passou: a execução precisa ser verificada no commit candidato.
 - Nenhum segredo foi adicionado ao repositório. O exemplo de ambiente continua usando chaves e valores vazios para evitar credenciais fictícias que pareçam reais.
 - Nenhum teste, lint ou build foi executado diretamente nesta rodada. A CI conhecida segue sem resultado confiável de etapas; manter a PR em rascunho.
+
+## Atualização de acompanhamento — 16/10/2026
+
+- Commits desta rodada: `e571b6b` (testes de billing), `d14ad2b` (validação de portas Stripe) e `36c2535` (testes de regressão para portas), seguidos pela atualização desta documentação.
+- O commit atual não possui status checks reportados pelo GitHub; isso não equivale a CI aprovada. A PR #2 permanece aberta, em rascunho e sem merge.
+- Os testes foram escritos, mas não foram executados por um runner disponível nesta sessão. Próximo passo verificável: resolver a execução do GitHub Actions ou executar `npm ci && npm test && npm run lint && npm run build` em ambiente local limpo e anexar os resultados.
+- Não alterar o bloqueio de chaves live nem habilitar cobrança real nesta etapa.
