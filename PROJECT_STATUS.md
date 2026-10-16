@@ -43,7 +43,7 @@
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
 - A verificação de hashes scrypt rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; há testes para hash excessivamente longo, caracteres inválidos, chave derivada truncada e comparação UTF-8 legada. A CI dos commits recentes ainda precisa confirmar todos os testes.
 
-- Há um registro histórico de CI bem-sucedida no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; ele não valida o HEAD atual `d9a74a773833137e047e9f3d98a502cc6fcb39e0` nem as alterações posteriores. O HEAD atual segue sem validação executável confirmada.
+- Há um registro histórico de CI bem-sucedida no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; ele não valida o HEAD atual da branch de trabalho nem as alterações posteriores. O HEAD atual segue sem validação executável confirmada.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
 
 ## Bloqueios críticos para produção
