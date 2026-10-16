@@ -88,7 +88,6 @@ function getRequestCountry(req: Request): string | undefined {
   const country = (
     (req.headers['cf-ipcountry'] as string) ||
     (req.headers['x-vercel-ip-country'] as string) ||
-    (req.headers['x-country-code'] as string) ||
     ''
   ).trim().toUpperCase();
 
