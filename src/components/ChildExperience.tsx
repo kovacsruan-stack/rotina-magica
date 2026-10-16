@@ -194,7 +194,7 @@ export function ChildExperience({
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label={isEnglish ? "Child Navigation" : "Navegação da Criança"}>
+          <nav className="hidden lg:flex items-center gap-2 bg-amber-50/80 p-1 rounded-xl border border-amber-200/60" aria-label={isEnglish ? "Child Navigation" : "Navegação da Criança"}>
             <button
               type="button"
               onClick={() => setActiveSubTab('missions')}
@@ -236,7 +236,7 @@ export function ChildExperience({
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
         {/* Seletor de Abas Mobile (visível em celulares, toque >= 44px) */}
-        <div className="grid grid-cols-2 gap-2 md:hidden bg-amber-50/90 p-1.5 rounded-2xl border border-amber-200/70">
+        <div className="grid grid-cols-2 gap-2 lg:hidden bg-amber-50/90 p-1.5 rounded-2xl border border-amber-200/70">
           <button
             type="button"
             onClick={() => setActiveSubTab('missions')}
