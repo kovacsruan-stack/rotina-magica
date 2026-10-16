@@ -269,3 +269,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - UX e internacionalização: formulário de recompensa suporta limite opcional de resgates e informa o limite atingido. Sanitização textual preserva nomes internacionais em Unicode e elimina caracteres de controle; testes adicionados. Essas alterações foram comitadas na branch de integração, mas ainda aguardam CI verde.
 
 - Reprodutibilidade do ambiente: `package.json` agora declara Node.js `>=22.18.0` e `.nvmrc` fixa `22.18.0`, alinhando execução local e CI com a execução nativa de testes TypeScript. Ainda falta lockfile npm e uma execução CI com logs para confirmar a cadeia completa.
+
+- Agendamento: validação IANA de fuso horário centralizada e coberta por testes; edição não deixa uma missão nova cair implicitamente no fuso do servidor quando o campo é limpo.
