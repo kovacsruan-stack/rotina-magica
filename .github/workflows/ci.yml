@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - migration/full-project-from-google-studio
   pull_request:
     branches:
       - main
