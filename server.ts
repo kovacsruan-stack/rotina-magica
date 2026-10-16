@@ -1444,7 +1444,7 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       });
     }
 
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\\/$/, '');
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
     const successUrl = process.env.STRIPE_SUCCESS_URL || `${appUrl}/billing/success?session_id={CHECKOUT_SESSION_ID}`;
     const cancelUrl = process.env.STRIPE_CANCEL_URL || `${appUrl}/billing/cancelled`;
     if (!isSafeStripeReturnUrl(successUrl, appUrl, process.env.NODE_ENV)
