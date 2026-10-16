@@ -2738,7 +2738,12 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         eventType === 'customer.subscription.created' ||
         eventType === 'customer.subscription.updated' ||
         eventType === 'customer.subscription.deleted';
-      const affectedFamilyId = isSubscriptionEvent ? metadataFamilyId : (eventType === 'checkout.session.completed' ? familyId : undefined);
+      const isCheckoutEvent = eventType === 'checkout.session.completed';
+      const affectedFamilyId = isSubscriptionEvent
+        ? metadataFamilyId
+        : isCheckoutEvent
+          ? familyId
+          : undefined;
       const affectedFamily = affectedFamilyId
         ? db.families.find((item) => item.id === affectedFamilyId)
         : undefined;
@@ -2747,7 +2752,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       // A delayed event for a previous subscription must not cancel/downgrade a newer one.
       const eventSubscriptionId = isSubscriptionEvent && typeof object.id === 'string'
         ? object.id
-        : eventType === 'checkout.session.completed' && typeof object.subscription === 'string'
+        : isCheckoutEvent && typeof object.subscription === 'string'
           ? object.subscription
           : undefined;
       if (
@@ -2762,7 +2767,15 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         shouldApplyState = false;
       }
 
-      if (shouldApplyState && affectedFamily && eventCreatedAt !== undefined) {
+      const checkoutConfirmsPaidSubscription =
+        isCheckoutEvent &&
+        object.mode === 'subscription' &&
+        (object.payment_status === 'paid' || object.payment_status === 'no_payment_required');
+      const hasApplicableBillingPayload = Boolean(
+        affectedFamily && (checkoutConfirmsPaidSubscription || isSubscriptionEvent)
+      );
+
+      if (shouldApplyState && hasApplicableBillingPayload && affectedFamily && eventCreatedAt !== undefined) {
         if (isStripeEventStale(affectedFamily.stripeLastEventCreatedAt, eventCreatedAt)) {
           shouldApplyState = false;
         } else {
@@ -2770,65 +2783,58 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
         }
       }
 
-      if (shouldApplyState) {
-        if (eventType === 'checkout.session.completed' && familyId) {
-          const mode = object.mode;
-          const paymentStatus = object.payment_status;
-          if (
-            mode === 'subscription' &&
-            (paymentStatus === 'paid' || paymentStatus === 'no_payment_required')
-          ) {
-            const family = db.families.find((item) => item.id === familyId);
-            if (family) {
-              family.planTier = 'premium';
-              family.stripeSubscriptionStatus = 'active';
-              if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
-              if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
-              family.stripePastDueSince = undefined;
-            }
-          }
+      if (shouldApplyState && checkoutConfirmsPaidSubscription && familyId) {
+        const family = db.families.find((item) => item.id === familyId);
+        if (family) {
+          family.planTier = 'premium';
+          family.stripeSubscriptionStatus = 'active';
+          if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+          if (typeof object.subscription === 'string') family.stripeSubscriptionId = object.subscription;
+          family.stripePastDueSince = undefined;
         }
-  
-        if (
-          (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
-          metadataFamilyId
-        ) {
-          const status = typeof object.status === 'string' ? object.status : 'inactive';
-          const family = db.families.find((item) => item.id === metadataFamilyId);
-          if (family) {
-            if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
-            if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
-            if (status === 'active' || status === 'trialing') {
-              family.planTier = 'premium';
-              family.stripeSubscriptionStatus = 'active';
-              family.stripePastDueSince = undefined;
-            } else if (status === 'past_due') {
-              const entitlement = reconcilePastDueEntitlement({
-                planTier: family.planTier,
-                stripePastDueSince: family.stripePastDueSince
-              });
-              family.planTier = entitlement.planTier;
-              family.stripePastDueSince = entitlement.stripePastDueSince;
-              family.stripeSubscriptionStatus = 'past_due';
-            } else {
-              family.planTier = 'free';
-              family.stripeSubscriptionStatus = 'inactive';
-              family.stripePastDueSince = undefined;
-            }
-          }
-        }
-  
-        if (eventType === 'customer.subscription.deleted' && metadataFamilyId) {
-          const family = db.families.find((item) => item.id === metadataFamilyId);
-          if (family) {
+      }
+
+      if (
+        shouldApplyState &&
+        (eventType === 'customer.subscription.created' || eventType === 'customer.subscription.updated') &&
+        metadataFamilyId
+      ) {
+        const status = typeof object.status === 'string' ? object.status : 'inactive';
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          if (typeof object.customer === 'string') family.stripeCustomerId = object.customer;
+          if (typeof object.id === 'string') family.stripeSubscriptionId = object.id;
+
+          if (status === 'active' || status === 'trialing') {
+            family.planTier = 'premium';
+            family.stripeSubscriptionStatus = 'active';
+            family.stripePastDueSince = undefined;
+          } else if (status === 'past_due') {
+            const entitlement = reconcilePastDueEntitlement({
+              planTier: family.planTier,
+              stripePastDueSince: family.stripePastDueSince
+            });
+            family.planTier = entitlement.planTier;
+            family.stripePastDueSince = entitlement.stripePastDueSince;
+            family.stripeSubscriptionStatus = 'past_due';
+          } else {
             family.planTier = 'free';
             family.stripeSubscriptionStatus = 'inactive';
             family.stripePastDueSince = undefined;
-            family.stripeSubscriptionId = undefined;
           }
         }
-  
+      }
+
+      if (shouldApplyState && eventType === 'customer.subscription.deleted' && metadataFamilyId) {
+        const family = db.families.find((item) => item.id === metadataFamilyId);
+        if (family) {
+          family.planTier = 'free';
+          family.stripeSubscriptionStatus = 'inactive';
+          family.stripePastDueSince = undefined;
+          family.stripeSubscriptionId = undefined;
         }
+      }
+
       db.processedStripeEventIds.push(eventId);
       // Keep a bounded event ledger; Stripe retries are idempotent across normal retry windows.
       if (db.processedStripeEventIds.length > 10_000) {
