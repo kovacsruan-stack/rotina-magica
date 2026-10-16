@@ -192,6 +192,12 @@ export const api = {
     templateIds: string[];
     childId?: string;
     timeZone: string;
+    customizations?: Record<string, {
+      scheduledTime?: string | null;
+      starsReward?: number;
+      daysOfWeek?: DayOfWeek[];
+      requiresApproval?: boolean;
+    }>;
   }): Promise<{
     snapshot: FamilySnapshot;
     createdCount: number;
