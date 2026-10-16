@@ -203,6 +203,13 @@ test('validateRewardRedemptionRequest impede saldo negativo, outra família ou p
   });
   assert.equal(wrongFamily.allowed, false);
 
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionsCount: Number.NaN }, child, familyId: 'fam-1', currentBalance: 100
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: Number.POSITIVE_INFINITY }, child, familyId: 'fam-1', currentBalance: 100
+  }).allowed, false);
+
   // Dados numéricos inválidos nunca podem autorizar um débito de estrelas.
   for (const invalidCost of [Number.NaN, Number.POSITIVE_INFINITY, 0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
     const result = validateRewardRedemptionRequest({
