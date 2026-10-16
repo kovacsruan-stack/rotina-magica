@@ -16,6 +16,8 @@ function createInitialDatabase(): DatabaseSchema {
     passwordResetTokens: [],
     children: [],
     missions: [],
+    familyMembers: [],
+    familyInviteTokens: [],
     completions: [],
     transactions: [],
     rewards: [],
@@ -41,6 +43,8 @@ function normalizeDatabase(value: unknown): DatabaseSchema {
     'transactions',
     'rewards',
     'redemptions',
+    'familyMembers',
+    'familyInviteTokens',
     'processedStripeEventIds'
   ];
   const normalized = { ...initial, ...parsed } as DatabaseSchema;
