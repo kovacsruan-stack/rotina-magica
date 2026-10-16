@@ -168,7 +168,7 @@ export const KidView: React.FC<KidViewProps> = ({
     setLoadingMissionId(mission.id);
     setActionError(null);
     try {
-      const missionDateKey = getMissionDateKey(mission, clockNow);
+      const missionDateKey = getMissionDateKey(mission, new Date());
       const res = await api.completeMission(mission.id, activeChild.id, missionDateKey);
       onRefresh(res.snapshot);
       const loc = getLocalizedMission(mission, lang);
