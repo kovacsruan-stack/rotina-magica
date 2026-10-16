@@ -258,3 +258,10 @@
 
 - O cálculo de saldo agora ignora lançamentos fracionários ou fora do intervalo seguro e falha fechado para zero quando a soma acumulada deixa de ser um inteiro seguro, evitando saldo infinito/impreciso que pudesse autorizar resgates indevidos.
 - Criação e edição de missões agora rejeitam recompensas fracionárias em estrelas em vez de arredondar silenciosamente o valor editado. Foram adicionados testes de domínio para lançamentos fracionários e soma fora do intervalo seguro; não foram executados nesta rodada.
+
+
+## Integridade dos testes de segurança — 16/10/2026
+
+- Reparado `src/domain/security.test.ts`, que continha blocos de teste duplicados e trechos truncados no caso de senha excessivamente longa, deixando o arquivo sintaticamente inválido. A cobertura foi reorganizada em testes únicos para senhas acima de 256 caracteres, hashes scrypt malformados, limite de chaves do rate limiter e preservação de bloqueios ativos.
+- Corrigido o fixture do teste de sanitização para inserir um byte NUL real sem depender de escape textual ambíguo.
+- A correção foi gravada na branch, mas não foi executada por Node/CI; a sintaxe e a suíte ainda precisam ser verificadas num ambiente de execução. Não considerar esta correção validada apenas por revisão do conteúdo.
