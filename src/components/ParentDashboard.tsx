@@ -529,7 +529,7 @@ export function ParentDashboard({
               onClick={() => onEnterChildMode(activeChildren[0]?.id)}
               className="px-4 py-2.5 text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Abrir Modo Criança
+              {isEnglish ? 'Open Child Mode' : 'Abrir Modo Criança'}
             </button>
           </div>
         </div>
@@ -541,18 +541,18 @@ export function ParentDashboard({
         <aside className="lg:col-span-3 space-y-6">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
             <div>
-              <p className="text-xs text-slate-500">Conta Familiar</p>
+              <p className="text-xs text-slate-500">{isEnglish ? 'Family Account' : 'Conta Familiar'}</p>
               <h2 className="text-base font-bold text-slate-900 truncate">
                 {snapshot.family.familyName}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5 truncate">
-                Responsável: {snapshot.family.guardianName}
+                {isEnglish ? 'Guardian:' : 'Responsável:'} {snapshot.family.guardianName}
               </p>
             </div>
 
             <div className="pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span>Plano atual</span>
+                <span>{isEnglish ? 'Current plan' : 'Plano atual'}</span>
                 <span className="font-semibold text-slate-900">
                   {snapshot.planConfig.name}
                 </span>
@@ -583,7 +583,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Sparkles className="w-4 h-4" />
-                  Resumo e Aprovações
+                  {isEnglish ? 'Overview & Approvals' : 'Resumo e Aprovações'}
                 </span>
                 {(pendingCompletions.length > 0 || pendingRedemptions.length > 0) && (
                   <span className="tabular-nums">
@@ -635,7 +635,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Gift className="w-4 h-4" />
-                  Recompensas e Resgates
+                  {isEnglish ? 'Rewards & Redemptions' : 'Recompensas e Resgates'}
                 </span>
                 <span className="tabular-nums">{snapshot.rewards.length}</span>
               </button>
@@ -651,7 +651,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <History className="w-4 h-4" />
-                  Extrato de Estrelas
+                  {isEnglish ? 'Star Ledger' : 'Extrato de Estrelas'}
                 </span>
                 <span className="tabular-nums">{snapshot.transactions.length}</span>
               </button>
@@ -667,7 +667,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Crown className="w-4 h-4" />
-                  Plano e Assinatura
+                  {isEnglish ? 'Plan & Subscription' : 'Plano e Assinatura'}
                 </span>
               </button>
 
@@ -682,7 +682,7 @@ export function ParentDashboard({
               >
                 <span className="flex items-center gap-2.5">
                   <Settings className="w-4 h-4" />
-                  Segurança e Privacidade
+                  {isEnglish ? 'Security & Privacy' : 'Segurança e Privacidade'}
                 </span>
               </button>
             </nav>
@@ -694,7 +694,7 @@ export function ParentDashboard({
                 className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Encerrar Sessão
+                {isEnglish ? 'Log out' : 'Encerrar Sessão'}
               </button>
             </div>
           </div>
