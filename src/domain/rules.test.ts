@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateChildStarBalance,
+  isValidBirthDate,
+  isValidDaysOfWeek,
   canActivateChildProfile,
   canActivateMission,
   hasDuplicateCompletionForDate,
@@ -31,6 +33,23 @@ const scheduleTestMission = (overrides: Partial<Mission> = {}): Mission => ({
   status: 'active',
   createdAt: '2026-10-16T00:00:00.000Z',
   ...overrides
+});
+
+test('day-of-week validation rejects empty, duplicate, and out-of-range selections', () => {
+  assert.equal(isValidDaysOfWeek([0, 1, 6]), true);
+  assert.equal(isValidDaysOfWeek([0, 0]), false);
+  assert.equal(isValidDaysOfWeek([]), false);
+  assert.equal(isValidDaysOfWeek([7]), false);
+  assert.equal(isValidDaysOfWeek([1, '2']), false);
+});
+
+test('birth date validation rejects impossible dates and future dates', () => {
+  const today = new Date('2026-10-16T12:00:00.000Z');
+  assert.equal(isValidBirthDate('2020-02-29', today), true);
+  assert.equal(isValidBirthDate('2021-02-29', today), false);
+  assert.equal(isValidBirthDate('2027-01-01', today), false);
+  assert.equal(isValidBirthDate('16/10/2020', today), false);
+  assert.equal(isValidBirthDate('', today), false);
 });
 
 test('missions without a scheduled time are available all day', () => {
