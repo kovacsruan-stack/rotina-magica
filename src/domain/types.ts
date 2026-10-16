@@ -101,6 +101,7 @@ export interface FamilyAccount {
   parentPinResetRequired?: boolean;
   planTier: PlanTier;
   stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
   stripeSubscriptionStatus?: 'inactive' | 'active' | 'past_due' | 'canceled';
   lgpdConsent?: {
     consented: boolean;
