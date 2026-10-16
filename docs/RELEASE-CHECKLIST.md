@@ -26,6 +26,7 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Testar missão sem horário, missão com horário futuro e missão liberada no horário configurado.
 - [ ] Testar dias selecionados, domingo/sábado e mudança de data perto da meia-noite.
 - [ ] Testar pelo menos dois fusos IANA e uma mudança de horário de verão.
+- [ ] Confirmar que fusos IANA inválidos são rejeitados e que limpar o fuso não faz uma missão nova depender silenciosamente do fuso do servidor.
 - [ ] Confirmar que o servidor deriva a data da conclusão e rejeita uma data enviada pelo cliente que não corresponde à data local da missão.
 - [ ] Confirmar que aprovar a mesma conclusão repetidamente não duplica estrelas.
 - [ ] Confirmar que uma missão de outra família não pode ser concluída nem gerar transações.
@@ -37,6 +38,7 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que rejeitar/cancelar um resgate devolve as estrelas exatamente uma vez e libera a vaga do limite.
 - [ ] Confirmar que transições de estado inválidas não alteram o saldo.
 - [ ] Testar limites 1, 1000, zero/sem limite, valores fracionários e limite inferior a resgates existentes.
+- [ ] Confirmar que o formulário mostra contagem/limite e informa quando o limite foi atingido.
 - [ ] Testar duas solicitações concorrentes para o último resgate disponível e para o último saldo suficiente.
 
 ## 5. Stripe — somente modo de teste
@@ -49,6 +51,7 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Testar estados active, trialing, past_due, cancelamento e falha de pagamento.
 - [ ] Abrir o portal do cliente e testar atualização do método de pagamento/cancelamento.
 - [ ] Confirmar cancelamento remoto antes da exclusão dos dados; se Stripe falhar, os dados familiares devem permanecer.
+- [ ] Confirmar que uma conta com status active/past_due sem ID Stripe não pode ser apagada até a assinatura ser identificada.
 - [ ] Não habilitar chaves live até todos os cenários acima passarem e serem registrados.
 
 ## 6. Persistência e recuperação
@@ -63,6 +66,9 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 ## 7. Deploy, PWA e operação
 
 - [ ] Configurar `APP_URL` HTTPS, `DATABASE_URL`, SSL PostgreSQL, Stripe e e-mail como segredos do ambiente.
+- [ ] Validar nomes em scripts Unicode (por exemplo, chinês, cirílico e árabe) sem permitir caracteres de controle.
+- [ ] Confirmar idioma inicial por país confiável (BR/PT português; outros países inglês), fallback do navegador e respeito à escolha manual salva.
+- [ ] Usar Node.js 22.18.0 ou superior, conforme `.nvmrc` e `engines.node`.
 - [ ] Manter `ENABLE_DEV_RESET_TOKENS=false` em produção.
 - [ ] Configurar `TRUST_PROXY_HOPS` e `TRUST_GEOIP_HEADERS` somente depois de validar a topologia e impedir bypass da origem.
 - [ ] Confirmar que /health/live e /health/ready retornam os estados esperados.
