@@ -55,7 +55,7 @@ test('sanitizeText strips dangerous tags and limits length', () => {
   assert.equal(sanitizeText('李小龍'), '李小龍');
   assert.equal(sanitizeText('Ирина Петрова'), 'Ирина Петрова');
   assert.equal(sanitizeText('محمد علي'), 'محمد علي');
-  assert.equal(sanitizeText('Nome\\u0000Seguro'), 'NomeSeguro');
+  assert.equal(sanitizeText('Nome' + String.fromCharCode(0) + 'Seguro'), 'NomeSeguro');
   assert.equal(sanitizeText('Texto', -1), '');
 });
 
