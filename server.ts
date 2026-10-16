@@ -93,6 +93,7 @@ app.use(
 
 interface AuthenticatedRequest extends Request {
   familyId?: string;
+  memberId?: string;
   rawBody?: Buffer;
 }
 
@@ -189,7 +190,10 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
       rewards: db.rewards.filter((r) => r.familyId === familyId),
       redemptions: db.redemptions
         .filter((r) => r.familyId === familyId)
-        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
+        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)),
+      familyMembers: db.familyMembers
+        .filter((member) => member.familyId === familyId && member.status === 'active')
+        .map(({ passwordHash: _passwordHash, ...member }) => member)
     };
   });
 }
@@ -212,6 +216,7 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   }
 
   req.familyId = session.familyId;
+  req.memberId = session.memberId;
   next();
 }
 
@@ -347,7 +352,10 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
     }
 
     const result = await dbStore.transact((db) => {
-      if (db.families.some((f) => f.email.toLowerCase() === cleanEmail)) {
+      if (
+        db.families.some((family) => family.email.toLowerCase() === cleanEmail) ||
+        db.familyMembers.some((member) => member.email.toLowerCase() === cleanEmail)
+      ) {
         throw new Error('Já existe uma conta cadastrada com este e-mail.');
       }
 
@@ -532,26 +540,44 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       const nowIso = new Date().toISOString();
       db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
 
-      const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
-      if (!family || !verifySecret(password, family.passwordHash)) {
+      const family = db.families.find((item) => item.email.toLowerCase() === cleanEmail);
+      const familyMember = family
+        ? undefined
+        : db.familyMembers.find(
+            (member) => member.email.toLowerCase() === cleanEmail && member.status === 'active'
+          );
+      const passwordHash = family?.passwordHash || familyMember?.passwordHash;
+
+      if (!passwordHash || !verifySecret(password, passwordHash)) {
         loginRateLimiter.recordFailure(compositeKey);
         ipRateLimiter.recordFailure(ipKey);
         throw new Error('E-mail ou senha incorretos.');
       }
 
-      // Sucesso: reseta tentativas da chave composta
-      loginRateLimiter.recordSuccess(compositeKey);
+      const familyId = family?.id || familyMember?.familyId;
+      if (!familyId) throw new Error('E-mail ou senha incorretos.');
 
-      // Migração automática transparente para scrypt com salt aleatório se hash era legado
-      if (needsSecretRehash(family.passwordHash)) {
+      // Clear failed-attempt counters for the authenticated login.
+      loginRateLimiter.recordSuccess(compositeKey);
+      ipRateLimiter.recordSuccess(ipKey);
+
+      // Rehash legacy password hashes for both owner and invited guardian accounts.
+      if (family && needsSecretRehash(family.passwordHash)) {
         family.passwordHash = hashSecretSecure(password);
+      } else if (familyMember && needsSecretRehash(familyMember.passwordHash)) {
+        familyMember.passwordHash = hashSecretSecure(password);
       }
 
       const token = crypto.randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
-      db.sessions.push({ token, familyId: family.id, expiresAt });
+      db.sessions.push({
+        token,
+        familyId,
+        memberId: familyMember?.id,
+        expiresAt
+      });
 
-      return { token, familyId: family.id };
+      return { token, familyId };
     });
 
     const snapshot = buildFamilySnapshot(result.familyId);
@@ -738,6 +764,162 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
     return;
   }
   res.json({ snapshot });
+});
+
+app.post('/api/family/invites', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const { parentPin } = req.body as { parentPin?: string };
+  if (typeof parentPin !== 'string' || !/^\\d{4}$/.test(parentPin.trim())) {
+    res.status(400).json({ error: 'Informe o PIN parental de 4 dígitos para criar um convite.' });
+    return;
+  }
+
+  const configuredAppUrl = process.env.APP_URL?.trim();
+  let appUrl: URL;
+  try {
+    appUrl = new URL(configuredAppUrl || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000'));
+    if (!['http:', 'https:'].includes(appUrl.protocol)) throw new Error('Invalid protocol');
+    if (process.env.NODE_ENV === 'production' && appUrl.protocol !== 'https:') throw new Error('HTTPS required');
+  } catch {
+    res.status(500).json({ error: 'APP_URL precisa ser configurada como HTTPS em produção antes de criar convites.' });
+    return;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashResetToken(rawToken);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
+
+  try {
+    await dbStore.transact((db) => {
+      const family = db.families.find((item) => item.id === req.familyId);
+      if (!family) throw new Error('Família não encontrada.');
+      if (family.planTier !== 'premium') {
+        throw new Error('O compartilhamento de acesso está disponível no Família Premium.');
+      }
+      if (!verifySecret(parentPin.trim(), family.parentPinHash)) {
+        throw new Error('PIN parental incorreto.');
+      }
+
+      const activeMembers = db.familyMembers.filter(
+        (member) => member.familyId === family.id && member.status === 'active'
+      );
+      if (activeMembers.length >= 2) {
+        throw new Error('O plano permite até dois responsáveis convidados além do titular.');
+      }
+
+      db.familyInviteTokens = db.familyInviteTokens.filter(
+        (invite) => invite.familyId !== family.id ||
+          (!invite.usedAt && new Date(invite.expiresAt).getTime() > now.getTime())
+      );
+      const pendingInvites = db.familyInviteTokens.filter(
+        (invite) => invite.familyId === family.id &&
+          !invite.usedAt &&
+          new Date(invite.expiresAt).getTime() > now.getTime()
+      );
+      if (pendingInvites.length >= 2) {
+        throw new Error('Já existem dois convites pendentes. Aguarde ou revogue um convite antes de criar outro.');
+      }
+
+      db.familyInviteTokens.push({
+        tokenHash,
+        familyId: family.id,
+        createdAt: now.toISOString(),
+        expiresAt
+      });
+    });
+
+    const inviteUrl = new URL('/', appUrl);
+    inviteUrl.searchParams.set('invite', rawToken);
+    res.status(201).json({ inviteUrl: inviteUrl.toString(), expiresAt });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível criar o convite.' });
+  }
+});
+
+app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
+  const body = req.body as { token?: unknown; guardianName?: unknown; email?: unknown; password?: unknown };
+  const rawToken = typeof body.token === 'string' ? body.token.trim() : '';
+  const guardianName = sanitizeText(typeof body.guardianName === 'string' ? body.guardianName : '', 100);
+  const cleanEmail = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(rawToken)) {
+    res.status(400).json({ error: 'O link de convite é inválido ou está incompleto.' });
+    return;
+  }
+  if (guardianName.length < 2) {
+    res.status(400).json({ error: 'Informe o nome do responsável convidado.' });
+    return;
+  }
+  if (!cleanEmail.includes('@') || cleanEmail.length < 5 || cleanEmail.length > 254) {
+    res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
+    return;
+  }
+  const passwordStrength = validatePasswordStrength(password);
+  if (!passwordStrength.valid) {
+    res.status(400).json({ error: passwordStrength.reason });
+    return;
+  }
+
+  try {
+    const result = await dbStore.transact((db) => {
+      const now = new Date();
+      const tokenHash = hashResetToken(rawToken);
+      const invite = db.familyInviteTokens.find(
+        (item) => item.tokenHash === tokenHash &&
+          !item.usedAt &&
+          new Date(item.expiresAt).getTime() > now.getTime()
+      );
+      if (!invite) throw new Error('O convite expirou, já foi utilizado ou não é válido. Peça um novo link à família.');
+
+      const family = db.families.find((item) => item.id === invite.familyId);
+      if (!family || family.planTier !== 'premium') {
+        throw new Error('Este convite já não está ativo para uma família Premium.');
+      }
+
+      if (
+        db.families.some((item) => item.email.toLowerCase() === cleanEmail) ||
+        db.familyMembers.some((item) => item.email.toLowerCase() === cleanEmail)
+      ) {
+        throw new Error('Já existe uma conta cadastrada com este e-mail.');
+      }
+
+      const activeMembers = db.familyMembers.filter(
+        (member) => member.familyId === family.id && member.status === 'active'
+      );
+      if (activeMembers.length >= 2) {
+        throw new Error('O limite de responsáveis convidados foi atingido.');
+      }
+
+      const memberId = `member-${crypto.randomUUID().slice(0, 12)}`;
+      const member = {
+        id: memberId,
+        familyId: family.id,
+        guardianName,
+        email: cleanEmail,
+        passwordHash: hashSecretSecure(password),
+        status: 'active' as const,
+        createdAt: now.toISOString()
+      };
+      db.familyMembers.push(member);
+      invite.usedAt = now.toISOString();
+
+      const sessionToken = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      db.sessions.push({
+        token: sessionToken,
+        familyId: family.id,
+        memberId,
+        expiresAt
+      });
+
+      return { token: sessionToken, familyId: family.id };
+    });
+
+    res.status(201).json({ token: result.token, snapshot: buildFamilySnapshot(result.familyId) });
+  } catch (error) {
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível aceitar o convite.' });
+  }
 });
 
 app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
