@@ -111,9 +111,22 @@ test('calculateChildStarBalance computes accurate star sums and debits', () => {
     }
   ];
 
+  // Pointsy-inspired tenant-isolation invariant: a transaction from another
+  // family must never affect this family's balance, even if the child ID matches.
+  transactions.push({
+    id: 'tx-foreign-family',
+    familyId: 'fam2',
+    childId: 'c1',
+    type: 'mission_reward',
+    amount: 999,
+    description: 'Transação de outra família',
+    createdAt: '2026-10-15T13:00:00Z'
+  });
+
   assert.equal(calculateChildStarBalance(transactions, 'c1', 'fam1'), 20);
   assert.equal(calculateChildStarBalance(transactions, 'c2', 'fam1'), 20);
   assert.equal(calculateChildStarBalance(transactions, 'c3', 'fam1'), 0);
+  assert.equal(calculateChildStarBalance(transactions, 'c1', 'fam2'), 999);
 });
 
 test('canActivateChildProfile enforces plan limit on free and premium tiers', () => {
