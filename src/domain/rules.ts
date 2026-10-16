@@ -1,5 +1,6 @@
 import type {
   ChildProfile,
+  DayOfWeek,
   Mission,
   MissionCompletion,
   RedemptionStatus,
@@ -9,7 +10,7 @@ import type {
 } from './types.ts';
 import { PLAN_CONFIGS } from './types.ts';
 
-export function isValidDaysOfWeek(value: unknown): value is import('./types.ts').DayOfWeek[] {
+export function isValidDaysOfWeek(value: unknown): value is DayOfWeek[] {
   return Array.isArray(value) &&
     value.length >= 1 &&
     value.length <= 7 &&
