@@ -6,7 +6,7 @@
 
 - Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
 - Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
-- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build. A execução mais recente conhecida, #38894274737 no HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56`, falhou; o endpoint de logs retornou `BlobNotFound`, então a etapa exata da falha ainda não pôde ser identificada. O resultado antigo não valida o HEAD atual.
+- A execução CI #38830607601, no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`, terminou com sucesso em instalação, testes, validação TypeScript e build, mas não valida commits posteriores. As execuções recentes #38894398529 (HEAD `66f7f4deac2d15384cfb61c618a92f52e5a9150c`) e #38895564954 (HEAD `3fc2c73b9665950ed2c0d46c02c14473b81c1cc5`) falharam antes de iniciar etapas: o job `validate` veio com `runner_id: 0` e `steps: []`. O endpoint de logs retorna `BlobNotFound`; portanto, não há evidência de que a falha tenha ocorrido em testes ou build, nem resultado verde para o HEAD atual.
 - A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
 ## Internacionalização
@@ -24,7 +24,7 @@
 - Migração de PIN legado para hash scrypt; PIN ausente exige redefinição autenticada e não recebe PIN padrão conhecido.
 - Rate limiting em login, cadastro e solicitação de recuperação de senha.
 - Recuperação por e-mail via Resend com timeout; sem configuração, o endpoint informa indisponibilidade. Token visível só pode ser habilitado em development com flag específica.
-- Stripe: Checkout Sessions em modo subscription implementado no endpoint real, com cliente Stripe associado à família, preços mensais/anuais via variáveis de ambiente, URLs configuráveis, idempotency keys e webhook com verificação criptográfica de assinatura. O runtime rejeita intencionalmente chaves `sk_live_` nesta fase de homologação. A implementação foi revisada diretamente em `server.ts`; ainda depende de validação CI e de sandbox com credenciais reais de teste.
+- Stripe: Checkout Sessions em modo subscription implementado no endpoint real, com cliente Stripe associado à família, preços mensais/anuais via variáveis de ambiente, URLs configuráveis, idempotency keys e webhook com verificação criptográfica de assinatura. O runtime rejeita intencionalmente chaves `sk_live_` nesta fase de homologação. Em `3fc2c73`, a captura do corpo bruto foi limitada à rota de webhook (reduzindo retenção de payloads JSON de outros endpoints) e o checkout passou a falhar fechado quando o segredo de webhook não está configurado, evitando iniciar uma assinatura que não possa sincronizar o plano. Essa alteração ainda aguarda validação executável de CI e sandbox.
 - Webhook Stripe: tratamento de eventos de assinatura (`customer.subscription.*`) e faturas (`invoice.paid`/`invoice.payment_failed`), atualização do plano da família e deduplicação persistida por ID de evento (limitada a 5.000 IDs no store JSON local). A idempotência em produção deve migrar para armazenamento transacional gerenciado.
 - Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
@@ -77,3 +77,10 @@
 - A sessão de checkout agora é criada com Stripe SDK e o webhook valida assinatura sobre o corpo bruto, deduplica IDs de evento e sincroniza status/plano quando encontra a família. Isso ainda não foi validado com eventos reais no sandbox.
 - Commits desta rodada: `e0a9d33` implementa Checkout Sessions/webhook; `fba8ca4` corrige o narrowing do tipo de cliente excluído do Stripe.
 - A CI do HEAD `4540d28e68c9559ccf8652d7f9dc8c51beaa7f56` falhou (run #38894274737); o download dos logs retornou 404/`BlobNotFound`, impedindo identificar a etapa exata. A branch continua não pronta para produção.
+
+
+## Atualização técnica — 16/10/2026
+
+- HEAD verificado da branch: `3fc2c73b9665950ed2c0d46c02c14473b81c1cc5` (commit `Harden Stripe checkout readiness and webhook body capture`).
+- CI #38895564954 falhou em 3 segundos com `runner_id: 0` e nenhuma etapa reportada; os logs não estão disponíveis (`BlobNotFound`). Isso sugere falha antes da execução do job, mas a causa operacional exata não pôde ser confirmada. Não interpretar como teste de código aprovado ou reprovado.
+- Não foram executados testes de checkout/webhook com Stripe Sandbox nesta sessão. Nenhuma chave live foi habilitada e nenhuma cobrança real foi realizada.
