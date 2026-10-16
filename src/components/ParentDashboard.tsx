@@ -324,8 +324,8 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >
-              Visão Geral
+            >{
+              {isEnglish ? "Overview" : "Visão Geral"}
             </button>
             <button
               type="button"
@@ -335,8 +335,8 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >
-              Perfis Infantis
+            >{
+              {isEnglish ? "Child Profiles" : "Perfis Infantis"}
             </button>
             <button
               type="button"
@@ -346,8 +346,8 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >
-              Rotinas e Missões
+            >{
+              {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
             </button>
             <button
               type="button"
@@ -357,8 +357,8 @@ export function ParentDashboard({
                   ? 'border-slate-900 text-slate-900 font-semibold'
                   : 'border-transparent'
               }`}
-            >
-              Recompensas
+            >{
+              {isEnglish ? "Rewards" : "Recompensas"}
             </button>
             <button
               type="button"
@@ -408,7 +408,7 @@ export function ParentDashboard({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Perfis ativos</span>
+                <span>{{isEnglish ? "Active profiles" : "Perfis ativos"}</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-900">
                   {childLimitStatus.currentCount} / {childLimitStatus.maxAllowed}
                 </span>
@@ -452,8 +452,8 @@ export function ParentDashboard({
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Users className="w-4 h-4" />
-                  Perfis Infantis
+                  <Users className="w-4 h-4" />{
+                  {isEnglish ? "Child Profiles" : "Perfis Infantis"}
                 </span>
                 <span className="tabular-nums">{snapshot.children.length}</span>
               </button>
@@ -468,8 +468,8 @@ export function ParentDashboard({
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <ListChecks className="w-4 h-4" />
-                  Rotinas e Missões
+                  <ListChecks className="w-4 h-4" />{
+                  {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
                 </span>
                 <span className="tabular-nums">{activeMissions.length}</span>
               </button>
@@ -794,8 +794,8 @@ export function ParentDashboard({
           {activeTab === 'children' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-slate-900 font-display">
-                  Perfis Infantis
+                <h1 className="text-2xl font-bold text-slate-900 font-display">{
+                  {isEnglish ? "Child Profiles" : "Perfis Infantis"}
                 </h1>
                 <p className="text-sm text-slate-600">
                   Cadastre, personalize o mascote ou arquive perfis. Coletamos apenas apelido e data de nascimento opcional para proteger a privacidade infantil (LGPD).
@@ -1006,8 +1006,8 @@ export function ParentDashboard({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-slate-900 font-display">
-                    Rotinas e Missões
+                  <h1 className="text-2xl font-bold text-slate-900 font-display">{
+                    {isEnglish ? "Routines & Missions" : "Rotinas e Missões"}
                   </h1>
                   <p className="text-sm text-slate-600">
                     Crie missões diárias ou semanais, defina o valor em estrelas e se exigem validação dos responsáveis.
@@ -1051,8 +1051,8 @@ export function ParentDashboard({
                     <label
                       htmlFor="mission-category"
                       className="block text-xs font-semibold text-slate-700 mb-1.5"
-                    >
-                      Categoria
+                    >{
+                      {isEnglish ? "Category" : "Categoria"}
                     </label>
                     <select
                       id="mission-category"
@@ -1135,7 +1135,7 @@ export function ParentDashboard({
                       onChange={(e) => setMissionChildId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-slate-900"
                     >
-                      <option value="all">Todas as crianças</option>
+                      <option value="all">{{isEnglish ? "All children" : "Todas as crianças"}</option>
                       {activeChildren.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1341,8 +1341,8 @@ export function ParentDashboard({
                                   type="button"
                                   onClick={() => onUpdateRedemptionStatus(red.id, 'approved')}
                                   className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500"
-                                >
-                                  Aprovar
+                                >{
+                                  {isEnglish ? "Approve" : "Aprovar"}
                                 </button>
                                 <button
                                   type="button"
@@ -1469,7 +1469,7 @@ export function ParentDashboard({
                       onChange={(e) => setRewardChildId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
                     >
-                      <option value="all">Todas as crianças</option>
+                      <option value="all">{{isEnglish ? "All children" : "Todas as crianças"}</option>
                       {activeChildren.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
@@ -1501,8 +1501,8 @@ export function ParentDashboard({
                   <label
                     htmlFor="reward-desc"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Descrição
+                  >{
+                    {isEnglish ? "Description" : "Descrição"}
                   </label>
                   <input
                     id="reward-desc"
@@ -1579,7 +1579,7 @@ export function ParentDashboard({
                       <th className="py-3 px-4">Descrição da Operação</th>
                       <th className="py-3 px-4">Criança</th>
                       <th className="py-3 px-4">Data</th>
-                      <th className="py-3 px-4 text-right">Estrelas</th>
+                      <th className="py-3 px-4 text-right">{{isEnglish ? "Stars" : "Estrelas"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
