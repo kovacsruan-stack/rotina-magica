@@ -1403,7 +1403,7 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     if (customerId) {
       try {
         const customer = await stripe.customers.retrieve(customerId);
-        if (customer.deleted) customerId = undefined;
+        if ('deleted' in customer && customer.deleted) customerId = undefined;
       } catch {
         customerId = undefined;
       }
