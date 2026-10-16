@@ -310,3 +310,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Resiliência do cliente: `src/api.ts` trata navegadores que bloqueiam `localStorage`; a leitura de sessão falha fechada sem quebrar a tela inicial, o logout não trava e a falha de persistência de token informa o problema ao usuário. Ainda falta validar manualmente os cenários em Safari/iOS e navegação privada.
 
 - A consistência de versão PostgreSQL usa uma função pura testada em `src/domain/persistence.test.ts`; os testes estão incluídos no comando `npm test`, aguardando CI funcional.
+
+- Internacionalização resiliente: leitura/gravação da preferência de idioma agora trata `localStorage` bloqueado; seleção de idioma continua ativa na sessão e usa o idioma do navegador como fallback. A validação manual em Safari/iOS e modo privado ainda está pendente.
