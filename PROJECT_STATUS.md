@@ -1,51 +1,51 @@
 # Status do Projeto — Rotina Mágica
 
-**Atualização:** 15 de outubro de 2026
+**Atualização:** 16 de outubro de 2026
 
 ## Estado geral
 
-- Migração para o repositório principal segue isolada em `migration/full-project-from-google-studio`.
-- PR #1 permanece em rascunho; não mesclar antes de concluir validação e revisão.
-- O código já contém a experiência dos responsáveis e crianças, cadastro/login, missões, estrelas, recompensas, resgates, exportação e exclusão de conta.
-- A porcentagem de conclusão deve ser tratada como estimativa técnica, não como cobertura de testes nem certificação de prontidão.
+- Repositório principal de destino: `kovacsruan-stack/rotina-magica`.
+- Trabalho isolado em `migration/full-project-from-google-studio`; PR #1 permanece em rascunho e não foi mesclada.
+- A CI mais recente consultada no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4` (execução #64) terminou com sucesso em todas as etapas: instalação, `npm test`, `npm run lint` e `npm run build`.
+- A conclusão de build e testes de domínio/segurança não significa que o produto esteja homologado como SaaS ou pronto para produção.
 
-## Alterações realizadas nesta rodada
+## Alterações e proteções presentes na branch
 
-- Recuperados `server/store.ts` e `src/domain/audit_security.test.ts`, ausentes na migração.
-- Removida a sessão de demonstração automática. A demonstração compartilhada exige flags explícitas e só pode ser usada em desenvolvimento.
-- Instalação nova não recebe dados demonstrativos por padrão. Arquivo JSON inválido interrompe a inicialização em vez de sobrescrever dados.
-- Contas legadas sem PIN passam a exigir redefinição autenticada, sem PIN padrão `0000`; o painel explica o procedimento.
-- Corrigido o bug que revertia a contagem de tentativas erradas do PIN quando a transação lançava erro.
-- Adicionado rate limiting para cadastro e solicitações de recuperação de senha.
-- Recuperação por e-mail implementada com Resend, timeout de 10 segundos e configuração explícita; sem provedor configurado, o endpoint informa indisponibilidade.
-- Token de reset só é retornado em desenvolvimento quando `ENABLE_DEV_RESET_TOKENS=true`.
-- Checkout e webhook Stripe desativados até integração real, validação criptográfica e idempotência.
-- Adicionados cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para rotas API inexistentes.
-- Rate limiter agora faz limpeza periódica de entradas expiradas e limita o mapa a 10.000 chaves para reduzir risco de consumo ilimitado de memória por identificadores únicos.
-- Acrescentados testes para o limite de chaves do rate limiter e rejeição de hashes scrypt malformados.
-- Corrigido fallback SPA para Express 4 e carregamento de variáveis com `dotenv/config`.
-- Datas de operação padronizadas para `America/Sao_Paulo`; o backend rejeita datas de conclusão passadas/futuras enviadas pelo cliente para impedir repetição de estrelas.
-- Alinhada dependência `esbuild` ao peer dependency de Vite 8.
-- Criado workflow de CI para testes de domínio/segurança, TypeScript e build.
-- Atualizados `.env.example`, README e este documento para refletir as limitações reais.
+- Recuperados `server/store.ts` e `src/domain/audit_security.test.ts`.
+- Removida a sessão de demonstração automática; demonstração compartilhada exige configuração explícita e ambiente development.
+- Novas instalações começam vazias por padrão; JSON ilegível ou com estrutura inesperada interrompe a inicialização em vez de apagar dados.
+- Migração de PIN legado para hash scrypt; PIN ausente exige redefinição autenticada e não recebe PIN padrão conhecido.
+- Rate limiting em login, cadastro e solicitação de recuperação de senha.
+- Recuperação por e-mail via Resend com timeout; sem configuração, o endpoint informa indisponibilidade. Token visível só pode ser habilitado em development com flag específica.
+- Checkout e webhook Stripe permanecem desativados até implementação real.
+- Cabeçalhos de segurança, CSP/HSTS em produção e JSON 404 para endpoints de API inexistentes.
+- Validação de datas do domínio no fuso `America/Sao_Paulo`.
+- Workflow CI cobre testes de domínio/segurança, TypeScript e build.
 
-## Validação automatizada
+## Evidência de validação
 
-- GitHub Actions concluiu com sucesso instalação, `npm test`, `npm run lint` e `npm run build` no commit atual auditado `b3044631e36620ace0cfc48672dc4dc459f4bc6f` (execução #62). Resultado consultado diretamente no job `validate`; todas as etapas terminaram com sucesso.
-- A CI cobre testes de domínio/segurança, tipagem e build, mas não substitui testes de API ponta a ponta, isolamento multi-tenant em runtime, testes visuais em navegador, recuperação por e-mail com credenciais reais ou restauração de backup.
+- GitHub Actions CI #64: sucesso no commit `3a6515e4c1b84fe964c268dc521146bbc2323ee4`; instalação, testes, tipagem e build finalizaram com sucesso.
+- Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
 
-## Pendências bloqueadoras para produção
+## Bloqueios críticos para produção
 
-1. Confirmar CI verde no commit candidato final; a execução das novas alterações de rate limiter ainda precisa concluir.
-2. Migrar a persistência JSON para PostgreSQL/Supabase de verdade, com migrações, transações e estratégia de autenticação alinhada às políticas RLS.
-3. Testar isolamento entre famílias e autorização em todos os endpoints.
-4. Implementar checkout e webhook Stripe reais antes de cobrar clientes.
-5. Validar o fluxo de recuperação por e-mail com domínio verificado.
-6. Revisar sessão em `localStorage`, proteção contra XSS, backups/restauração, monitoramento e resposta a incidentes.
-7. Testar responsividade e acessibilidade em 320, 360, 390, 430, 768, 1024 e 1440 px.
-8. Gerar e revisar lockfile de dependências para instalações reproduzíveis.
-9. Revisar consentimento, retenção, exportação e exclusão de dados infantis sob a LGPD.
+1. **Persistência:** `server/store.ts` grava JSON local em `data/rotina-magica-db.json`. Não é banco compartilhado gerenciado e não é adequado a múltiplas instâncias.
+2. **Isolamento:** regras e testes de domínio existem, mas faltam evidências de testes de integração de todos os endpoints com duas famílias reais e tentativas de acesso cruzado.
+3. **Dependências:** não foi encontrado lockfile na raiz da branch; a instalação por intervalos semver não é totalmente reproduzível.
+4. **Cobrança:** Stripe está deliberadamente desativado; não cobrar até implementar checkout, assinatura de webhook, idempotência, reconciliação e testes.
+5. **E-mail:** validar Resend, domínio verificado, entregabilidade, expiração e uso único em ambiente real.
+6. **Operação:** ainda falta prova de backup/restauração, monitoramento, alertas, rollback, política de retenção e resposta a incidentes.
+7. **Mobile/acessibilidade:** ainda faltam testes visuais e funcionais reais nos breakpoints e dispositivos definidos no roadmap.
+8. **LGPD infantil:** revisar consentimento, minimização, retenção, exportação e exclusão de dados com evidência operacional.
+
+## Próxima sequência técnica
+
+1. Criar lockfile e trocar CI para instalação reproduzível.
+2. Substituir o JSON store por PostgreSQL gerenciado com migrações e transações; manter exportação/backup e plano de migração de dados.
+3. Adicionar testes de API com duas famílias, sessões expiradas, autorização por recurso, resgate de recompensas concorrente e repetição de requisições.
+4. Homologar recuperação por e-mail e só então implementar billing Stripe completo.
+5. Fazer QA mobile/acessibilidade, backup/restauração e ensaio de rollback.
 
 ## Regra de liberação
 
-Não marcar o produto como pronto para produção nem mesclar a PR até a CI mais recente estar verde, os bloqueios críticos serem resolvidos e a revisão manual ser concluída.
+**Não mesclar a PR #1 nem liberar para famílias reais** até os bloqueios críticos serem resolvidos, a CI do commit candidato estar verde e a revisão manual ser concluída.
