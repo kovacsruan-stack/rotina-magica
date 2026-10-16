@@ -51,6 +51,7 @@ import {
   isSafeStripeReturnUrl,
   isStripeTestSecret,
   isValidStripeIdempotencyKey,
+  resolveStripeWebhookFamily,
   shouldApplyStripeEvent
 } from './src/domain/billing.ts';
 
@@ -1586,15 +1587,7 @@ app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response
       const object = event.data.object as unknown as Record<string, any>;
       const metadataFamilyId = typeof object.metadata?.familyId === 'string' ? object.metadata.familyId : undefined;
       const customerId = typeof object.customer === 'string' ? object.customer : object.customer?.id;
-      // Do not let event metadata alone reassign a subscription to a different
-      // family. When Stripe supplies a customer ID, it must match the persisted
-      // customer association; if metadata also names a family, both must agree.
-      const family = db.families.find((item) => {
-        const matchesMetadata = Boolean(metadataFamilyId && item.id === metadataFamilyId);
-        const matchesCustomer = Boolean(customerId && item.stripeCustomerId === customerId);
-        if (customerId) return matchesCustomer && (!metadataFamilyId || matchesMetadata);
-        return matchesMetadata;
-      });
+      const family = resolveStripeWebhookFamily(db.families, metadataFamilyId, customerId);
       const isSubscriptionEvent = event.type.startsWith('customer.subscription.');
       const isInvoiceEvent = event.type === 'invoice.paid' || event.type === 'invoice.payment_failed';
       const eventCreated = typeof event.created === 'number' && Number.isFinite(event.created) ? event.created : 0;
