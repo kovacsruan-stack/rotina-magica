@@ -237,3 +237,6 @@
 
 - Recompensas: cadastro e edição agora rejeitam custos fracionários em estrelas em vez de arredondá-los silenciosamente; o custo precisa ser inteiro seguro de 1 a 1000, alinhado à regra de domínio de resgate.
 - Interface de autenticação alinhada ao limite de senha do servidor: campos de cadastro e redefinição limitam a entrada a 256 caracteres e as mensagens informam o intervalo permitido (8–256).
+
+- CI: workflow alterado para execução manual via `workflow_dispatch`, sem disparos automáticos em push/PR, para preservar o orçamento de GitHub Actions. Testes, lint e build permanecem definidos, mas não foram executados.
+- Rate limiter: ao atingir a capacidade de chaves, novas chaves falham fechadas em vez de expulsar entradas e apagar bloqueios ativos; foi adicionada cobertura de regressão para esse cenário. Ainda requer execução da suíte.
