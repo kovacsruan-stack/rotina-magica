@@ -81,3 +81,20 @@ test('RateLimiter locks after maxAttempts failures and resets on success', () =>
   limiter.recordSuccess(key);
   assert.equal(limiter.check(key).allowed, true);
 });
+
+
+test('RateLimiter bounds memory and fails closed for new keys at capacity', () => {
+  const limiter = new RateLimiter(3, 60_000, 60_000, 2);
+  limiter.recordFailure('ip:a');
+  limiter.recordFailure('ip:b');
+
+  // Existing entries are not evicted to accommodate attacker-controlled keys.
+  assert.equal(limiter.check('ip:c').allowed, false);
+  limiter.recordFailure('ip:c');
+  assert.equal(limiter.check('ip:c').allowed, false);
+
+  // Existing keys retain their own independent attempt history.
+  assert.equal(limiter.check('ip:a').allowed, true);
+  limiter.clear();
+  assert.equal(limiter.check('ip:c').allowed, true);
+});
