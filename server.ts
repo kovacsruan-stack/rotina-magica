@@ -926,8 +926,24 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
-    const validCategory: MissionCategory =
-      category && MISSION_CATEGORIES.includes(category) ? category : 'Personalizadas';
+    if (category !== undefined && !MISSION_CATEGORIES.includes(category)) {
+      res.status(400).json({ error: 'Categoria de missão inválida.' });
+      return;
+    }
+    if (scheduledTime !== undefined && scheduledTime !== '' &&
+        (typeof scheduledTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(scheduledTime))) {
+      res.status(400).json({ error: 'Horário inválido. Use o formato HH:MM.' });
+      return;
+    }
+    if (frequency !== undefined && !['daily', 'weekly', 'once'].includes(frequency)) {
+      res.status(400).json({ error: 'Frequência de missão inválida.' });
+      return;
+    }
+    if (requiresApproval !== undefined && typeof requiresApproval !== 'boolean') {
+      res.status(400).json({ error: 'A aprovação obrigatória deve ser booleana.' });
+      return;
+    }
+    const validCategory: MissionCategory = category || 'Personalizadas';
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -1003,7 +1019,10 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       if (typeof updates.description === 'string') {
         mission.description = sanitizeText(updates.description, 400);
       }
-      if (updates.category && MISSION_CATEGORIES.includes(updates.category)) {
+      if (updates.category !== undefined) {
+        if (!MISSION_CATEGORIES.includes(updates.category)) {
+          throw new Error('Categoria de missão inválida.');
+        }
         mission.category = updates.category;
       }
       if (typeof updates.icon === 'string') {
@@ -1026,9 +1045,16 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.daysOfWeek = updates.daysOfWeek;
       }
       if (updates.scheduledTime !== undefined) {
+        if (updates.scheduledTime !== '' && updates.scheduledTime !== undefined &&
+            (typeof updates.scheduledTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(updates.scheduledTime))) {
+          throw new Error('Horário inválido. Use o formato HH:MM.');
+        }
         mission.scheduledTime = updates.scheduledTime ? updates.scheduledTime.trim() : undefined;
       }
-      if (updates.frequency) {
+      if (updates.frequency !== undefined) {
+        if (!['daily', 'weekly', 'once'].includes(updates.frequency)) {
+          throw new Error('Frequência de missão inválida.');
+        }
         mission.frequency = updates.frequency;
       }
       if (typeof updates.requiresApproval === 'boolean') {
