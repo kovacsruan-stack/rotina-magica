@@ -132,3 +132,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Operação: `SIGINT`/`SIGTERM` agora iniciam encerramento gracioso do HTTP e do pool PostgreSQL, com limite de 10 segundos antes de fechar conexões restantes. O comportamento ainda precisa ser observado em deploy de homologação.
 
 - A validação da migração foi extraída para `src/domain/migration-validation.ts`, com testes unitários para IDs duplicados, tenant inexistente, sessão órfã, tokens de convite/recuperação e ledger Stripe inválido. Os testes foram adicionados ao `npm test`, mas aguardam runner funcional.
+
+- O acesso ao `localStorage` usado para a sessão foi protegido contra exceções do navegador: leitura bloqueada não derruba a inicialização, a remoção durante logout não interrompe a limpeza do estado e falhas ao persistir um novo token retornam uma mensagem acionável. A validação manual em navegadores com storage bloqueado continua pendente.
