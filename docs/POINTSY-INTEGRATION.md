@@ -108,3 +108,8 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Exclusão de conta agora usa uma regra de domínio testável: se o estado de cobrança indica assinatura ativa/em atraso sem ID Stripe, a exclusão falha de forma segura; se existe assinatura não terminal, o servidor exige cancelamento confirmado antes de remover os dados.
 
 - Idioma inicial: se não houver escolha manual salva, a aplicação usa o país retornado por metadados de borda confiáveis para selecionar português em Brasil/Portugal e inglês nos demais países. Se a geolocalização não estiver habilitada/disponível, mantém o fallback do idioma do navegador; uma escolha explícita do usuário nunca é sobrescrita.
+
+
+- A loja infantil sinaliza recompensas esgotadas e impede nova solicitação no cliente; a API continua a validar o limite de forma autoritativa.
+- Perfis arquivados são bloqueados na regra de domínio de resgate, com teste unitário.
+- A API exige quantidades inteiras para estrelas de missões e custos de recompensa e sanitiza rótulos de ícones.
