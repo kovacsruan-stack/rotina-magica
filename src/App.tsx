@@ -293,6 +293,7 @@ export function App() {
             name: string;
             birthDate?: string;
             avatarId: AvatarId;
+            photoDataUrl?: string;
           }) => {
             const res = await apiFetch<{ snapshot: FamilySnapshot }>('/api/children', {
               method: 'POST',
