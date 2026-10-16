@@ -31,6 +31,7 @@
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
 - Workflow CI cobre testes de domínio/segurança, TypeScript e build; agora também é disparado por push na branch de trabalho, além da `main`, para facilitar a validação de alterações antes do merge.
 - `verifySecret` compara o tamanho real em bytes UTF-8 no caminho de compatibilidade com segredos legados antes de chamar `timingSafeEqual`, evitando exceção quando duas strings têm o mesmo número de caracteres, mas comprimentos em bytes diferentes. Foi adicionado teste de regressão para esse caso.
+- `sanitizeText` normaliza limites de tamanho inválidos e negativos para impedir comportamento inesperado ao limitar entradas; foram adicionados testes para limite negativo e `NaN`.
 
 ## Evidência de validação
 
