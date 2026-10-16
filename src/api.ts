@@ -307,5 +307,16 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ sessionId })
     });
+  },
+
+  async getBillingPortalSession(): Promise<{
+    configured: boolean;
+    portalUrl?: string;
+    error?: string;
+  }> {
+    return request('/api/billing/portal-session', {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
   }
 };
