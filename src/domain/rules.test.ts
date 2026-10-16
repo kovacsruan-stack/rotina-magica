@@ -398,4 +398,6 @@ test('reward redemption limits validate optional, bounded, and existing-redempti
   assert.equal(validateRewardRedemptionLimit(-1, 0).valid, false);
   assert.equal(validateRewardRedemptionLimit(1001, 0).valid, false);
   assert.equal(validateRewardRedemptionLimit('3', 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(undefined, -1).valid, false);
+  assert.equal(validateRewardRedemptionLimit(0, 1.5).valid, false);
 });
