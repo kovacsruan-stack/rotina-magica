@@ -88,3 +88,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Adicionados `/health/live` (liveness) e `/health/ready` (readiness com leitura do armazenamento), sem retornar detalhes de infraestrutura ou dados de usuários.
 - As respostas recebem `X-Request-ID` gerado no servidor. Logs JSON por requisição guardam método, caminho sem query string, status e duração; corpos, tokens, e-mails e dados infantis não são registrados.
 - A observabilidade ainda é básica: não há métricas, tracing, alertas ou testes de restauração de backup integrados.
+
+- Regras de cabeçalho geográfico e seleção BRL/EUR/USD extraídas para `src/domain/region.ts`, com testes para proxy não confiável, valores malformados e fallback de moeda. A suíte está listada em `npm test`, mas continua sem execução confirmada.
