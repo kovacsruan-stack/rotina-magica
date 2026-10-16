@@ -161,12 +161,14 @@ function getRequestCurrency(req: Request): SupportedCurrency {
   // BRL is the explicit fallback when the hosting edge does not provide a trusted country code.
   if (!country || country === 'BR') return 'BRL';
 
-  const europeanCountries = [
-    'PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH',
-    'GR', 'FI', 'LU', 'MT', 'CY', 'EE', 'LV', 'LT', 'SK', 'SI',
-    'HR', 'BA', 'ME', 'MK', 'AL', 'XK'
+  // Euro-area members (including Bulgaria, which adopted the euro on 1 January 2026),
+  // plus Kosovo and Montenegro where the euro is used as the currency.
+  const euroCountries = [
+    'AT', 'BE', 'BG', 'HR', 'CY', 'EE', 'FI', 'FR', 'DE', 'GR',
+    'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PT', 'SK', 'SI',
+    'ES', 'ME', 'XK'
   ];
-  return country && europeanCountries.includes(country) ? 'EUR' : 'USD';
+  return euroCountries.includes(country) ? 'EUR' : 'USD';
 }
 
 function getStripePriceId(cycle: 'monthly' | 'yearly', currency: SupportedCurrency): string | undefined {
