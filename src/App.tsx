@@ -36,11 +36,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     const init = async () => {
       const currentUrl = new URL(window.location.href);
-      const hasResetTokenParam = currentUrl.searchParams.has('resetToken');
-      const resetTokenParam = currentUrl.searchParams.get('resetToken');
+      const hashResetParams = new URLSearchParams(currentUrl.hash.replace(/^#/, ''));
+      const hasResetTokenParam = currentUrl.searchParams.has('resetToken') || hashResetParams.has('resetToken');
+      const resetTokenParam = currentUrl.searchParams.get('resetToken') || hashResetParams.get('resetToken');
       if (hasResetTokenParam) {
-        // Remove one-time secrets from browser history before rendering the recovery form.
+        // Remove the one-time secret from both query and fragment before rendering the recovery form.
         currentUrl.searchParams.delete('resetToken');
+        if (hashResetParams.has('resetToken')) {
+          hashResetParams.delete('resetToken');
+          currentUrl.hash = hashResetParams.toString() ? `#${hashResetParams.toString()}` : '';
+        }
         if (typeof resetTokenParam === 'string' && /^[a-f0-9]{64}$/i.test(resetTokenParam)) {
           clearStoredToken();
           setInitialResetToken(resetTokenParam);
