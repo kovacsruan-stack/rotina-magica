@@ -61,6 +61,23 @@ interface GuardianViewProps {
   onOpenUpgrade: () => void;
 }
 
+interface RoutineTaskCustomization {
+  scheduledTime: string;
+  starsReward: number;
+  daysOfWeek: DayOfWeek[];
+  requiresApproval: boolean;
+}
+
+const ROUTINE_DAY_OPTIONS: Array<{ value: DayOfWeek; pt: string; en: string }> = [
+  { value: 0, pt: 'Dom', en: 'Sun' },
+  { value: 1, pt: 'Seg', en: 'Mon' },
+  { value: 2, pt: 'Ter', en: 'Tue' },
+  { value: 3, pt: 'Qua', en: 'Wed' },
+  { value: 4, pt: 'Qui', en: 'Thu' },
+  { value: 5, pt: 'Sex', en: 'Fri' },
+  { value: 6, pt: 'Sáb', en: 'Sat' }
+];
+
 export const GuardianView: React.FC<GuardianViewProps> = ({
   snapshot,
   onRefresh,
@@ -101,6 +118,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [selectedMissionTemplate, setSelectedMissionTemplate] = useState('');
   const [selectedRoutinePackId, setSelectedRoutinePackId] = useState('');
   const [routineChildId, setRoutineChildId] = useState('all');
+  const [routineCustomizations, setRoutineCustomizations] = useState<Record<string, RoutineTaskCustomization>>({});
 
   // New Reward Form state
   const [showAddReward, setShowAddReward] = useState(false);
@@ -401,6 +419,31 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     } finally {
       setLoading(false);
     }
+  };
+
+  const getRoutineCustomization = (templateId: string): RoutineTaskCustomization => {
+    const configured = routineCustomizations[templateId];
+    if (configured) return configured;
+    const template = MISSION_TEMPLATES.find((item) => item.id === templateId);
+    return {
+      scheduledTime: template?.scheduledTime || '',
+      starsReward: template?.starsReward ?? 5,
+      daysOfWeek: template ? [...template.daysOfWeek] : [0, 1, 2, 3, 4, 5, 6],
+      requiresApproval: template?.requiresApproval ?? true
+    };
+  };
+
+  const updateRoutineCustomization = (
+    templateId: string,
+    updates: Partial<RoutineTaskCustomization>
+  ) => {
+    setRoutineCustomizations((current) => ({
+      ...current,
+      [templateId]: {
+        ...getRoutineCustomization(templateId),
+        ...updates
+      }
+    }));
   };
 
   const handleInstallRoutinePack = async () => {
