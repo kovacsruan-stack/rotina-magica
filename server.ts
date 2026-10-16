@@ -1239,8 +1239,8 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
     }
 
     const cost = Number(costStars);
-    if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-      res.status(400).json({ error: 'O custo da recompensa deve ser entre 1 e 1000 estrelas.' });
+    if (!Number.isSafeInteger(cost) || cost < 1 || cost > 1000) {
+      res.status(400).json({ error: 'O custo da recompensa deve ser um número inteiro entre 1 e 1000 estrelas.' });
       return;
     }
 
@@ -1307,10 +1307,10 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
-          throw new Error('O custo em estrelas deve ser entre 1 e 1000.');
+        if (!Number.isSafeInteger(cost) || cost < 1 || cost > 1000) {
+          throw new Error('O custo em estrelas deve ser um número inteiro entre 1 e 1000.');
         }
-        reward.costStars = Math.round(cost);
+        reward.costStars = cost;
       }
       if (updates.authorizedChildId !== undefined) {
         if (updates.authorizedChildId !== 'all' && !db.children.some((child) => child.id === updates.authorizedChildId && child.familyId === familyId)) {
