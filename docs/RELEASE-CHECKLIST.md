@@ -109,3 +109,5 @@ Este checklist separa implementação de evidência de funcionamento. Não marqu
 - [ ] Confirmar que status local `inactive` com ID Stripe persistido exige cancelamento antes da exclusão; status sem ID não deve tentar cancelar assinatura desconhecida.
 
 - [ ] Executar a suíte `src/domain/migration-validation.test.ts` e confirmar que cada snapshot inconsistente é rejeitado sem iniciar a transação de importação.
+
+- [ ] Simular `localStorage` bloqueado/cheio no login, logout e inicialização: confirmar que a aplicação não trava, que falha ao persistir sessão é explicada e que o logout limpa o estado em memória.
