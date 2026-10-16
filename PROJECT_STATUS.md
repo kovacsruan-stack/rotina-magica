@@ -29,12 +29,13 @@
 - Novos IDs de famílias, perfis, missões, conclusões, transações, recompensas e resgates usam UUID completo, reduzindo drasticamente o risco de colisões em comparação com IDs derivados de apenas 8 caracteres.
 - Validação estrita de datas de nascimento no cadastro/edição de perfis infantis: exige calendário real no formato `AAAA-MM-DD` e rejeita datas futuras. Cobertura de unidade para anos bissextos, dias impossíveis, formatos inválidos e entradas que não são strings. Durante esta revisão, corrigido também o escape da expressão regular no validador de datas para que reconheça dígitos corretamente; a CI do commit de correção ainda precisa confirmar os testes.
 - Validação de datas do domínio no fuso `America/Sao_Paulo`.
-- Workflow CI cobre testes de domínio/segurança, TypeScript e build.
+- Workflow CI cobre testes de domínio/segurança, TypeScript e build; agora também é disparado por push na branch de trabalho, além da `main`, para facilitar a validação de alterações antes do merge.
+- `verifySecret` compara o tamanho real em bytes UTF-8 no caminho de compatibilidade com segredos legados antes de chamar `timingSafeEqual`, evitando exceção quando duas strings têm o mesmo número de caracteres, mas comprimentos em bytes diferentes. Foi adicionado teste de regressão para esse caso.
 
 ## Evidência de validação
 
 - A internacionalização foi alterada diretamente na branch de trabalho; a CI precisa terminar no commit candidato mais recente antes de considerar a compilação verificada.
-- A verificação de hashes scrypt agora rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; adicionados testes para hash excessivamente longo, caracteres inválidos e chave derivada truncada. A CI deste commit ainda precisa confirmar os testes.
+- A verificação de hashes scrypt rejeita salt/chave derivada fora do formato canônico antes de executar o KDF e captura erros de parsing; há testes para hash excessivamente longo, caracteres inválidos, chave derivada truncada e comparação UTF-8 legada. A CI dos commits recentes ainda precisa confirmar todos os testes.
 
 - GitHub Actions CI #38830607601: sucesso no commit `d0bb609d07b9ee94aec3f75f46fe24a5ff4c7a9f`; instalação, testes, tipagem e build finalizaram com sucesso. Commits posteriores aguardam validação.
 - Isso comprova apenas a suíte e os comandos definidos no workflow atual. Não comprova funcionamento visual em navegador, entrega de e-mail real, isolamento de tenant em runtime, recuperação de backup ou cobrança.
