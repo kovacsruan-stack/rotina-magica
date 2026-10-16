@@ -1313,6 +1313,10 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
 
 // Portabilidade e Exportação Completa de Dados Familiares (LGPD Art. 18 / GDPR)
 app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+  if (req.memberId) {
+    res.status(403).json({ error: 'Somente o titular da família pode exportar o conjunto completo de dados.' });
+    return;
+  }
   const familyId = req.familyId!;
   const exportData = dbStore.read((db) => {
     const family = db.families.find((f) => f.id === familyId);
