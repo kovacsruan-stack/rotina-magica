@@ -41,6 +41,8 @@ This checklist is deliberately conservative. A green build is necessary, but it 
 - [ ] Validate family/tenant isolation, migrations, backups/restores, and data export/deletion end to end.
 - [ ] Review child-data consent, retention, privacy notice, and support processes with qualified counsel.
 - [ ] Configure a verified email sender and test password-reset delivery, expiry, and single-use tokens.
+- [ ] Simulate both HTTP rejection and network failure from the email provider; confirm the undelivered reset token is invalidated and no token or full email address appears in logs.
+- [ ] Verify password inputs above 256 characters are rejected before expensive password hashing and malformed stored scrypt encodings are never treated as canonical.
 - [ ] Configure monitoring, error reporting, uptime checks, alerting, and incident response.
 - [ ] Verify HTTPS, production CSP/security headers, environment separation, and secret rotation.
 - [ ] Run end-to-end tests on desktop and mobile, including accessibility and localization.
