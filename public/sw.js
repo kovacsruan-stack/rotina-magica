@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rotina-magica-shell-v2';
+const CACHE_NAME = 'rotina-magica-shell-v1';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icons/lumi.svg'];
 
 self.addEventListener('install', (event) => {
@@ -30,34 +30,35 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   if (request.mode === 'navigate') {
-    const responsePromise = fetch(request).then(
-      (response) => {
-        const cacheWrite = response.ok
-          ? caches.open(CACHE_NAME).then((cache) => cache.put('/', response.clone())).catch(() => {})
-          : Promise.resolve();
-        return { response, cacheWrite };
-      },
-      async () => ({ response: (await caches.match('/')) || Response.error(), cacheWrite: Promise.resolve() })
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.put('/', copy)).catch(() => {})
+            );
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match('/')) || Response.error())
     );
-
-    // Register lifecycle work synchronously; clone the response before returning it to the browser.
-    event.respondWith(responsePromise.then(({ response }) => response));
-    event.waitUntil(responsePromise.then(({ cacheWrite }) => cacheWrite).catch(() => {}));
     return;
   }
 
   if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
-    const responsePromise = caches.match(request).then((cached) => {
-      if (cached) return { response: cached, cacheWrite: Promise.resolve() };
-      return fetch(request).then((response) => {
-        const cacheWrite = response.ok && response.type === 'basic'
-          ? caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone())).catch(() => {})
-          : Promise.resolve();
-        return { response, cacheWrite };
-      });
-    });
-
-    event.respondWith(responsePromise.then(({ response }) => response));
-    event.waitUntil(responsePromise.then(({ cacheWrite }) => cacheWrite).catch(() => {}));
+    event.respondWith(
+      caches.match(request).then(async (cached) => {
+        if (cached) return cached;
+        const response = await fetch(request);
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {})
+          );
+        }
+        return response;
+      })
+    );
   }
 });
