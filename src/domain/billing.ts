@@ -87,7 +87,8 @@ export function checkFamilyDeletionBillingState(
   subscriptionId: string | undefined
 ): FamilyDeletionBillingCheck {
   const normalizedStatus = status?.trim().toLowerCase() || 'inactive';
-  const terminalStatuses = new Set(['canceled', 'cancelled', 'inactive', 'incomplete_expired']);
+  // "inactive" is an app-level normalized status and may still have a live/incomplete Stripe ID.
+  const terminalStatuses = new Set(['canceled', 'cancelled', 'incomplete_expired']);
   const potentiallyActive = normalizedStatus === 'active' || normalizedStatus === 'past_due';
 
   if (potentiallyActive && !subscriptionId?.trim()) {
