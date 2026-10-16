@@ -70,8 +70,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const { lang, t } = useI18n();
 
   const [activeTab, setActiveTab] = useState<
-    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'reports' | 'plans' | 'settings'
+    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'calendar' | 'reports' | 'plans' | 'settings'
   >('approvals');
+  const [calendarWeekOffset, setCalendarWeekOffset] = useState(0);
   const [remindersEnabled, setRemindersEnabled] = useState(
     () => loadFamilyReminderSetting(snapshot.family.id)
   );
@@ -651,7 +652,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       )}
 
       {/* RESPONSIVE NAVIGATION TABS (Smooth horizontal scroll on mobile/tablet, 7-col grid on desktop) */}
-      <div className="flex overflow-x-auto lg:grid lg:grid-cols-8 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
+      <div className="flex overflow-x-auto lg:grid lg:grid-cols-9 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
         <button
           type="button"
           onClick={() => setActiveTab('approvals')}
@@ -723,7 +724,20 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setActiveTab('reports')}
+          onClick={() => setActiveTab('calendar')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'calendar'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Clock className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+          <span>{lang === 'en-US' ? 'Calendar' : 'Calendário'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')
           className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'reports'
               ? 'bg-white text-slate-900 shadow-sm'
@@ -1673,7 +1687,149 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* 6. WEEKLY FAMILY REPORT */}
+      {/* 6. FAMILY WEEKLY CALENDAR */}
+      {activeTab === 'calendar' && (
+        <div className="space-y-5">
+          {snapshot.family.planTier !== 'premium' ? (
+            <section className="rounded-3xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-6 sm:p-8">
+              <div className="mx-auto max-w-xl text-center space-y-3">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <h3 className="text-lg font-black text-slate-900">
+                  {lang === 'en-US' ? 'Your family week at a glance' : 'A semana da família em um só lugar'}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  {lang === 'en-US'
+                    ? 'Family Premium includes a seven-day calendar with scheduled tasks, responsible child profiles, time slots and earned stars.'
+                    : 'O Família Premium inclui um calendário de sete dias com missões programadas, perfis responsáveis, horários e estrelas de cada tarefa.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className="min-h-[44px] rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-sky-700"
+                >
+                  {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
+                </button>
+              </div>
+            </section>
+          ) : (() => {
+            const firstDay = new Date();
+            firstDay.setHours(0, 0, 0, 0);
+            firstDay.setDate(firstDay.getDate() - firstDay.getDay() + calendarWeekOffset * 7);
+            const days = Array.from({ length: 7 }, (_, index) => {
+              const date = new Date(firstDay);
+              date.setDate(firstDay.getDate() + index);
+              return date;
+            });
+            const activeMissions = snapshot.missions
+              .filter((mission) => mission.status === 'active')
+              .sort((a, b) =>
+                (a.scheduledTime || '99:99').localeCompare(b.scheduledTime || '99:99') ||
+                a.title.localeCompare(b.title)
+              );
+
+            return (
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900">
+                      {lang === 'en-US' ? 'Family weekly calendar' : 'Calendário semanal da família'}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {days[0].toLocaleDateString(lang === 'en-US' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short' })}
+                      {' – '}
+                      {days[6].toLocaleDateString(lang === 'en-US' ? 'en-US' : 'pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCalendarWeekOffset((offset) => offset - 1)}
+                      aria-label={lang === 'en-US' ? 'Previous week' : 'Semana anterior'}
+                      className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {lang === 'en-US' ? 'Previous' : 'Anterior'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCalendarWeekOffset(0)}
+                      disabled={calendarWeekOffset === 0}
+                      className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      {lang === 'en-US' ? 'This week' : 'Esta semana'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCalendarWeekOffset((offset) => offset + 1)}
+                      aria-label={lang === 'en-US' ? 'Next week' : 'Próxima semana'}
+                      className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                    >
+                      {lang === 'en-US' ? 'Next' : 'Próxima'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-3xl border border-slate-200 bg-white">
+                  <div className="grid grid-cols-7 min-w-[980px] divide-x divide-slate-100">
+                    {days.map((day) => {
+                      const dayOfWeek = day.getDay() as DayOfWeek;
+                      const dateKey = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+                      const isToday = dateKey === `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+                      const dayMissions = activeMissions.filter((mission) => mission.daysOfWeek.includes(dayOfWeek));
+
+                      return (
+                        <div key={dateKey} className="min-h-[260px]">
+                          <div className={`sticky top-0 border-b border-slate-100 px-3 py-3 ${isToday ? 'bg-amber-50' : 'bg-slate-50'}`}>
+                            <p className="text-[11px] font-bold uppercase text-slate-500">
+                              {day.toLocaleDateString(lang === 'en-US' ? 'en-US' : 'pt-BR', { weekday: 'short' })}
+                            </p>
+                            <p className={`mt-1 text-lg font-black ${isToday ? 'text-amber-700' : 'text-slate-900'}`}>
+                              {day.toLocaleDateString(lang === 'en-US' ? 'en-US' : 'pt-BR', { day: '2-digit' })}
+                            </p>
+                          </div>
+                          <div className="space-y-2 p-2">
+                            {dayMissions.length === 0 ? (
+                              <p className="px-1 py-3 text-[11px] leading-relaxed text-slate-400">
+                                {lang === 'en-US' ? 'No missions' : 'Sem missões'}
+                              </p>
+                            ) : dayMissions.map((mission) => {
+                              const child = mission.childId === 'all'
+                                ? null
+                                : snapshot.children.find((item) => item.id === mission.childId);
+                              return (
+                                <div key={mission.id} className="rounded-xl border border-sky-100 bg-sky-50/70 p-2">
+                                  <p className="text-[11px] font-bold leading-snug text-slate-800 break-words">
+                                    {mission.title}
+                                  </p>
+                                  <p className="mt-1 text-[10px] font-semibold text-sky-800">
+                                    {mission.scheduledTime || (lang === 'en-US' ? 'All day' : 'O dia todo')}
+                                  </p>
+                                  <p className="mt-1 text-[10px] text-slate-500">
+                                    {child?.name || (lang === 'en-US' ? 'All children' : 'Todas as crianças')}
+                                  </p>
+                                  <p className="mt-1 text-[10px] font-bold text-amber-700">★ {mission.starsReward}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500">
+                  {lang === 'en-US'
+                    ? 'This calendar reflects the mission schedule. Times are displayed in your current local timezone; edit a mission to change its saved timezone.'
+                    : 'O calendário mostra a programação das missões. Os horários são exibidos no fuso local atual; edite a missão para alterar o fuso salvo.'}
+                </p>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* 7. WEEKLY FAMILY REPORT */}
       {activeTab === 'reports' && (
         <div className="space-y-5">
           {snapshot.family.planTier !== 'premium' ? (
