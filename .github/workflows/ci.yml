@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - main
-      - migration/full-project-from-google-studio
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -21,7 +24,7 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
       - name: Run domain and security tests
         run: npm test
       - name: TypeScript validation
