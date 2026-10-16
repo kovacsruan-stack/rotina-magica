@@ -46,7 +46,10 @@
 - [x] Usar cabeçalhos de geolocalização reconhecidos do provedor (Vercel/Cloudflare); ignorar cabeçalho genérico controlável pelo cliente.
 - [x] Manter preços em BRL quando o provedor não fornecer país, evitando mostrar preço em uma moeda e cobrar outra.
 - [x] Cobrir seleção regional e fallback com testes de unidade.
-- [ ] Criar Price IDs de teste para EUR/USD, configurar segredos de sandbox e testar checkout/webhook ponta a ponta.
+- [x] Criar catálogo Stripe de teste para BRL/EUR/USD (seis Price IDs recorrentes ativos; ver `docs/STRIPE_ENVIRONMENT_MATRIX.md`).
+- [x] Criar catálogo Stripe live separado para BRL/EUR/USD, sob autorização explícita; os IDs estão documentados, mas o runtime continua bloqueando chaves live.
+- [ ] Configurar segredos de sandbox no ambiente de homologação e testar checkout/webhook ponta a ponta.
+- [ ] Criar suporte explícito e revisado a ambientes test/live antes de qualquer cobrança real.
 
 ## Regra de liberação
 Não mesclar a PR nem liberar para famílias reais enquanto persistência compartilhada, isolamento de tenant, e-mail, billing, backup/restauração e QA de dispositivos estiverem pendentes.
