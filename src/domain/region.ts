@@ -44,7 +44,8 @@ export type SupportedLanguage = 'pt-BR' | 'en-US';
 
 /** Regional default for users who have not explicitly selected a language. */
 export function languageForCountry(country?: string): SupportedLanguage | undefined {
-  if (!country || !/^[A-Za-z]{2}$/.test(country.trim())) return undefined;
+  if (!country) return undefined;
   const normalizedCountry = country.trim().toUpperCase();
+  if (!/^[A-Z]{2}$/.test(normalizedCountry)) return undefined;
   return normalizedCountry === 'BR' || normalizedCountry === 'PT' ? 'pt-BR' : 'en-US';
 }
