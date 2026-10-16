@@ -111,15 +111,15 @@ export function ChildExperience({
       await onCompleteMission(mission.id, currentChild.id);
       if (mission.requiresApproval) {
         setCelebrationMessage(
-          `Boa, ${currentChild.name}! Você marcou "${mission.title}". Agora um responsável vai confirmar suas +${mission.starsReward} estrelas!`
+          `${isEnglish ? "Great" : "Boa"}, ${currentChild.name}! ${isEnglish ? `You checked off "${mission.title}". A parent will confirm your +${mission.starsReward} stars!` : `Você marcou "${mission.title}". Agora um responsável vai confirmar suas +${mission.starsReward} estrelas!`}`
         );
       } else {
         setCelebrationMessage(
-          `Parabéns, ${currentChild.name}! Você ganhou +${mission.starsReward} estrelas com "${mission.title}"!`
+          `${isEnglish ? "Congratulations" : "Parabéns"}, ${currentChild.name}! ${isEnglish ? `You earned +${mission.starsReward} stars for "${mission.title}"!` : `Você ganhou +${mission.starsReward} estrelas com "${mission.title}"!`}`
         );
       }
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'Não foi possível concluir a missão.');
+      setFeedbackError(err instanceof Error ? err.message : (isEnglish ? 'Could not complete this mission.' : 'Não foi possível concluir a missão.'));
     } finally {
       setSubmittingId(null);
     }
@@ -131,10 +131,10 @@ export function ChildExperience({
     try {
       await onRedeemReward(reward.id, currentChild.id);
       setCelebrationMessage(
-        `Pedido enviado! Você trocou ${reward.costStars} estrelas por "${reward.title}". Converse com seus responsáveis!`
+        `${isEnglish ? "Request sent!" : "Pedido enviado!"} ${isEnglish ? `You exchanged ${reward.costStars} stars for "${reward.title}". Talk to your parent or guardian!` : `Você trocou ${reward.costStars} estrelas por "${reward.title}". Converse com seus responsáveis!`}`
       );
     } catch (err) {
-      setFeedbackError(err instanceof Error ? err.message : 'Não foi possível solicitar a recompensa.');
+      setFeedbackError(err instanceof Error ? err.message : (isEnglish ? 'Could not request this reward.' : 'Não foi possível solicitar a recompensa.'));
     } finally {
       setSubmittingId(null);
     }
@@ -272,7 +272,7 @@ export function ChildExperience({
                 <Star className="w-7 h-7 fill-current" />
               </div>
               <div>
-                <span className="block text-xs font-semibold text-amber-900">Minhas Estrelas</span>
+                <span className="block text-xs font-semibold text-amber-900">{isEnglish ? "My Stars" : "Minhas Estrelas"}</span>
                 <span className="text-3xl font-bold text-slate-900 tabular-nums">
                   {starBalance}
                 </span>
@@ -437,7 +437,7 @@ export function ChildExperience({
                             <span>
                               {submittingId === mission.id
                                 ? 'Registrando...'
-                                : `Concluir Missão: ${mission.title}`}
+                                : `${isEnglish ? "Complete mission" : "Concluir Missão"}: ${mission.title}`}
                             </span>
                           </button>
                         )}
@@ -452,7 +452,7 @@ export function ChildExperience({
 
         {/* ABA 2: BAÚ DE RECOMPENSAS */}
         {activeSubTab === 'rewards' && (
-          <section className="space-y-6" aria-label="Catálogo de Recompensas">
+          <section className="space-y-6" aria-label={isEnglish ? "Reward catalog" : "Catálogo de Recompensas"}>
             <div>
               <h2 className="text-xl font-bold text-slate-900 font-display">{
                 {isEnglish ? "Reward Chest" : "Baú de Recompensas"}
@@ -513,10 +513,10 @@ export function ChildExperience({
                       <Gift className="w-5 h-5 shrink-0" />
                       <span>
                         {limitReached
-                          ? 'Limite de resgates atingido'
+                          ? (isEnglish ? 'Redemption limit reached' : 'Limite de resgates atingido')
                           : canAfford
-                          ? `Pedir Recompensa (${reward.costStars} estrelas)`
-                          : `Faltam ${reward.costStars - starBalance} estrelas`}
+                          ? (isEnglish ? `Request Reward (${reward.costStars} stars)` : `Pedir Recompensa (${reward.costStars} estrelas)`)
+                          : (isEnglish ? `${reward.costStars - starBalance} stars needed` : `Faltam ${reward.costStars - starBalance} estrelas`)}
                       </span>
                     </button>
                   </article>
