@@ -122,3 +122,18 @@
 - Continuação após aplicar o Prompt Mestre (16/10/2026): o parser de geolocalização agora percorre todos os valores de cabeçalhos confiáveis duplicados, não apenas o primeiro; foi acrescentado teste para `['XX', 'US']` retornando `US`. Alterações commitadas na branch: `7f09748` (código) e `7d46b7a` (teste). **Não executado:** testes, lint, build e CI continuam sem validação desta alteração; o runner do GitHub permanece o bloqueio conhecido.
 
 - Continuação adicional (16/10/2026): ampliada a regressão do parser de geolocalização para listas com valores inválidos antes de um país válido, fallback do cabeçalho Vercel para Cloudflare e normalização de espaços/minúsculas. Commit: `7e781a5`. A execução dos testes ainda depende de CI/ambiente de execução disponível.
+
+
+## Stripe Sandbox — catálogo criado (16/10/2026)
+
+- Produto de teste criado: `Rotina Mágica` (`prod_VS5ClonrYxn5nM`).
+- Foram criados e confirmados 6 preços recorrentes no modo de teste. Todos retornaram `active: true` e `livemode: false`:
+  - BR mensal R$ 14,90: `price_1URB2aJKSqr8gbEa2RCsv6Ky`
+  - BR anual R$ 119,90: `price_1URB2fJKSqr8gbEajTU6HwKe`
+  - EUR mensal € 4,99: `price_1URB2lJKSqr8gbEacEhD7L36`
+  - EUR anual € 39,99: `price_1URB2rJKSqr8gbEa19XC9dPh`
+  - USD mensal US$ 4,99: `price_1URB2wJKSqr8gbEazLvfFLjz`
+  - USD anual US$ 39,99: `price_1URB32JKSqr8gbEaCWclddUO`
+- IDs criados apenas em modo de teste; nenhuma cobrança live foi habilitada.
+- Próximo passo: configurar os seis IDs como variáveis de ambiente no ambiente de homologação, juntamente com `STRIPE_SECRET_KEY=sk_test_...` e o segredo do webhook `whsec_...`; validar checkout/webhook ponta a ponta.
+- Não foi possível executar testes automatizados nem CI nesta operação; a criação dos objetos Stripe foi confirmada pela resposta da API.
