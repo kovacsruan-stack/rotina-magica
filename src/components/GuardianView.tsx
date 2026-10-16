@@ -2536,20 +2536,26 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Privacidade & Portabilidade de Dados (LGPD Art. 18)
               </h4>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Você tem direito à portabilidade de todos os dados registrados da sua família e de suas crianças, sem custos e em formato aberto (.JSON).
+                {snapshot.permissions.canEditFamilySettings
+                  ? 'Você pode exportar os dados registrados da família em formato aberto (.JSON).'
+                  : lang === 'en-US'
+                    ? 'The complete family data export is available only to the family owner.'
+                    : 'A exportação completa dos dados da família está disponível somente para o titular.'}
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={handleExportData}
-                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
-              >
-                <Download className="h-4 w-4" />
-                <span>Exportar Dados da Família (JSON)</span>
-              </button>
-            </div>
+            {snapshot.permissions.canEditFamilySettings && (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  onClick={handleExportData}
+                  className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{lang === 'en-US' ? 'Export Family Data (JSON)' : 'Exportar Dados da Família (JSON)'}</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
