@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { api, getStoredToken } from './api.ts';
+import { api, clearStoredToken, getStoredToken } from './api.ts';
 import type { ChildProfile, FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
 import { LandingPage } from './components/LandingPage.tsx';
@@ -21,7 +21,8 @@ export const App: React.FC = () => {
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'forgot'>('register');
+  const [initialResetToken, setInitialResetToken] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<{
     kind: 'success' | 'info' | 'error';
     message: string;
@@ -35,6 +36,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     const init = async () => {
       const currentUrl = new URL(window.location.href);
+      const hasResetTokenParam = currentUrl.searchParams.has('resetToken');
+      const resetTokenParam = currentUrl.searchParams.get('resetToken');
+      if (hasResetTokenParam) {
+        // Remove one-time secrets from browser history before rendering the recovery form.
+        currentUrl.searchParams.delete('resetToken');
+        if (typeof resetTokenParam === 'string' && /^[a-f0-9]{64}$/i.test(resetTokenParam)) {
+          clearStoredToken();
+          setInitialResetToken(resetTokenParam);
+          setAuthModalMode('forgot');
+          setIsAuthModalOpen(true);
+        }
+      }
+
       const checkoutResult = currentUrl.searchParams.get('checkout');
       const checkoutSessionId = currentUrl.searchParams.get('session_id');
 
@@ -42,6 +56,8 @@ export const App: React.FC = () => {
       if (checkoutResult) {
         currentUrl.searchParams.delete('checkout');
         currentUrl.searchParams.delete('session_id');
+      }
+      if (checkoutResult || hasResetTokenParam) {
         window.history.replaceState(
           {},
           document.title,
@@ -263,7 +279,11 @@ export const App: React.FC = () => {
         <AuthModal
           isOpen={isAuthModalOpen}
           initialMode={authModalMode}
-          onClose={() => setIsAuthModalOpen(false)}
+          initialResetToken={initialResetToken}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setInitialResetToken(null);
+          }}
           onSuccess={handleAuthSuccess}
         />
       </>
