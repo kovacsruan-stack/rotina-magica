@@ -2,6 +2,15 @@
 
 This checklist is deliberately conservative. A green build is necessary, but it is not proof of production readiness.
 
+## Managed database and tenant isolation
+- [ ] Follow `docs/POSTGRESQL_MIGRATION_PLAN.md`; do not treat `db/schema.sql` as a drop-in replacement for the JSON store.
+- [ ] Choose the managed PostgreSQL provider and configure credentials in the hosting secret manager only.
+- [ ] Reconcile every runtime field, enum, ID format, session, password-reset record and Stripe event with versioned SQL migrations.
+- [ ] Run a dry-run import against a disposable database; compare row counts, foreign-key integrity and family-level ownership before any production cutover.
+- [ ] Prove tenant isolation with integration tests against the actual runtime database role, including checks that privileged credentials cannot accidentally expose cross-family data.
+- [ ] Verify transactional invariants under concurrency: duplicate mission completion, reward redemption, star ledger and duplicate Stripe webhook delivery.
+- [ ] Test backup restoration and rollback before routing production traffic to PostgreSQL.
+
 ## Automated validation
 - [ ] Install dependencies in a clean environment from the committed lockfile.
 - [ ] Run `npm audit --audit-level=high`, `npm test`, `npm run lint`, and `npm run build` against the exact release commit. The CI workflow now includes the dependency audit; verify it actually ran.
