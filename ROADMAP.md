@@ -16,6 +16,7 @@
 
 ## Fase 3: Segurança e qualidade
 - [x] Executar `npm test`, `npm run lint` e `npm run build` via CI.
+- [x] Adicionar cobertura de regressão para valores não finitos no razão de estrelas e limites inválidos na sanitização de texto (execução da CI ainda pendente para os commits atuais).
 - [x] Revisar autenticação, sessão, recuperação de senha e limites de requisição em auditoria de código.
 - [x] Garantir que arquivos de dados locais e variáveis de ambiente não sejam versionados via `.gitignore`.
 - [x] Adicionar CI para testes, lint e build em pull requests.
