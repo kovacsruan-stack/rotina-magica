@@ -26,7 +26,7 @@ A demonstração compartilhada fica desativada por padrão. Para habilitá-la ap
 
 ## Persistência e produção
 
-O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Esse arquivo é local, não deve ser versionado e não substitui banco persistente gerenciado para produção. `db/schema.sql` e `db/RLS_SECURITY_ARCHITECTURE.md` são materiais de arquitetura; a integração de runtime com PostgreSQL/Supabase e os testes de RLS precisam ser validados separadamente antes do uso comercial.
+O store atual de desenvolvimento grava dados em `data/rotina-magica-db.json`. Esse arquivo é local, não deve ser versionado e não substitui banco persistente gerenciado para produção. `db/schema.sql` e `db/RLS_SECURITY_ARCHITECTURE.md` são materiais de arquitetura; a integração de runtime com PostgreSQL/Supabase e os testes de RLS precisam ser validados separadamente antes do uso comercial. O plano de implementação, incluindo migração de IDs legados, transações, deduplicação de webhooks, RLS e rollback, está em [docs/POSTGRESQL_MIGRATION_PLAN.md](./docs/POSTGRESQL_MIGRATION_PLAN.md).
 
 ## Planos
 
