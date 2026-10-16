@@ -23,7 +23,8 @@ import {
   DollarSign,
   Pencil,
   Lock,
-  BarChart3
+  BarChart3,
+  Copy
 } from 'lucide-react';
 import type {
   AvatarId,
@@ -77,6 +78,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | 'unsupported'
   >(() => typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported');
+  const [memberAccessPin, setMemberAccessPin] = useState('');
+  const [familyInviteUrl, setFamilyInviteUrl] = useState<string | null>(null);
+  const [familyInviteExpiresAt, setFamilyInviteExpiresAt] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -323,6 +327,63 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       setError(lang === 'en-US'
         ? 'This browser does not support notifications.'
         : 'Este navegador não oferece suporte a notificações.');
+    }
+  };
+
+  const handleCreateFamilyInvite = async () => {
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+    try {
+      const result = await api.createFamilyInvite(memberAccessPin);
+      setFamilyInviteUrl(result.inviteUrl);
+      setFamilyInviteExpiresAt(result.expiresAt);
+      setMemberAccessPin('');
+      setSuccess(lang === 'en-US'
+        ? 'Invite link created. Share it only with the intended person; it expires in 24 hours and works once.'
+        : 'Link de convite criado. Compartilhe apenas com a pessoa desejada; ele expira em 24 horas e só funciona uma vez.');
+    } catch (requestError) {
+      setError(requestError instanceof Error
+        ? requestError.message
+        : lang === 'en-US' ? 'Could not create the family invitation.' : 'Não foi possível criar o convite familiar.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopyFamilyInvite = async () => {
+    if (!familyInviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(familyInviteUrl);
+      setSuccess(lang === 'en-US' ? 'Invite link copied.' : 'Link de convite copiado.');
+    } catch {
+      setError(lang === 'en-US'
+        ? 'Could not copy automatically. Select and copy the invite link manually.'
+        : 'Não foi possível copiar automaticamente. Selecione e copie o link manualmente.');
+    }
+  };
+
+  const handleRevokeFamilyMember = async (memberId: string) => {
+    if (!memberAccessPin) {
+      setError(lang === 'en-US'
+        ? 'Enter the parental PIN before revoking access.'
+        : 'Informe o PIN parental antes de remover o acesso.');
+      return;
+    }
+    setError(null);
+    setSuccess(null);
+    setLoading(true);
+    try {
+      const result = await api.revokeFamilyMember(memberId, memberAccessPin);
+      onRefresh(result.snapshot);
+      setMemberAccessPin('');
+      setSuccess(lang === 'en-US' ? 'Guardian access revoked.' : 'Acesso do responsável revogado.');
+    } catch (requestError) {
+      setError(requestError instanceof Error
+        ? requestError.message
+        : lang === 'en-US' ? 'Could not revoke access.' : 'Não foi possível revogar o acesso.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -2038,6 +2099,138 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               <p className="text-xs font-semibold text-emerald-700">
                 {lang === 'en-US' ? 'Browser permission granted.' : 'Permissão do navegador concedida.'}
               </p>
+            )}
+          </section>
+
+          <section className="rounded-3xl border border-sky-200 bg-white p-6 shadow-xs space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                <Users className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <h4 className="text-base font-bold text-slate-900">
+                  {lang === 'en-US' ? 'Share access with another guardian' : 'Compartilhar acesso com outro responsável'}
+                </h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                  {lang === 'en-US'
+                    ? 'Family Premium lets you invite up to two additional guardians. Each person has their own email and password and can manage the same family routines.'
+                    : 'O Família Premium permite convidar até dois responsáveis adicionais. Cada pessoa terá seu próprio e-mail e senha para gerenciar as mesmas rotinas familiares.'}
+                </p>
+              </div>
+            </div>
+
+            {snapshot.family.planTier === 'premium' ? (
+              <>
+                <div className="space-y-3">
+                  <div>
+                    <label htmlFor="family-member-pin" className="mb-1 block text-xs font-bold text-slate-700">
+                      {lang === 'en-US' ? 'Confirm with parental PIN' : 'Confirme com o PIN parental'}
+                    </label>
+                    <input
+                      id="family-member-pin"
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={4}
+                      value={memberAccessPin}
+                      onChange={(event) => setMemberAccessPin(event.target.value.replace(/\\D/g, ''))}
+                      className="min-h-[44px] w-full max-w-xs rounded-xl border border-slate-200 px-3.5 py-2 font-mono tracking-widest text-sm outline-none focus:border-sky-500"
+                      placeholder="••••"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCreateFamilyInvite}
+                    disabled={loading || memberAccessPin.length !== 4 || snapshot.familyMembers.length >= 2}
+                    className="min-h-[44px] rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {lang === 'en-US' ? 'Create one-time invitation link' : 'Criar link de convite único'}
+                  </button>
+                  {snapshot.familyMembers.length >= 2 && (
+                    <p className="text-xs text-amber-700">
+                      {lang === 'en-US'
+                        ? 'Both additional guardian accounts are in use.'
+                        : 'Os dois acessos adicionais já estão em uso.'}
+                    </p>
+                  )}
+                </div>
+
+                {familyInviteUrl && (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 space-y-2">
+                    <label htmlFor="family-invite-url" className="block text-xs font-bold text-emerald-900">
+                      {lang === 'en-US' ? 'Private invitation link' : 'Link privado de convite'}
+                    </label>
+                    <input
+                      id="family-invite-url"
+                      readOnly
+                      value={familyInviteUrl}
+                      onFocus={(event) => event.currentTarget.select()}
+                      className="min-h-[42px] w-full rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-700"
+                    />
+                    {familyInviteExpiresAt && (
+                      <p className="text-[11px] text-emerald-800">
+                        {lang === 'en-US' ? 'Expires: ' : 'Expira em: '}
+                        {new Date(familyInviteExpiresAt).toLocaleString(lang === 'en-US' ? 'en-US' : 'pt-BR')}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleCopyFamilyInvite}
+                      className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                    >
+                      <Copy className="h-4 w-4" />
+                      {lang === 'en-US' ? 'Copy invitation link' : 'Copiar link de convite'}
+                    </button>
+                    <p className="text-[11px] leading-relaxed text-emerald-900">
+                      {lang === 'en-US'
+                        ? 'Anyone holding this link can accept it. Send it only to the intended guardian and close the section after sharing.'
+                        : 'Quem tiver este link poderá aceitá-lo. Envie apenas ao responsável desejado e feche esta seção após compartilhar.'}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <h5 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                    {lang === 'en-US' ? 'Invited guardians' : 'Responsáveis convidados'}
+                  </h5>
+                  {snapshot.familyMembers.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      {lang === 'en-US' ? 'No additional guardians have accepted an invitation yet.' : 'Nenhum responsável adicional aceitou um convite ainda.'}
+                    </p>
+                  ) : snapshot.familyMembers.map((member) => (
+                    <div key={member.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 p-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-800">{member.guardianName}</p>
+                        <p className="break-all text-xs text-slate-500">{member.email}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRevokeFamilyMember(member.id)}
+                        disabled={loading || memberAccessPin.length !== 4}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        {lang === 'en-US' ? 'Revoke access' : 'Revogar acesso'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+                <p className="text-xs leading-relaxed text-sky-900">
+                  {lang === 'en-US'
+                    ? 'Additional guardian accounts are included with Family Premium.'
+                    : 'O acesso de responsáveis adicionais está incluído no Família Premium.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenUpgrade}
+                  className="min-h-[40px] shrink-0 rounded-xl bg-sky-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-sky-700"
+                >
+                  {lang === 'en-US' ? 'Explore Premium' : 'Conhecer Premium'}
+                </button>
+              </div>
             )}
           </section>
 
