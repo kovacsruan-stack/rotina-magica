@@ -231,4 +231,6 @@ export interface DatabaseSchema {
   transactions: StarTransaction[];
   rewards: Reward[];
   redemptions: RewardRedemption[];
+  /** Processed Stripe webhook IDs retained for idempotent billing updates. */
+  processedStripeEventIds: string[];
 }
