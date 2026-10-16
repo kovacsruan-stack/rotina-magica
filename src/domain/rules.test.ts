@@ -264,4 +264,6 @@ test('isValidCalendarDateKey aceita datas reais e rejeita formatos ou datas impo
   assert.equal(isValidCalendarDateKey('16/10/2026'), false);
   assert.equal(isValidCalendarDateKey('2026-1-01'), false);
   assert.equal(isValidCalendarDateKey(''), false);
+  assert.equal(isValidCalendarDateKey(null as unknown as string), false);
+  assert.equal(isValidCalendarDateKey(20261016 as unknown as string), false);
 });
