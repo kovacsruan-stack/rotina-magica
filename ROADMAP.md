@@ -24,7 +24,7 @@
 - [x] Configurar disparo da CI em push e PRs da branch `feature/regional-pricing-language`; aguardando execução real do runner.
 - [x] Gerar lockfile para instalações reproduzíveis (`package-lock.json`) e atualizar CI para `npm ci`; instalação limpa validada localmente.
 - [ ] Adicionar testes de integração da API e de autorização entre famílias.
-- [ ] Adicionar teste de dependências vulneráveis e política de atualização.
+- [x] Adicionar auditoria automatizada de dependências com `npm audit --audit-level=high` na CI; a execução precisa confirmar o resultado no commit candidato.
 
 ## Fase 4: Produção
 - [ ] Integrar runtime com PostgreSQL/Supabase; o runtime atual usa JSON local e o schema SQL é apenas material de arquitetura.
