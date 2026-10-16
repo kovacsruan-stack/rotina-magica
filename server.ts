@@ -1362,9 +1362,9 @@ function getStripeClient(): Stripe | null {
 function isStripeConfigured(): boolean {
   return Boolean(
     getStripeClient() &&
-    process.env.STRIPE_WEBHOOK_SECRET?.startsWith('whsec_') &&
-    process.env.STRIPE_PRICE_MONTHLY_ID?.startsWith('price_') &&
-    process.env.STRIPE_PRICE_YEARLY_ID?.startsWith('price_')
+    process.env.STRIPE_WEBHOOK_SECRET?.trim().startsWith('whsec_') &&
+    process.env.STRIPE_PRICE_MONTHLY_ID?.trim().startsWith('price_') &&
+    process.env.STRIPE_PRICE_YEARLY_ID?.trim().startsWith('price_')
   );
 }
 
@@ -1461,8 +1461,11 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
       metadata: { familyId: family.id, billingCycle },
       subscription_data: { metadata: { familyId: family.id, billingCycle } },
       success_url: successUrl,
-      cancel_url: cancelUrl
-    }, { idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey) });
+      cancel_url: cancelUrl,
+      integration_identifier: `rotina_magica_checkout_${randomStripeIntegrationSuffix()}`
+    } as Stripe.Checkout.SessionCreateParams & { integration_identifier: string }, {
+      idempotencyKey: buildStripeCheckoutIdempotencyKey(family.id, billingCycle, requestIdempotencyKey)
+    });
 
     if (!session.url) {
       res.status(502).json({ configured: false, error: 'O Stripe não retornou uma URL de checkout.' });
@@ -1474,6 +1477,12 @@ app.post('/api/billing/checkout-session', requireAuth, async (req: Authenticated
     res.status(502).json({ configured: false, error: 'Não foi possível iniciar o checkout. Tente novamente mais tarde.' });
   }
 });
+
+function randomStripeIntegrationSuffix(): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+  const bytes = crypto.randomBytes(8);
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+}
 
 function getInvoiceSubscriptionId(invoice: Record<string, any>): string | undefined {
   if (typeof invoice.subscription === 'string') return invoice.subscription;
