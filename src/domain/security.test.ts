@@ -106,6 +106,42 @@ test('needsSecretRehash rejeita formatos scrypt incompletos ou não canônicos',
   assert.equal(needsSecretRehash('scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), true);
 });
 
+test('verifySecret rejeita senhas acima do limite antes de executar scrypt', () => {
+  const oversized = 'A1!' + 'x'.repeat(254);
+  assert.equal(oversized.length, 257);
+  assert.equal(verifySecret(oversized, 'scrypt  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+
+test('RateLimiter preserva bloqueios ativos quando a capacidade de chaves está cheia', () => {
+  const limiter = new RateLimiter(1, 60_000, 60_000);
+  for (let i = 0; i < 10_000; i += 1) limiter.recordFailure(`chave-bloqueada-${i}`);
+  assert.equal(limiter.check('chave-bloqueada-0').allowed, false);
+  assert.equal(limiter.check('chave-nova-nao-rastreada').allowed, false);
+  assert.equal((limiter as any).attempts.size, 10_000);
+});
+ + 'a'.repeat(32) + '  assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
+  assert.equal(verifySecret('Senha123!', ''), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$incompleto'), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(100_000) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'z'.repeat(32) + '$' + 'b'.repeat(128)), false);
+  assert.equal(verifySecret('Senha123!', 'scrypt$' + 'a'.repeat(32) + '$' + 'b'.repeat(12)), false);
+});
+
+test('RateLimiter preserva bloqueios ativos quando a capacidade de chaves está cheia', () => {
+  const limiter = new RateLimiter(1, 60_000, 60_000);
+  for (let i = 0; i < 10_000; i += 1) limiter.recordFailure(`chave-bloqueada-${i}`);
+  assert.equal(limiter.check('chave-bloqueada-0').allowed, false);
+  assert.equal(limiter.check('chave-nova-nao-rastreada').allowed, false);
+  assert.equal((limiter as any).attempts.size, 10_000);
+});
+ + 'b'.repeat(128)), false);
+});
+
 test('verifySecret rejeita formatos scrypt malformados sem executar hash', () => {
   assert.equal(verifySecret('', hashSecretSecure('Senha123!')), false);
   assert.equal(verifySecret('Senha123!', ''), false);
