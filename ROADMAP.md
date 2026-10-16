@@ -69,7 +69,9 @@ Não mesclar a PR nem liberar para famílias reais enquanto persistência compar
 - [ ] Escolher explicitamente driver/migrações: opção inicial recomendada `pg` + `node-pg-migrate`; avaliar Drizzle como alternativa, não instalar os dois caminhos sem justificativa.
 - [x] Criar migration SQL inicial compatível com IDs string, sessões, tokens de recuperação e IDs de eventos Stripe em `db/migrations/001_runtime_compatible_baseline.sql` (arquivo criado; execução e revisão SQL ainda pendentes).
 - [ ] Validar migration em PostgreSQL descartável, corrigir qualquer erro e adicionar testes de integridade/concorrência antes de considerar o esquema homologado.
-- [ ] Implementar export/import dry-run com relatório de órfãos, duplicidades, contagens e checksums; não importar dados reais até validação.
+- [x] Criar auditoria somente leitura do store JSON, com contagens, órfãos, IDs duplicados e checksum (`npm run audit:store`; detalhes em `docs/JSON_STORE_AUDIT.md`).
+- [ ] Executar a auditoria em uma cópia protegida dos dados reais e revisar todos os avisos.
+- [ ] Implementar export/import dry-run para PostgreSQL e comparar contagens/checksums após importação; não importar dados reais até validação.
 - [ ] Implementar adaptador PostgreSQL e testes de integração sem remover o store JSON de desenvolvimento até haver paridade funcional comprovada.
 - [ ] Adicionar Playwright/axe depois de definir ambiente de testes reproduzível; validar login, missões, aprovação, estrelas, resgates e acesso cruzado entre famílias.
 - [ ] Validar licença e avisos antes de copiar qualquer código de terceiros. Nesta revisão, nenhum código externo foi copiado e nenhuma dependência foi instalada.
