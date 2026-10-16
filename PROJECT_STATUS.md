@@ -298,3 +298,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Exclusão LGPD ponta a ponta: a área de privacidade agora oferece exclusão permanente apenas ao titular, exigindo senha atual e digitação exata do nome da família. O endpoint aplica a mesma validação no servidor e limita tentativas; o token local só é removido após confirmação de sucesso. Falha no cancelamento Stripe preserva os dados.
 
 - Billing guard adicional: o status local `inactive` não é mais tratado como prova de que a assinatura Stripe terminou quando ainda existe um ID associado. A exclusão exige cancelamento confirmado para esse caso; há teste unitário, ainda não executado.
+
+- Persistência: o cache em memória acompanha a versão do estado PostgreSQL e ignora refresh/commit local que chegaria depois de uma versão mais nova já observada. Isso evita regressão local por respostas concorrentes fora de ordem; a arquitetura JSONB em linha única ainda precisa ser avaliada para escala.
