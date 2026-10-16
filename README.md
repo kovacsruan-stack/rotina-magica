@@ -104,3 +104,8 @@ A CI tenta executar esses comandos em Pull Requests e push. Confira o resultado 
 ## Estado operacional
 
 O checkout, o PostgreSQL, as notificações, a PWA e a voz neural precisam de configurações e testes no ambiente de deploy. Não declarar vendas reais prontas sem testar contratação, retorno ao app, ativação de plano, renovação, falha, cancelamento e processamento repetido de webhook em modo de teste.
+
+
+### Testes unitários de recuperação de senha
+
+A suíte inclui testes para o formato do token, link HTTPS em produção, fragmento em vez de query string e URL HTTP para desenvolvimento local. Esses testes precisam ser executados junto com a suíte completa em `npm test`; sua inclusão no script não significa que passaram.
