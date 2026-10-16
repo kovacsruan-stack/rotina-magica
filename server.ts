@@ -479,9 +479,9 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
             'Se você não solicitou esta alteração, ignore esta mensagem.'
           ].join('\n')
         })
-      });
+      }).catch(() => null);
 
-      if (!emailResponse.ok) {
+      if (!emailResponse || !emailResponse.ok) {
         // Invalida o token que não chegou ao destinatário; a remoção é limitada
         // ao hash e à família desta solicitação, sem expor o token em logs.
         await dbStore.transact((db) => {
@@ -490,7 +490,7 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
           );
         });
         // Não registrar token nem endereço completo em logs.
-        console.error('Falha no provedor de e-mail de recuperação:', emailResponse.status);
+        console.error('Falha no provedor de e-mail de recuperação:', emailResponse?.status ?? 'network-error');
         res.status(503).json({
           ok: false,
           message: 'Não foi possível enviar a recuperação agora. Tente novamente mais tarde.'
