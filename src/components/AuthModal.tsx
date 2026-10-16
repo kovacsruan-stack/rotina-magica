@@ -24,6 +24,7 @@ interface AuthModalProps {
   isOpen?: boolean;
   onClose?: () => void;
   initialMode?: 'login' | 'register' | 'forgot';
+  initialResetToken?: string | null;
   onSuccess: (snapshot: FamilySnapshot) => void;
 }
 
@@ -31,6 +32,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen = true,
   onClose,
   initialMode = 'register',
+  initialResetToken = null,
   onSuccess
 }) => {
   const { lang, changeLanguage, t } = useI18n();
@@ -56,10 +58,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setMode(initialMode);
+    setMode(initialResetToken ? 'forgot' : initialMode);
+    setResetToken(initialResetToken || '');
     setError(null);
-    setSuccessMsg(null);
-  }, [initialMode, isOpen]);
+    setSuccessMsg(
+      initialResetToken
+        ? 'Link de recuperação aberto. Defina sua nova senha abaixo.'
+        : null
+    );
+  }, [initialMode, initialResetToken, isOpen]);
 
   if (!isOpen) return null;
 
@@ -453,6 +460,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {t('forgotSubtitle')}
             </p>
 
+            {!initialResetToken && (
             <form onSubmit={handleRequestReset} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -479,6 +487,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {loading ? '...' : t('forgotSubmit')}
               </button>
             </form>
+            )}
 
             {devTokenNotice && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
