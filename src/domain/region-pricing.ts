@@ -33,10 +33,12 @@ export function getTrustedCountryFromRequestHeaders(
   // Validate each trusted provider header independently so one malformed value
   // cannot mask a valid value supplied by the other configured proxy.
   for (const candidate of [headers['x-vercel-ip-country'], headers['cf-ipcountry']]) {
-    const value = Array.isArray(candidate) ? candidate[0] : candidate;
-    if (typeof value !== 'string') continue;
-    const normalized = value.trim().toUpperCase();
-    if (normalized !== 'XX' && /^[A-Z]{2}$/.test(normalized)) return normalized;
+    const values = Array.isArray(candidate) ? candidate : [candidate];
+    for (const value of values) {
+      if (typeof value !== 'string') continue;
+      const normalized = value.trim().toUpperCase();
+      if (normalized !== 'XX' && /^[A-Z]{2}$/.test(normalized)) return normalized;
+    }
   }
   return null;
 }
