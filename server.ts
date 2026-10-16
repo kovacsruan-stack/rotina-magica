@@ -424,6 +424,7 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     if (resetTokenData && resendApiKey && emailFrom) {
       const emailResponse = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        signal: AbortSignal.timeout(10_000),
         headers: {
           Authorization: `Bearer ${resendApiKey}`,
           'Content-Type': 'application/json'
