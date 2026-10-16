@@ -308,6 +308,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   }, [remindersEnabled, snapshot.family.id, snapshot.missions, snapshot.completions, snapshot.children, lang]);
 
   const handleReminderToggle = (enabled: boolean) => {
+    if (enabled && notificationPermission !== 'granted') {
+      setRemindersEnabled(false);
+      saveFamilyReminderSetting(snapshot.family.id, false);
+      setError(lang === 'en-US'
+        ? 'Allow browser notifications first, then enable reminders.'
+        : 'Permita primeiro as notificações do navegador e depois ative os lembretes.');
+      return;
+    }
     setRemindersEnabled(enabled);
     saveFamilyReminderSetting(snapshot.family.id, enabled);
   };
@@ -316,16 +324,22 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     const permission = await requestBrowserNotificationPermission();
     setNotificationPermission(permission);
     if (permission === 'granted') {
-      handleReminderToggle(true);
+      setRemindersEnabled(true);
+      saveFamilyReminderSetting(snapshot.family.id, true);
+      setError(null);
       setSuccess(lang === 'en-US'
         ? 'Reminders are enabled while Magic Routine is open.'
         : 'Lembretes ativados enquanto a Rotina Mágica estiver aberta.');
       window.setTimeout(() => setSuccess(null), 5000);
     } else if (permission === 'denied') {
+      setRemindersEnabled(false);
+      saveFamilyReminderSetting(snapshot.family.id, false);
       setError(lang === 'en-US'
         ? 'Browser notifications are blocked. Change the permission in your browser settings.'
         : 'As notificações estão bloqueadas. Altere a permissão nas configurações do navegador.');
     } else if (permission === 'unsupported') {
+      setRemindersEnabled(false);
+      saveFamilyReminderSetting(snapshot.family.id, false);
       setError(lang === 'en-US'
         ? 'This browser does not support notifications.'
         : 'Este navegador não oferece suporte a notificações.');
@@ -1820,8 +1834,8 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 </div>
                 <p className="text-xs text-slate-500">
                   {lang === 'en-US'
-                    ? 'This calendar reflects the mission schedule. Times are displayed in your current local timezone; edit a mission to change its saved timezone.'
-                    : 'O calendário mostra a programação das missões. Os horários são exibidos no fuso local atual; edite a missão para alterar o fuso salvo.'}
+                    ? 'This calendar reflects the mission schedule. Times are shown as configured in each mission’s saved timezone.'
+                    : 'O calendário mostra os horários conforme foram configurados no fuso salvo de cada missão.'}
                 </p>
               </div>
             );
