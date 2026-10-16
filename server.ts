@@ -270,7 +270,7 @@ function isStripeConfigured(): boolean {
   return hasValidKey && hasWebhookSecret && hasCompletePriceSet;
 }
 
-function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
+function buildFamilySnapshot(familyId: string, isFamilyOwner = true): FamilySnapshot | null {
   return dbStore.read((db) => {
     const family = db.families.find((f) => f.id === familyId);
     if (!family) return null;
@@ -290,6 +290,9 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
     const planConfig = PLAN_CONFIGS[family.planTier] || PLAN_CONFIGS.free;
 
     return {
+      permissions: {
+        canEditFamilySettings: isFamilyOwner
+      },
       family: safeFamily,
       planConfig,
       stripeConfigured: isStripeConfigured(),
@@ -665,10 +668,10 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString();
       db.sessions.push({ token, familyId, expiresAt });
 
-      return { token, familyId };
+      return { token, familyId, isFamilyOwner: true };
     });
 
-    const snapshot = buildFamilySnapshot(result.familyId);
+    const snapshot = buildFamilySnapshot(result.familyId, result.isFamilyOwner);
     res.status(201).json({ token: result.token, snapshot });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro ao criar conta familiar.';
@@ -759,10 +762,10 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         expiresAt
       });
 
-      return { token, familyId };
+      return { token, familyId, isFamilyOwner: !familyMember };
     });
 
-    const snapshot = buildFamilySnapshot(result.familyId);
+    const snapshot = buildFamilySnapshot(result.familyId, result.isFamilyOwner);
     res.json({ token: result.token, snapshot });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Falha na autenticação.';
@@ -1032,7 +1035,7 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
 // ============================================================================
 
 app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const snapshot = buildFamilySnapshot(req.familyId!);
+  const snapshot = buildFamilySnapshot(req.familyId!, !req.memberId);
   if (!snapshot) {
     res.status(404).json({ error: 'Família não encontrada.' });
     return;
@@ -1201,7 +1204,7 @@ app.post('/api/family/invites/accept', async (req: Request, res: Response) => {
       return { token: sessionToken, familyId: family.id };
     });
 
-    res.status(201).json({ token: result.token, snapshot: buildFamilySnapshot(result.familyId) });
+    res.status(201).json({ token: result.token, snapshot: buildFamilySnapshot(result.familyId, false) });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Não foi possível aceitar o convite.' });
   }
@@ -1297,7 +1300,7 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
       res.status(400).json({ error: result.error });
       return;
     }
-    res.json({ snapshot: buildFamilySnapshot(req.familyId!) });
+    res.json({ snapshot: buildFamilySnapshot(req.familyId!, !req.memberId) });
   } catch {
     res.status(400).json({ error: 'Erro ao atualizar as configurações da família.' });
   }
@@ -1487,7 +1490,7 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       db.children.push(newChild);
     });
 
-    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao cadastrar perfil infantil.' });
   }
@@ -1564,7 +1567,7 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
       }
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
+    res.json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar perfil infantil.' });
   }
@@ -1685,7 +1688,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       db.missions.push(newMission);
     });
 
-    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao criar missão.' });
   }
@@ -1887,7 +1890,7 @@ app.post('/api/missions/from-templates', requireAuth, async (req: AuthenticatedR
     });
 
     res.status(200).json({
-      snapshot: buildFamilySnapshot(familyId),
+      snapshot: buildFamilySnapshot(familyId, !req.memberId),
       createdCount: installationResult.createdCount,
       skippedCount: installationResult.skippedCount,
       createdTitles: installationResult.createdTitles
@@ -1992,7 +1995,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
       }
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
+    res.json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar missão.' });
   }
@@ -2087,7 +2090,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
       }
     });
 
-    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao concluir missão.' });
   }
@@ -2138,7 +2141,7 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
       }
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
+    res.json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao avaliar missão.' });
   }
@@ -2205,7 +2208,7 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
       db.rewards.push(reward);
     });
 
-    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao cadastrar recompensa.' });
   }
@@ -2277,7 +2280,7 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
       }
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
+    res.json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar recompensa.' });
   }
@@ -2345,7 +2348,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
       db.transactions.push(debitTx);
     });
 
-    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao solicitar resgate.' });
   }
@@ -2407,7 +2410,7 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: Authe
       }
     });
 
-    res.json({ snapshot: buildFamilySnapshot(familyId) });
+    res.json({ snapshot: buildFamilySnapshot(familyId, !req.memberId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar resgate.' });
   }
@@ -2708,7 +2711,7 @@ app.post('/api/billing/checkout-session/confirm', requireAuth, async (req: Authe
 
     res.json({
       confirmed,
-      snapshot: buildFamilySnapshot(req.familyId!)
+      snapshot: buildFamilySnapshot(req.familyId!, !req.memberId)
     });
   } catch {
     res.status(502).json({ confirmed: false, error: 'A confirmação ainda não pôde ser concluída. Aguarde a notificação do Stripe.' });
