@@ -288,3 +288,7 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - A suíte, lint e build seguem **não verificados**: os últimos workflows de push e pull request encerraram antes dos steps, sem logs úteis (runner_id=0). Não inferir aprovação ou erro de código a partir desses resultados.
 
 - Portabilidade LGPD: exportação completa inclui agora os registros de responsáveis ativos e desativados, sem hashes de senha, além de `schemaVersion` para identificar o formato do arquivo. Segredos de sessão, tokens e IDs internos de cobrança continuam fora do export.
+
+- Cobrança: checkout agora bloqueia a abertura de uma nova assinatura enquanto existir um ID Stripe ainda associado à família, incluindo estados ainda não reconciliados. O comportamento está coberto por teste unitário; eventos sandbox e fluxos concorrentes de criação de sessão ainda precisam de homologação.
+- UX: ícones de recompensa salvos em modelos aparecem tanto na loja infantil quanto na área dos responsáveis; nomes legados conhecidos são convertidos para emoji e valores desconhecidos caem para um ícone seguro. Nova suíte `src/domain/localization.test.ts` foi incluída no `npm test`.
+- Agendamento: adicionados testes para mudança de horário de verão em `America/New_York` (salto de primavera e repetição de hora no outono). Os testes foram escritos, mas não executados com sucesso nesta sessão.
