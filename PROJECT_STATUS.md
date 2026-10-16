@@ -253,19 +253,19 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 | Domínio | Peso | Implementação estimada | Contribuição |
 | :--- | ---: | ---: | ---: |
 | Regras de negócio e missões | 25% | 85% | 21,25 |
-| UX e telas | 15% | 73% | 10,95 |
-| Segurança e isolamento | 20% | 87% | 17,40 |
-| Pagamentos e assinaturas | 15% | 72% | 10,80 |
+| UX e telas | 15% | 74% | 11,10 |
+| Segurança e isolamento | 20% | 88% | 17,60 |
+| Pagamentos e assinaturas | 15% | 74% | 11,10 |
 | Persistência e migração | 10% | 55% | 5,50 |
-| Testes automatizados e E2E | 10% | 55% | 5,50 |
+| Testes automatizados e E2E | 10% | 57% | 5,70 |
 | Observabilidade e operação | 5% | 37% | 1,85 |
-| **Implementação estimada** | **100%** | | **73,25% ≈ 73%** |
+| **Implementação estimada** | **100%** | | **74,05% ≈ 74%** |
 
 **Prontidão para lançamento: aproximadamente 40%, mantida.** A diferença para implementação é intencional: os incrementos ainda não passaram por execução de testes, CI com logs válidos, homologação Stripe, validação de migração/backup nem testes reais em navegador/dispositivo.
 
 - Exportação de dados: endpoint e interface agora reservam a exportação completa ao titular da família, mantendo a regra no servidor e evitando expor dados familiares completos por uma conta convidada.
 
-- Reforço de permissões: a exportação completa de dados está restrita ao titular tanto na API quanto na interface; o bloco de compartilhamento de acessos não mostra ações para responsáveis convidados. O percentual de implementação permanece arredondado em 73%; prontidão de lançamento permanece em 40% até validação executada.
+- Reforço de permissões: a exportação completa de dados está restrita ao titular tanto na API quanto na interface; o bloco de compartilhamento de acessos não mostra ações para responsáveis convidados. O percentual de implementação permanece arredondado em 74%; prontidão de lançamento permanece em 40% até validação executada.
 
 - UX e internacionalização: formulário de recompensa suporta limite opcional de resgates e informa o limite atingido. Sanitização textual preserva nomes internacionais em Unicode e elimina caracteres de controle; testes adicionados. Essas alterações foram comitadas na branch de integração, mas ainda aguardam CI verde.
 
@@ -292,3 +292,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Cobrança: checkout agora bloqueia a abertura de uma nova assinatura enquanto existir um ID Stripe ainda associado à família, incluindo estados ainda não reconciliados. O comportamento está coberto por teste unitário; eventos sandbox e fluxos concorrentes de criação de sessão ainda precisam de homologação.
 - UX: ícones de recompensa salvos em modelos aparecem tanto na loja infantil quanto na área dos responsáveis; nomes legados conhecidos são convertidos para emoji e valores desconhecidos caem para um ícone seguro. Nova suíte `src/domain/localization.test.ts` foi incluída no `npm test`.
 - Agendamento: adicionados testes para mudança de horário de verão em `America/New_York` (salto de primavera e repetição de hora no outono). Os testes foram escritos, mas não executados com sucesso nesta sessão.
+
+- Reestimativa após UX de recompensas, bloqueio de perfis arquivados e prevenção de checkout duplicado: implementação aproximada de **74%**; prontidão de lançamento permanece em **40%** até CI executável e homologação end-to-end. A diferença é intencional e não representa teste aprovado.
