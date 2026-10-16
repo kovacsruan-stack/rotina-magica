@@ -49,8 +49,14 @@ function normalizeDatabase(value: unknown): DatabaseSchema {
   const normalized = { ...initial, ...parsed } as DatabaseSchema;
 
   for (const field of arrayFields) {
-    if (!Array.isArray(normalized[field])) {
+    const value = (parsed as Record<string, unknown>)[field];
+    if (value === undefined) {
+      // Backward-compatible defaults for fields introduced after older JSON snapshots were written.
       (normalized as unknown as Record<string, unknown>)[field] = initial[field];
+      continue;
+    }
+    if (!Array.isArray(value)) {
+      throw new Error(`A coleção persistida "${String(field)}" está corrompida; o arquivo foi preservado sem alterações.`);
     }
   }
   return normalized;
