@@ -320,3 +320,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Compatibilidade retroativa confirmada no código para recompensas legadas com `redemptionLimit=0` (ilimitado); testes de domínio e migração cobrem o caso. Execução ainda pendente de CI funcional.
 
 - A migração agora verifica referências de tenant cruzadas quando o registro referenciado existe (criança, missão ou recompensa), sem rejeitar referências históricas ausentes que possam existir em dados antigos. Cobertura de testes adicionada para ledger, conclusão e resgate entre famílias; ainda sem execução comprovada.
+
+- Billing: a proteção contra checkout duplicado agora bloqueia `active` e `past_due` mesmo se o ID da assinatura tiver sido perdido, evitando criar uma segunda cobrança a partir de um estado inconsistente. Testes adicionados; ainda não executados por CI.
