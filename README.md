@@ -146,3 +146,21 @@ O snapshot em memória acompanha a versão persistida da linha principal. Leitur
 ### Integridade do ledger na migração
 
 A migração rejeita recompensas com custo/contagem/limite incoerentes e transações com valores não finitos. O fluxo de resgate também valida os dados persistidos antes de debitar estrelas. Execute `npm test` e o dry-run da migração com uma cópia anonimizada antes de importar dados reais.
+
+
+## Checklist de liberação
+
+A branch de integração não deve ser promovida para produção até que todas as verificações abaixo tenham evidência registrada:
+
+- [ ] `npm install` conclui com Node.js 22.18+ e dependências resolvidas.
+- [ ] `npm run lint` passa sem erros de TypeScript.
+- [ ] `npm test` passa, incluindo testes de isolamento entre famílias, agendamento, limites de resgate, migração e cobrança.
+- [ ] `npm run build` gera o frontend de produção.
+- [ ] PostgreSQL: executar migração em uma cópia de dados, conferir contagens e referências e validar backup/restauração.
+- [ ] Stripe sandbox: testar checkout mensal/anual para BRL, USD e EUR, portal de cobrança, renovação, falha de pagamento, cancelamento, duplicidade e webhooks repetidos/fora de ordem.
+- [ ] Autorização: provar que membro convidado não consegue alterar configurações do titular nem excluir a família; verificar isolamento entre duas famílias em todas as rotas de leitura/escrita.
+- [ ] PWA: testar instalação, atualização do service worker, modo offline e confirmar que respostas de `/api/` nunca são armazenadas em cache.
+- [ ] Executar testes manuais em celular e desktop; verificar fluxos de cadastro, login, recuperação de senha, rotina infantil, recompensa, relatórios e exclusão da conta.
+- [ ] Configurar logs/alertas sem tokens, PINs, senhas, dados de cobrança ou conteúdo pessoal; definir processo de rollback e contato de suporte.
+
+**Estado atual:** esta checklist é um bloqueio de lançamento, não uma declaração de que os itens já foram executados. O status dos testes deve ser atualizado somente após observar logs de CI e resultados reais de homologação.
