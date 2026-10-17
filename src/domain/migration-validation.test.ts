@@ -81,6 +81,15 @@ test('migration rejects malformed or duplicated processed Stripe event IDs', () 
 });
 
 
+test('migration accepts legacy zero redemption limit as unlimited', () => {
+  assert.doesNotThrow(() => validateSnapshotIntegrity(validSnapshot({
+    rewards: [{
+      id: 'reward-1', familyId: 'family-1', costStars: 20,
+      redemptionsCount: 3, redemptionLimit: 0
+    }]
+  })));
+});
+
 test('migration rejects corrupted reward limits and non-finite ledger amounts', () => {
   assert.throws(
     () => validateSnapshotIntegrity(validSnapshot({
