@@ -116,3 +116,39 @@ test('migration rejects corrupted reward limits and non-finite ledger amounts', 
     /valor não numérico/
   );
 });
+
+
+test('migration rejects known cross-family child, mission, and reward references', () => {
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      children: [{ id: 'child-2', familyId: 'family-2' }],
+      families: [{ id: 'family-1' }, { id: 'family-2' }],
+      transactions: [{ id: 'tx-1', familyId: 'family-1', childId: 'child-2', amount: 5 }]
+    })),
+    /criança de outra família/
+  );
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      families: [{ id: 'family-1' }, { id: 'family-2' }],
+      missions: [{ id: 'mission-2', familyId: 'family-2', childId: 'all' }],
+      completions: [{
+        id: 'completion-1', familyId: 'family-1', childId: 'missing-legacy-child',
+        missionId: 'mission-2'
+      }]
+    })),
+    /missão de outra família/
+  );
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      families: [{ id: 'family-1' }, { id: 'family-2' }],
+      rewards: [
+        { id: 'reward-2', familyId: 'family-2', costStars: 10, redemptionsCount: 0 },
+      ],
+      redemptions: [{
+        id: 'redemption-1', familyId: 'family-1', rewardId: 'reward-2',
+        childId: 'missing-legacy-child'
+      }]
+    })),
+    /recompensa de outra família/
+  );
+});
