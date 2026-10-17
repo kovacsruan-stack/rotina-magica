@@ -142,3 +142,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - O token da sessão tem fallback apenas em memória para a aba já autenticada se o acesso ao armazenamento falhar depois do login. Se o token recém-emitido não puder ser persistido, a aplicação tenta revogar a sessão no servidor e limpa o fallback; não se promete persistência após recarregar o navegador.
 
 - Defesa em profundidade do ledger: o domínio de resgates recusa custo, saldo, contador ou limite malformados antes de gerar débito; a migração JSON→PostgreSQL também recusa custos/contadores/limites inconsistentes e valores de transação não finitos. Os testes correspondentes foram adicionados, mas ainda não executados por um runner funcional.
+
+- Compatibilidade de dados legados: `redemptionLimit=0` continua representando resgates ilimitados, tanto na regra de domínio quanto no validador de migração; foram incluídos testes para evitar bloquear snapshots antigos válidos.
