@@ -210,6 +210,32 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'A recompensa ou o perfil não pertencem a esta família.' };
   }
 
+  // Treat corrupted/legacy records as invalid instead of allowing NaN or malformed
+  // ledger values to flow into a debit transaction.
+  if (
+    !Number.isInteger(reward.costStars) ||
+    reward.costStars < 1 ||
+    reward.costStars > 1000 ||
+    !Number.isInteger(reward.redemptionsCount) ||
+    reward.redemptionsCount < 0 ||
+    !Number.isFinite(currentBalance) ||
+    currentBalance < 0
+  ) {
+    return { allowed: false, reason: 'Os dados de saldo ou custo da recompensa são inválidos.' };
+  }
+
+  if (
+    reward.redemptionLimit !== undefined &&
+    (
+      !Number.isInteger(reward.redemptionLimit) ||
+      reward.redemptionLimit < 1 ||
+      reward.redemptionLimit > 1000 ||
+      reward.redemptionLimit < reward.redemptionsCount
+    )
+  ) {
+    return { allowed: false, reason: 'O limite de resgates desta recompensa está inválido.' };
+  }
+
   if (child.status !== 'active') {
     return { allowed: false, reason: 'Perfis arquivados não podem solicitar resgates.' };
   }
