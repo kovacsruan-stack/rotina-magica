@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { api, getStoredToken } from './api.ts';
-import type { ChildProfile, FamilySnapshot } from './domain/types.ts';
+import { api, getStoredToken, GUARDIAN_PIN_REQUIRED_EVENT } from './api.ts';
+import type { FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
 import { LandingPage } from './components/LandingPage.tsx';
 import { Navbar } from './components/Navbar.tsx';
@@ -8,9 +8,13 @@ import { KidView } from './components/KidView.tsx';
 import { GuardianView } from './components/GuardianView.tsx';
 import { PinModal } from './components/PinModal.tsx';
 import { UpgradeModal } from './components/UpgradeModal.tsx';
+import { useI18n, useAccessibility } from './i18n/index.ts';
 import { Sparkles } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const { t } = useI18n();
+  useAccessibility();
+
   const [snapshot, setSnapshot] = useState<FamilySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<'kid' | 'guardian'>('kid');
@@ -33,8 +37,9 @@ export const App: React.FC = () => {
       try {
         const res = await api.getSnapshot();
         setSnapshot(res.snapshot);
-        if (res.snapshot.children.length > 0) {
-          setActiveChildId(res.snapshot.children[0].id);
+        const firstActive = res.snapshot.children.find((c) => c.status === 'active') || res.snapshot.children[0];
+        if (firstActive) {
+          setActiveChildId(firstActive.id);
         }
       } catch (err) {
         console.warn('Sessão expirada:', err);
@@ -46,22 +51,39 @@ export const App: React.FC = () => {
     init();
   }, []);
 
+  useEffect(() => {
+    const handlePinRequired = () => {
+      setIsPinModalOpen(true);
+    };
+    window.addEventListener(GUARDIAN_PIN_REQUIRED_EVENT, handlePinRequired);
+    return () => window.removeEventListener(GUARDIAN_PIN_REQUIRED_EVENT, handlePinRequired);
+  }, []);
+
   const handleAuthSuccess = (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
     setMode('kid');
-    if (newSnapshot.children.length > 0) {
-      setActiveChildId(newSnapshot.children[0].id);
+    const firstActive = newSnapshot.children.find((c) => c.status === 'active') || newSnapshot.children[0];
+    if (firstActive) {
+      setActiveChildId(firstActive.id);
     }
   };
 
   const handleRefresh = (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
-    if (activeChildId && !newSnapshot.children.some((c) => c.id === activeChildId)) {
-      if (newSnapshot.children.length > 0) {
-        setActiveChildId(newSnapshot.children[0].id);
+    const activeChildren = newSnapshot.children.filter((c) => c.status === 'active');
+    if (activeChildId && !activeChildren.some((c) => c.id === activeChildId)) {
+      if (activeChildren.length > 0) {
+        setActiveChildId(activeChildren[0].id);
+      } else {
+        setActiveChildId(null);
       }
     }
+  };
+
+  const handleReturnToKidMode = () => {
+    api.lockGuardian().catch(() => {});
+    setMode('kid');
   };
 
   const handleLogout = async () => {
@@ -82,7 +104,7 @@ export const App: React.FC = () => {
           <Sparkles className="h-8 w-8" />
         </div>
         <p className="mt-4 font-bold text-slate-600 text-sm font-heading">
-          Carregando a Rotina Mágica...
+          {t('loadingApp')}
         </p>
       </div>
     );
@@ -107,9 +129,10 @@ export const App: React.FC = () => {
     );
   }
 
+  const activeChildren = snapshot.children.filter((c) => c.status === 'active');
   const activeChild =
-    snapshot.children.find((c) => c.id === activeChildId) ||
-    snapshot.children[0] ||
+    activeChildren.find((c) => c.id === activeChildId) ||
+    activeChildren[0] ||
     null;
 
   return (
@@ -120,7 +143,7 @@ export const App: React.FC = () => {
         onSelectChild={(child) => setActiveChildId(child.id)}
         mode={mode}
         onRequestParentMode={() => setIsPinModalOpen(true)}
-        onReturnToKidMode={() => setMode('kid')}
+        onReturnToKidMode={handleReturnToKidMode}
         onOpenUpgrade={() => setIsUpgradeModalOpen(true)}
         onLogout={handleLogout}
       />
@@ -137,23 +160,28 @@ export const App: React.FC = () => {
           <GuardianView
             snapshot={snapshot}
             onRefresh={handleRefresh}
-            onReturnToKidMode={() => setMode('kid')}
+            onReturnToKidMode={handleReturnToKidMode}
             onOpenUpgrade={() => setIsUpgradeModalOpen(true)}
+            onAccountDeleted={() => {
+              setSnapshot(null);
+              setMode('kid');
+              setActiveChildId(null);
+            }}
           />
         ) : (
           <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center">
             <h3 className="text-lg font-bold text-slate-700">
-              Nenhum perfil de criança cadastrado!
+              {t('noChildRegisteredTitle')}
             </h3>
             <p className="text-xs text-slate-400 mt-1 mb-4">
-              Acesse a área dos pais para cadastrar o primeiro perfil.
+              {t('noChildRegisteredDesc')}
             </p>
             <button
               type="button"
               onClick={() => setIsPinModalOpen(true)}
-              className="py-2.5 px-5 rounded-xl bg-amber-500 text-white font-bold text-xs"
+              className="min-h-[44px] py-2.5 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition"
             >
-              Acessar Área dos Pais
+              {t('accessParentsAreaBtn')}
             </button>
           </div>
         )}

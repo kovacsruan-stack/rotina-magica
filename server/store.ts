@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DatabaseSchema, Family } from '../src/domain/types.ts';
-import { hashSecretSecure } from '../src/domain/security.ts';
+import type { DatabaseSchema } from '../src/domain/types.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
+const DB_TMP_FILE = path.join(DATA_DIR, 'rotina-magica-db.json.tmp');
+const DB_BAK_FILE = path.join(DATA_DIR, 'rotina-magica-db.json.bak');
 
-function createInitialDatabase(): DatabaseSchema {
+export function createInitialDatabase(): DatabaseSchema {
   return {
     families: [],
     sessions: [],
@@ -20,25 +21,63 @@ function createInitialDatabase(): DatabaseSchema {
   };
 }
 
-class JsonDbStore {
+function normalizeSchema(parsed: any): DatabaseSchema {
+  return {
+    families: Array.isArray(parsed?.families) ? parsed.families : [],
+    sessions: Array.isArray(parsed?.sessions) ? parsed.sessions : [],
+    passwordResetTokens: Array.isArray(parsed?.passwordResetTokens) ? parsed.passwordResetTokens : [],
+    children: Array.isArray(parsed?.children) ? parsed.children : [],
+    missions: Array.isArray(parsed?.missions) ? parsed.missions : [],
+    completions: Array.isArray(parsed?.completions) ? parsed.completions : [],
+    transactions: Array.isArray(parsed?.transactions) ? parsed.transactions : [],
+    rewards: Array.isArray(parsed?.rewards) ? parsed.rewards : [],
+    redemptions: Array.isArray(parsed?.redemptions) ? parsed.redemptions : []
+  };
+}
+
+export class JsonDbStore {
   private memoryDb: DatabaseSchema;
   private queue: Promise<any> = Promise.resolve();
+  private readonly filePath: string;
+  private readonly tmpPath: string;
+  private readonly bakPath: string;
+  private readonly persistToDisk: boolean;
 
-  constructor() {
-    this.memoryDb = this.loadFromDisk();
+  constructor(options?: { filePath?: string; persistToDisk?: boolean }) {
+    this.filePath = options?.filePath || DB_FILE;
+    this.tmpPath = `${this.filePath}.tmp`;
+    this.bakPath = `${this.filePath}.bak`;
+    this.persistToDisk = options?.persistToDisk ?? true;
+    this.memoryDb = this.persistToDisk ? this.loadFromDisk() : createInitialDatabase();
   }
 
   private loadFromDisk(): DatabaseSchema {
+    // 1. Tenta carregar o arquivo principal
     try {
-      if (fs.existsSync(DB_FILE)) {
-        const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      if (fs.existsSync(this.filePath)) {
+        const raw = fs.readFileSync(this.filePath, 'utf-8');
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.families)) {
-          return parsed;
+        if (parsed && typeof parsed === 'object' && Array.isArray(parsed.families)) {
+          return normalizeSchema(parsed);
         }
       }
     } catch (err) {
-      console.warn('[DbStore] Erro ao carregar base de dados existente, iniciando padrão:', err);
+      console.warn('[DbStore] Arquivo principal corrompido ou ilegível, tentando recuperar backup:', err);
+    }
+
+    // 2. Fallback automático para o arquivo de backup (.bak) caso o principal tenha falhado
+    try {
+      if (fs.existsSync(this.bakPath)) {
+        const rawBak = fs.readFileSync(this.bakPath, 'utf-8');
+        const parsedBak = JSON.parse(rawBak);
+        if (parsedBak && typeof parsedBak === 'object' && Array.isArray(parsedBak.families)) {
+          const recovered = normalizeSchema(parsedBak);
+          this.saveToDisk(recovered);
+          return recovered;
+        }
+      }
+    } catch (bakErr) {
+      console.warn('[DbStore] Backup também indisponível, iniciando base limpa:', bakErr);
     }
 
     const initial = createInitialDatabase();
@@ -47,13 +86,32 @@ class JsonDbStore {
   }
 
   private saveToDisk(data: DatabaseSchema): void {
+    if (!this.persistToDisk) return;
+
     try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+      const dir = path.dirname(this.filePath);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
       }
-      fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+
+      const serialized = JSON.stringify(data, null, 2);
+
+      // Escrita atômica: grava primeiro em arquivo temporário (.tmp)
+      fs.writeFileSync(this.tmpPath, serialized, 'utf-8');
+
+      // Mantém cópia de segurança (.bak) do último estado válido antes de substituir
+      if (fs.existsSync(this.filePath)) {
+        try {
+          fs.copyFileSync(this.filePath, this.bakPath);
+        } catch {
+          // Segue caso o backup não possa ser copiado
+        }
+      }
+
+      // Substituição atômica
+      fs.renameSync(this.tmpPath, this.filePath);
     } catch (err) {
-      console.error('[DbStore] Erro ao persistir dados em disco:', err);
+      console.error('[DbStore] Erro ao persistir dados em disco de forma atômica:', err);
     }
   }
 
@@ -63,13 +121,21 @@ class JsonDbStore {
 
   transact<T>(fn: (db: DatabaseSchema) => Promise<T> | T): Promise<T> {
     const task = this.queue.then(async () => {
-      const result = await fn(this.memoryDb);
-      this.saveToDisk(this.memoryDb);
-      return result;
+      // Snapshot antes da transação para garantir rollback atômico em caso de erro
+      const snapshotBefore = structuredClone(this.memoryDb);
+      try {
+        const result = await fn(this.memoryDb);
+        this.saveToDisk(this.memoryDb);
+        return result;
+      } catch (err) {
+        // Reverte qualquer mutação parcial em memória se a transação falhar
+        this.memoryDb = snapshotBefore;
+        throw err;
+      }
     });
 
-    this.queue = task.catch((err) => {
-      // Evita rejeição não tratada na cadeia de fila
+    this.queue = task.catch(() => {
+      // Evita rejeição não tratada na cadeia de fila mantendo próximas transações funcionais
       return null;
     });
 

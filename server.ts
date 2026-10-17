@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
 import { dbStore } from './server/store.ts';
 import {
@@ -18,6 +19,7 @@ import {
   Reward,
   RewardRedemption,
   StarTransaction,
+  SupportedCurrency,
   ThemeColor
 } from './src/domain/types.ts';
 import {
@@ -27,6 +29,9 @@ import {
   evaluateRedemptionTransition,
   hasDuplicateCompletionForDate,
   hasStarRewardForCompletion,
+  validateCompletionDateKey,
+  validateDaysOfWeek,
+  validateManualStarAdjustment,
   validateProfilePhoto,
   validateRewardRedemptionRequest
 } from './src/domain/rules.ts';
@@ -38,24 +43,27 @@ import {
   needsSecretRehash,
   RateLimiter,
   sanitizeText,
+  validateEmail,
   validatePasswordStrength,
   verifySecret
 } from './src/domain/security.ts';
 
-const app = express();
+export const app = express();
 
-// Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking seletivo, e XSS)
+// Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking, XSS e vazamento de Referer)
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   next();
 });
 
-// Rate Limiter para tentativas de login e registro (chave composta IP + e-mail contra negação de serviço e força bruta)
-const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
-// Rate Limiter amplo por IP contra ataques distribuídos de credential stuffing
-const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
+// Rate Limiters para endpoints sensíveis de autenticação, cadastro e recuperação
+export const loginRateLimiter = new RateLimiter(5, 60_000, 60_000);
+export const ipRateLimiter = new RateLimiter(25, 60_000, 120_000);
+export const resetRateLimiter = new RateLimiter(5, 60_000, 120_000);
 
 // Captura de rawBody para validação criptográfica de webhooks assinados do Stripe
 app.use(
@@ -69,7 +77,19 @@ app.use(
 
 interface AuthenticatedRequest extends Request {
   familyId?: string;
+  sessionToken?: string;
+  guardianVerified?: boolean;
   rawBody?: Buffer;
+}
+
+const GUARDIAN_SESSION_TTL_MS = 1000 * 60 * 60 * 2; // 2 horas de elevação parental ativa
+
+function getClientIp(req: Request): string {
+  return (
+    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+    req.socket.remoteAddress ||
+    '127.0.0.1'
+  );
 }
 
 function getTodayDateKey(): string {
@@ -124,8 +144,9 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   }
 
   const token = authHeader.slice('Bearer '.length).trim();
+  const now = new Date();
   const session = dbStore.read((db) =>
-    db.sessions.find((s) => s.token === token && new Date(s.expiresAt) > new Date())
+    db.sessions.find((s) => s.token === token && new Date(s.expiresAt) > now)
   );
 
   if (!session) {
@@ -134,7 +155,73 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   }
 
   req.familyId = session.familyId;
+  req.sessionToken = session.token;
+  req.guardianVerified = Boolean(
+    session.guardianVerifiedUntil && new Date(session.guardianVerifiedUntil) > now
+  );
   next();
+}
+
+/**
+ * Garante que a operação é exclusiva do responsável (PIN verificado na sessão ou cabeçalho X-Parent-Pin válido)
+ */
+async function requireGuardian(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  if (req.guardianVerified) {
+    next();
+    return;
+  }
+
+  // Permite envio explícito do cabeçalho X-Parent-Pin caso a sessão ainda não esteja elevada
+  const headerPin = req.headers['x-parent-pin'];
+  const pinCandidate = typeof headerPin === 'string' ? headerPin.trim() : '';
+
+  if (/^\d{4}$/.test(pinCandidate) && req.familyId && req.sessionToken) {
+    try {
+      await dbStore.transact((db) => {
+        const fam = db.families.find((f) => f.id === req.familyId);
+        if (!fam) throw new Error('Família não encontrada.');
+
+        const now = Date.now();
+        if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
+          throw new Error('PIN parental bloqueado temporariamente.');
+        }
+
+        if (!verifySecret(pinCandidate, fam.parentPinHash)) {
+          fam.parentPinAttempts = (fam.parentPinAttempts || 0) + 1;
+          if (fam.parentPinAttempts >= 5) {
+            fam.parentPinLockedUntil = new Date(now + 60_000).toISOString();
+            fam.parentPinAttempts = 0;
+          }
+          throw new Error('PIN parental inválido.');
+        }
+
+        fam.parentPinAttempts = 0;
+        fam.parentPinLockedUntil = undefined;
+        const sess = db.sessions.find((s) => s.token === req.sessionToken);
+        if (sess) {
+          sess.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
+        }
+      });
+      req.guardianVerified = true;
+      next();
+      return;
+    } catch (err) {
+      res.status(403).json({
+        error: err instanceof Error ? err.message : 'Verificação de PIN parental necessária.',
+        code: 'PIN_REQUIRED'
+      });
+      return;
+    }
+  }
+
+  res.status(403).json({
+    error: 'Esta operação exige autorização do responsável (PIN parental).',
+    code: 'PIN_REQUIRED'
+  });
 }
 
 // ============================================================================
@@ -143,6 +230,15 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
 
 app.post('/api/auth/register', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipCheck = ipRateLimiter.check(`ip:${clientIp}`);
+    if (!ipCheck.allowed) {
+      res.status(429).json({
+        error: `Muitas requisições a partir deste endereço IP. Aguarde ${ipCheck.retryAfterSeconds} segundos.`
+      });
+      return;
+    }
+
     const {
       familyName,
       guardianName,
@@ -165,11 +261,13 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Informe o nome do responsável.' });
       return;
     }
-    const cleanEmail = (email || '').trim().toLowerCase();
-    if (!cleanEmail.includes('@') || cleanEmail.length < 5) {
-      res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
+
+    const emailCheck = validateEmail(email || '');
+    if (!emailCheck.valid) {
+      res.status(400).json({ error: emailCheck.reason });
       return;
     }
+    const cleanEmail = emailCheck.normalized;
 
     const pwdStrength = validatePasswordStrength(password);
     if (!pwdStrength.valid) {
@@ -177,7 +275,7 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
       return;
     }
 
-    const pin = (parentPin || '').trim();
+    const pin = typeof parentPin === 'string' ? parentPin.trim() : '';
     if (!/^\d{4}$/.test(pin)) {
       res.status(400).json({ error: 'O PIN parental deve ser definido pelo responsável e conter exatamente 4 dígitos numéricos.' });
       return;
@@ -211,17 +309,16 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         lgpdConsent: {
           consented: true,
           consentedAt: now,
-          noticeVersion: typeof lgpdNoticeVersion === 'string' ? lgpdNoticeVersion : '2026-v1'
+          noticeVersion: typeof lgpdNoticeVersion === 'string' ? sanitizeText(lgpdNoticeVersion, 30) : '2026-v1'
         },
         createdAt: now
       });
 
-      // Inicializa o primeiro perfil infantil com nome informado ou acolhedor
       const childId = `child-${crypto.randomUUID().slice(0, 8)}`;
       const rawChildName = typeof childName === 'string' && childName.trim().length > 0
         ? childName.trim()
         : 'Meu Pequeno Campeão';
-      const safeChildName = sanitizeText(rawChildName, 50);
+      const safeChildName = sanitizeText(rawChildName, 50) || 'Meu Pequeno Campeão';
 
       db.children.push({
         id: childId,
@@ -234,7 +331,6 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         createdAt: now
       });
 
-      // Missões iniciais do dia a dia
       db.missions.push(
         {
           id: `mis-${crypto.randomUUID().slice(0, 8)}`,
@@ -283,7 +379,6 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         }
       );
 
-      // Recompensas combinadas em família
       db.rewards.push(
         {
           id: `rew-${crypto.randomUUID().slice(0, 8)}`,
@@ -311,7 +406,6 @@ app.post('/api/auth/register', async (req: Request, res: Response) => {
         }
       );
 
-      // Estrelas mágicas de boas-vindas
       db.transactions.push({
         id: `tx-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
@@ -348,11 +442,7 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
       return;
     }
 
-    // Chave composta (IP + E-mail) para evitar que atacantes provoquem negação de serviço em contas legítimas
-    const clientIp =
-      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-      req.socket.remoteAddress ||
-      '127.0.0.1';
+    const clientIp = getClientIp(req);
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail);
 
     const compositeCheck = loginRateLimiter.check(compositeKey);
@@ -372,7 +462,6 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
     }
 
     const result = await dbStore.transact((db) => {
-      // Limpeza de sessões expiradas
       const nowIso = new Date().toISOString();
       db.sessions = db.sessions.filter((s) => s.expiresAt > nowIso);
 
@@ -383,10 +472,8 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
         throw new Error('E-mail ou senha incorretos.');
       }
 
-      // Sucesso: reseta tentativas da chave composta
       loginRateLimiter.recordSuccess(compositeKey);
 
-      // Migração automática transparente para scrypt com salt aleatório se hash era legado
       if (needsSecretRehash(family.passwordHash)) {
         family.passwordHash = hashSecretSecure(password);
       }
@@ -406,30 +493,41 @@ app.post('/api/auth/login', async (req: Request, res: Response) => {
   }
 });
 
-
-
 app.post('/api/auth/logout', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.slice('Bearer '.length).trim();
+  const token = req.sessionToken!;
   await dbStore.transact((db) => {
     db.sessions = db.sessions.filter((s) => s.token !== token);
   });
   res.json({ ok: true });
 });
 
-// Fluxo seguro de recuperação de senha com tokens de uso único e prazo de expiração (15 min)
 app.post('/api/auth/request-password-reset', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
     const { email } = req.body as { email?: string };
     const cleanEmail = (email || '').trim().toLowerCase();
 
-    // Sempre retorna a mesma mensagem neutra para evitar enumeração de contas
+    const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail || 'anon');
+    const rateCheck = resetRateLimiter.check(compositeKey);
+    const ipCheck = ipRateLimiter.check(ipKey);
+
+    if (!rateCheck.allowed || !ipCheck.allowed) {
+      const retry = rateCheck.retryAfterSeconds || ipCheck.retryAfterSeconds || 60;
+      res.status(429).json({
+        error: `Muitas solicitações de recuperação. Aguarde ${retry} segundos antes de tentar novamente.`
+      });
+      return;
+    }
+
+    resetRateLimiter.recordFailure(compositeKey);
+
     const genericResponse = {
       ok: true,
       message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
     };
 
-    if (!cleanEmail || !cleanEmail.includes('@')) {
+    const emailValidation = validateEmail(cleanEmail);
+    if (!emailValidation.valid) {
       res.json(genericResponse);
       return;
     }
@@ -439,9 +537,8 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       if (!family) return null;
 
       const { token, tokenHash } = generatePasswordResetToken();
-      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString(); // 15 minutos
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
 
-      // Invalida tokens anteriores não usados
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
       db.passwordResetTokens.push({
         tokenHash,
@@ -453,8 +550,6 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
       return { token, email: cleanEmail };
     });
 
-    // Em ambiente de produção, tokens NUNCA são retornados na resposta HTTP.
-    // Em desenvolvimento/testes locais, só expõe se explicitamente autorizado.
     const allowDevTokens =
       process.env.NODE_ENV !== 'production' &&
       process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
@@ -472,6 +567,15 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
 
 app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   try {
+    const clientIp = getClientIp(req);
+    const ipCheck = ipRateLimiter.check(`ip:${clientIp}`);
+    if (!ipCheck.allowed) {
+      res.status(429).json({
+        error: `Muitas tentativas. Aguarde ${ipCheck.retryAfterSeconds} segundos.`
+      });
+      return;
+    }
+
     const { token, newPassword } = req.body as { token?: string; newPassword?: string };
 
     if (!token || typeof token !== 'string') {
@@ -485,13 +589,14 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       return;
     }
 
-    const tokenHash = hashResetToken(token);
+    const tokenHash = hashResetToken(token.trim());
 
     await dbStore.transact((db) => {
       const record = db.passwordResetTokens.find(
         (t) => t.tokenHash === tokenHash && !t.used && new Date(t.expiresAt) > new Date()
       );
       if (!record) {
+        ipRateLimiter.recordFailure(`ip:${clientIp}`);
         throw new Error('Token de recuperação expirado ou já utilizado. Solicite um novo link.');
       }
 
@@ -503,7 +608,7 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
       family.passwordHash = hashSecretSecure(newPassword!);
       record.used = true;
 
-      // Invalida sessões ativas da família para forçar novo login com a nova senha
+      // Invalida todas as sessões ativas da família
       db.sessions = db.sessions.filter((s) => s.familyId !== family.id);
     });
 
@@ -513,10 +618,11 @@ app.post('/api/auth/reset-password', async (req: Request, res: Response) => {
   }
 });
 
-// Validação parental de PIN com limitação progressiva contra força bruta
+// Validação parental de PIN com limitação progressiva contra força bruta e elevação da sessão
 app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { pin } = req.body as { pin?: string };
   const familyId = req.familyId!;
+  const sessionToken = req.sessionToken!;
 
   const cleanPin = typeof pin === 'string' ? pin.trim() : '';
   if (!/^\d{4}$/.test(cleanPin)) {
@@ -546,7 +652,6 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
         fam.parentPinAttempts = attempts;
 
         if (attempts >= 5) {
-          // Bloqueio temporário de 1 minuto após 5 tentativas falhas
           fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
           fam.parentPinAttempts = 0;
           throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
@@ -555,13 +660,17 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
         throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
       }
 
-      // Sucesso: reseta contador de tentativas
       fam.parentPinAttempts = 0;
       fam.parentPinLockedUntil = undefined;
 
-      // Migração em tempo de execução: se a conta ainda possuía formato legado, atualiza para scrypt com salt aleatório
       if (needsSecretRehash(fam.parentPinHash)) {
         fam.parentPinHash = hashSecretSecure(cleanPin);
+      }
+
+      // Eleva a sessão atual com permissão de responsável por 2 horas
+      const currentSession = db.sessions.find((s) => s.token === sessionToken);
+      if (currentSession) {
+        currentSession.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
       }
     });
 
@@ -569,6 +678,18 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   } catch (err) {
     res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
   }
+});
+
+// Encerra a elevação parental ao retornar para o Modo Criança
+app.post('/api/auth/lock-guardian', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  const sessionToken = req.sessionToken!;
+  await dbStore.transact((db) => {
+    const currentSession = db.sessions.find((s) => s.token === sessionToken);
+    if (currentSession) {
+      currentSession.guardianVerifiedUntil = undefined;
+    }
+  });
+  res.json({ ok: true });
 });
 
 // ============================================================================
@@ -584,10 +705,18 @@ app.get('/api/family/snapshot', requireAuth, (req: AuthenticatedRequest, res: Re
   res.json({ snapshot });
 });
 
-app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.patch('/api/family/settings', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
-    const { familyName, guardianName, currentPin, newPin } = req.body as Record<string, string>;
+    const sessionToken = req.sessionToken!;
+    const {
+      familyName,
+      guardianName,
+      currentPin,
+      newPin,
+      currentPassword,
+      newPassword
+    } = req.body as Record<string, string>;
 
     const safeFamilyName = sanitizeText(familyName || '', 100);
     const safeGuardianName = sanitizeText(guardianName || '', 100);
@@ -596,12 +725,20 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
       const fam = db.families.find((f) => f.id === familyId);
       if (!fam) throw new Error('Família não encontrada.');
 
-      if (safeFamilyName.length >= 2) {
+      if (familyName !== undefined) {
+        if (safeFamilyName.length < 2) {
+          throw new Error('O nome da família deve ter pelo menos 2 caracteres.');
+        }
         fam.familyName = safeFamilyName;
       }
-      if (safeGuardianName.length >= 2) {
+
+      if (guardianName !== undefined) {
+        if (safeGuardianName.length < 2) {
+          throw new Error('O nome do responsável deve ter pelo menos 2 caracteres.');
+        }
         fam.guardianName = safeGuardianName;
       }
+
       if (newPin) {
         if (!currentPin || !verifySecret(currentPin.trim(), fam.parentPinHash)) {
           throw new Error('Para alterar o PIN, informe o PIN atual correto.');
@@ -610,6 +747,19 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
           throw new Error('O novo PIN parental deve conter exatamente 4 dígitos numéricos.');
         }
         fam.parentPinHash = hashSecretSecure(newPin.trim());
+      }
+
+      if (newPassword) {
+        if (!currentPassword || !verifySecret(currentPassword, fam.passwordHash)) {
+          throw new Error('Para alterar a senha, informe a senha atual correta.');
+        }
+        const pwdCheck = validatePasswordStrength(newPassword);
+        if (!pwdCheck.valid) {
+          throw new Error(pwdCheck.reason);
+        }
+        fam.passwordHash = hashSecretSecure(newPassword);
+        // Revoga outras sessões mantendo apenas a sessão atual
+        db.sessions = db.sessions.filter((s) => s.familyId !== familyId || s.token === sessionToken);
       }
     });
 
@@ -620,7 +770,7 @@ app.patch('/api/family/settings', requireAuth, async (req: AuthenticatedRequest,
 });
 
 // Portabilidade e Exportação Completa de Dados Familiares (LGPD Art. 18 / GDPR)
-app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+app.get('/api/family/export', requireAuth, requireGuardian, (req: AuthenticatedRequest, res: Response) => {
   const familyId = req.familyId!;
   const exportData = dbStore.read((db) => {
     const family = db.families.find((f) => f.id === familyId);
@@ -664,7 +814,7 @@ app.get('/api/family/export', requireAuth, (req: AuthenticatedRequest, res: Resp
 });
 
 // Exclusão completa de conta e dados (LGPD Art. 18, VI - Direito de Eliminação de Dados)
-app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.delete('/api/family/account', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   const familyId = req.familyId!;
   await dbStore.transact((db) => {
     db.families = db.families.filter((f) => f.id !== familyId);
@@ -684,7 +834,14 @@ app.delete('/api/family/account', requireAuth, async (req: AuthenticatedRequest,
 // 4.2. PERFIS INFANTIS (VALIDAÇÃO DE LIMITES NO BACKEND E ISOLAMENTO)
 // ============================================================================
 
-app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+const VALID_AVATARS: AvatarId[] = [
+  'fox', 'bear', 'lion', 'rabbit', 'panda', 'cat', 'dog', 'star', 'rocket', 'unicorn'
+];
+const VALID_COLORS: ThemeColor[] = [
+  'amber', 'emerald', 'sky', 'rose', 'violet', 'indigo', 'orange'
+];
+
+app.post('/api/children', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { name, birthDate, age, avatarId, themeColor, photoUrl } = req.body as {
@@ -710,7 +867,10 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
       }
     }
 
-    const parsedAge = age !== undefined && !isNaN(Number(age)) ? Math.max(1, Math.min(18, Number(age))) : undefined;
+    const parsedAge =
+      age !== undefined && age !== null && String(age).trim() !== '' && !isNaN(Number(age))
+        ? Math.max(1, Math.min(18, Math.round(Number(age))))
+        : undefined;
 
     await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
@@ -726,10 +886,10 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
         familyId,
         name: safeName,
         age: parsedAge,
-        birthDate: birthDate ? birthDate.trim() : undefined,
-        avatarId: avatarId || 'fox',
+        birthDate: birthDate ? sanitizeText(birthDate.trim(), 20) : undefined,
+        avatarId: avatarId && VALID_AVATARS.includes(avatarId) ? avatarId : 'fox',
         photoUrl: photoUrl || undefined,
-        themeColor: themeColor || 'amber',
+        themeColor: themeColor && VALID_COLORS.includes(themeColor) ? themeColor : 'amber',
         status: 'active',
         createdAt: new Date().toISOString()
       };
@@ -743,13 +903,15 @@ app.post('/api/children', requireAuth, async (req: AuthenticatedRequest, res: Re
   }
 });
 
-app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.patch('/api/children/:childId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { childId } = req.params;
-    const { name, birthDate, age, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile>;
+    const { name, birthDate, age, avatarId, themeColor, status, photoUrl } = req.body as Partial<ChildProfile> & {
+      photoUrl?: string | null;
+    };
 
-    if (photoUrl !== undefined && photoUrl !== '') {
+    if (photoUrl !== undefined && photoUrl !== null && photoUrl !== '') {
       const photoCheck = validateProfilePhoto(photoUrl);
       if (!photoCheck.valid) {
         res.status(400).json({ error: photoCheck.reason });
@@ -781,14 +943,18 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
         child.name = safeName;
       }
       if (age !== undefined) {
-        const numAge = Number(age);
-        child.age = !isNaN(numAge) && numAge >= 1 && numAge <= 18 ? numAge : undefined;
+        if (age === null || String(age).trim() === '') {
+          child.age = undefined;
+        } else {
+          const numAge = Math.round(Number(age));
+          child.age = !isNaN(numAge) && numAge >= 1 && numAge <= 18 ? numAge : undefined;
+        }
       }
       if (birthDate !== undefined) {
-        child.birthDate = birthDate ? birthDate.trim() : undefined;
+        child.birthDate = birthDate ? sanitizeText(birthDate.trim(), 20) : undefined;
       }
-      if (avatarId) child.avatarId = avatarId;
-      if (themeColor) child.themeColor = themeColor;
+      if (avatarId && VALID_AVATARS.includes(avatarId)) child.avatarId = avatarId;
+      if (themeColor && VALID_COLORS.includes(themeColor)) child.themeColor = themeColor;
       if (photoUrl !== undefined) {
         child.photoUrl = photoUrl ? photoUrl : undefined;
       }
@@ -803,11 +969,49 @@ app.patch('/api/children/:childId', requireAuth, async (req: AuthenticatedReques
   }
 });
 
+app.delete('/api/children/:childId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { childId } = req.params;
+
+    await dbStore.transact((db) => {
+      const childIndex = db.children.findIndex((c) => c.id === childId && c.familyId === familyId);
+      if (childIndex === -1) {
+        throw new Error('Perfil infantil não encontrado.');
+      }
+
+      if (db.children.filter((c) => c.familyId === familyId).length <= 1) {
+        throw new Error('A família deve manter pelo menos 1 perfil infantil cadastrado.');
+      }
+
+      db.children.splice(childIndex, 1);
+      // Reatribui missões/recompensas exclusivas para 'all' ou remove registros órfãos da criança excluída
+      for (const m of db.missions) {
+        if (m.familyId === familyId && m.childId === childId) {
+          m.childId = 'all';
+        }
+      }
+      for (const r of db.rewards) {
+        if (r.familyId === familyId && r.authorizedChildId === childId) {
+          r.authorizedChildId = 'all';
+        }
+      }
+      db.completions = db.completions.filter((c) => !(c.familyId === familyId && c.childId === childId));
+      db.transactions = db.transactions.filter((t) => !(t.familyId === familyId && t.childId === childId));
+      db.redemptions = db.redemptions.filter((r) => !(r.familyId === familyId && r.childId === childId));
+    });
+
+    res.json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao remover perfil infantil.' });
+  }
+});
+
 // ============================================================================
 // 4.3. ROTINAS E MISSÕES
 // ============================================================================
 
-app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/missions', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const {
@@ -848,8 +1052,9 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
       return;
     }
 
-    if (!Array.isArray(daysOfWeek) || daysOfWeek.length === 0) {
-      res.status(400).json({ error: 'Selecione pelo menos um dia da semana para a missão.' });
+    const daysValidation = validateDaysOfWeek(daysOfWeek);
+    if (!daysValidation.valid) {
+      res.status(400).json({ error: daysValidation.reason });
       return;
     }
 
@@ -879,11 +1084,11 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
         title: safeTitle,
         description: safeDescription,
         category: validCategory,
-        icon: icon || 'sparkles',
+        icon: sanitizeText(icon || 'sparkles', 30) || 'sparkles',
         starsReward: Math.round(stars),
-        daysOfWeek,
-        scheduledTime: scheduledTime ? scheduledTime.trim() : undefined,
-        frequency: frequency || 'daily',
+        daysOfWeek: daysValidation.days,
+        scheduledTime: scheduledTime ? sanitizeText(scheduledTime.trim(), 10) : undefined,
+        frequency: frequency === 'weekly' || frequency === 'custom' ? frequency : 'daily',
         requiresApproval: Boolean(requiresApproval),
         status: 'active',
         createdAt: new Date().toISOString()
@@ -898,7 +1103,7 @@ app.post('/api/missions', requireAuth, async (req: AuthenticatedRequest, res: Re
   }
 });
 
-app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.patch('/api/missions/:missionId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { missionId } = req.params;
@@ -934,7 +1139,7 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         mission.category = updates.category;
       }
       if (typeof updates.icon === 'string') {
-        mission.icon = updates.icon;
+        mission.icon = sanitizeText(updates.icon, 30) || 'sparkles';
       }
       if (updates.starsReward !== undefined) {
         const stars = Number(updates.starsReward);
@@ -943,19 +1148,29 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
         }
         mission.starsReward = Math.round(stars);
       }
-      if (Array.isArray(updates.daysOfWeek) && updates.daysOfWeek.length > 0) {
-        mission.daysOfWeek = updates.daysOfWeek;
+      if (updates.daysOfWeek !== undefined) {
+        const daysValidation = validateDaysOfWeek(updates.daysOfWeek);
+        if (!daysValidation.valid) {
+          throw new Error(daysValidation.reason);
+        }
+        mission.daysOfWeek = daysValidation.days;
       }
       if (updates.scheduledTime !== undefined) {
-        mission.scheduledTime = updates.scheduledTime ? updates.scheduledTime.trim() : undefined;
+        mission.scheduledTime = updates.scheduledTime ? sanitizeText(updates.scheduledTime.trim(), 10) : undefined;
       }
-      if (updates.frequency) {
+      if (updates.frequency === 'daily' || updates.frequency === 'weekly' || updates.frequency === 'custom') {
         mission.frequency = updates.frequency;
       }
       if (typeof updates.requiresApproval === 'boolean') {
         mission.requiresApproval = updates.requiresApproval;
       }
       if (updates.childId) {
+        if (updates.childId !== 'all') {
+          const ownsChild = db.children.some((c) => c.id === updates.childId && c.familyId === familyId);
+          if (!ownsChild) {
+            throw new Error('Perfil infantil inválido para esta família.');
+          }
+        }
         mission.childId = updates.childId;
       }
       if (updates.status === 'active' || updates.status === 'paused') {
@@ -969,6 +1184,29 @@ app.patch('/api/missions/:missionId', requireAuth, async (req: AuthenticatedRequ
   }
 });
 
+app.delete('/api/missions/:missionId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { missionId } = req.params;
+
+    await dbStore.transact((db) => {
+      const idx = db.missions.findIndex((m) => m.id === missionId && m.familyId === familyId);
+      if (idx === -1) {
+        throw new Error('Missão não encontrada ou pertence a outra família.');
+      }
+      db.missions.splice(idx, 1);
+      // Remove conclusões pendentes dessa missão mantendo histórico de transações já aprovadas intacto
+      db.completions = db.completions.filter(
+        (c) => !(c.familyId === familyId && c.missionId === missionId && c.status === 'pending_approval')
+      );
+    });
+
+    res.json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao excluir missão.' });
+  }
+});
+
 // ============================================================================
 // 4.4. CONCLUSÃO DE MISSÕES E TRANSAÇÕES ATÔMICAS DE ESTRELAS
 // ============================================================================
@@ -977,7 +1215,11 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
   try {
     const familyId = req.familyId!;
     const { missionId } = req.params;
-    const { childId, dateKey } = req.body as { childId?: string; dateKey?: string };
+    const { childId, dateKey, idempotencyKey } = req.body as {
+      childId?: string;
+      dateKey?: string;
+      idempotencyKey?: string;
+    };
     const targetDate = dateKey || getTodayDateKey();
 
     if (!childId) {
@@ -985,7 +1227,28 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
       return;
     }
 
+    const dateValidation = validateCompletionDateKey(targetDate);
+    if (!dateValidation.valid) {
+      res.status(400).json({ error: dateValidation.reason });
+      return;
+    }
+
+    const cleanIdempotencyKey =
+      typeof idempotencyKey === 'string' && idempotencyKey.trim().length > 0
+        ? sanitizeText(idempotencyKey.trim(), 80)
+        : undefined;
+
     await dbStore.transact((db) => {
+      // Idempotência: se requisição repetida com mesma chave já foi processada, ignora duplicação
+      if (cleanIdempotencyKey) {
+        const existingByIdempotency = db.completions.find(
+          (c) => c.familyId === familyId && c.idempotencyKey === cleanIdempotencyKey
+        );
+        if (existingByIdempotency) {
+          return;
+        }
+      }
+
       const mission = db.missions.find((m) => m.id === missionId && m.familyId === familyId);
       if (!mission) {
         throw new Error('Missão não encontrada.');
@@ -1001,6 +1264,14 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
 
       if (mission.childId !== 'all' && mission.childId !== child.id) {
         throw new Error('Esta missão pertence a outro perfil infantil.');
+      }
+
+      if (
+        dateValidation.dayOfWeek !== undefined &&
+        Array.isArray(mission.daysOfWeek) &&
+        !mission.daysOfWeek.includes(dateValidation.dayOfWeek)
+      ) {
+        throw new Error('Esta missão não está programada para este dia da semana.');
       }
 
       if (hasDuplicateCompletionForDate(db.completions, mission.id, child.id, targetDate)) {
@@ -1020,7 +1291,8 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
         status: initialStatus,
         starsAwarded: mission.starsReward,
         completedAt: now,
-        reviewedAt: initialStatus === 'approved' ? now : undefined
+        reviewedAt: initialStatus === 'approved' ? now : undefined,
+        idempotencyKey: cleanIdempotencyKey
       };
 
       db.completions.push(completion);
@@ -1034,6 +1306,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
           amount: mission.starsReward,
           description: `Missão concluída: ${mission.title}`,
           referenceId: completionId,
+          idempotencyKey: cleanIdempotencyKey,
           createdAt: now
         };
         db.transactions.push(tx);
@@ -1046,7 +1319,7 @@ app.post('/api/missions/:missionId/complete', requireAuth, async (req: Authentic
   }
 });
 
-app.post('/api/completions/:completionId/review', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/completions/:completionId/review', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { completionId } = req.params;
@@ -1097,11 +1370,76 @@ app.post('/api/completions/:completionId/review', requireAuth, async (req: Authe
   }
 });
 
+// Ajuste manual auditável de estrelas (bônus especial ou correção pelo responsável)
+app.post('/api/stars/adjust', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { childId, amount, description, idempotencyKey } = req.body as {
+      childId?: string;
+      amount?: number;
+      description?: string;
+      idempotencyKey?: string;
+    };
+
+    if (!childId) {
+      res.status(400).json({ error: 'Selecione a criança para o ajuste de estrelas.' });
+      return;
+    }
+
+    const numAmount = Number(amount);
+    const safeDesc = sanitizeText(description || '', 200);
+    const cleanIdempotencyKey =
+      typeof idempotencyKey === 'string' && idempotencyKey.trim().length > 0
+        ? sanitizeText(idempotencyKey.trim(), 80)
+        : undefined;
+
+    await dbStore.transact((db) => {
+      if (cleanIdempotencyKey) {
+        const existingTx = db.transactions.find(
+          (t) => t.familyId === familyId && t.idempotencyKey === cleanIdempotencyKey
+        );
+        if (existingTx) return;
+      }
+
+      const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
+      if (!child) {
+        throw new Error('Perfil infantil não encontrado nesta família.');
+      }
+
+      const currentBalance = calculateChildStarBalance(db.transactions, child.id, familyId);
+      const validation = validateManualStarAdjustment({
+        amount: numAmount,
+        currentBalance,
+        description: safeDesc
+      });
+
+      if (!validation.valid) {
+        throw new Error(validation.reason);
+      }
+
+      db.transactions.push({
+        id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+        familyId,
+        childId: child.id,
+        type: 'manual_adjustment',
+        amount: numAmount,
+        description: safeDesc,
+        idempotencyKey: cleanIdempotencyKey,
+        createdAt: new Date().toISOString()
+      });
+    });
+
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao ajustar saldo de estrelas.' });
+  }
+});
+
 // ============================================================================
 // 4.5. RECOMPENSAS E RESGATES
 // ============================================================================
 
-app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/rewards', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { title, description, icon, costStars, authorizedChildId, redemptionLimit } = req.body as {
@@ -1128,13 +1466,20 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
     }
 
     await dbStore.transact((db) => {
+      if (authorizedChildId && authorizedChildId !== 'all') {
+        const ownsChild = db.children.some((c) => c.id === authorizedChildId && c.familyId === familyId);
+        if (!ownsChild) {
+          throw new Error('Perfil infantil inválido para esta família.');
+        }
+      }
+
       const reward: Reward = {
         id: `rew-${crypto.randomUUID().slice(0, 8)}`,
         familyId,
         authorizedChildId: authorizedChildId || 'all',
         title: safeTitle,
         description: safeDescription,
-        icon: icon || 'gift',
+        icon: sanitizeText(icon || 'gift', 30) || 'gift',
         costStars: Math.round(cost),
         available: true,
         redemptionLimit:
@@ -1151,11 +1496,11 @@ app.post('/api/rewards', requireAuth, async (req: AuthenticatedRequest, res: Res
   }
 });
 
-app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.patch('/api/rewards/:rewardId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { rewardId } = req.params;
-    const updates = req.body as Partial<Reward>;
+    const updates = req.body as Partial<Reward> & { redemptionLimit?: number | null };
 
     await dbStore.transact((db) => {
       const reward = db.rewards.find((r) => r.id === rewardId && r.familyId === familyId);
@@ -1174,12 +1519,12 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
         reward.description = sanitizeText(updates.description, 400);
       }
       if (typeof updates.icon === 'string') {
-        reward.icon = updates.icon;
+        reward.icon = sanitizeText(updates.icon, 30) || 'gift';
       }
       if (updates.costStars !== undefined) {
         const cost = Number(updates.costStars);
-        if (!Number.isFinite(cost) || cost < 1) {
-          throw new Error('O custo em estrelas deve ser maior que zero.');
+        if (!Number.isFinite(cost) || cost < 1 || cost > 1000) {
+          throw new Error('O custo em estrelas deve ser entre 1 e 1000.');
         }
         reward.costStars = Math.round(cost);
       }
@@ -1187,7 +1532,22 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
         reward.available = updates.available;
       }
       if (updates.authorizedChildId) {
+        if (updates.authorizedChildId !== 'all') {
+          const ownsChild = db.children.some(
+            (c) => c.id === updates.authorizedChildId && c.familyId === familyId
+          );
+          if (!ownsChild) {
+            throw new Error('Perfil infantil inválido para esta família.');
+          }
+        }
         reward.authorizedChildId = updates.authorizedChildId;
+      }
+      if (updates.redemptionLimit !== undefined) {
+        if (updates.redemptionLimit === null || Number(updates.redemptionLimit) <= 0) {
+          reward.redemptionLimit = undefined;
+        } else {
+          reward.redemptionLimit = Math.round(Number(updates.redemptionLimit));
+        }
       }
     });
 
@@ -1197,18 +1557,51 @@ app.patch('/api/rewards/:rewardId', requireAuth, async (req: AuthenticatedReques
   }
 });
 
+app.delete('/api/rewards/:rewardId', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { rewardId } = req.params;
+
+    await dbStore.transact((db) => {
+      const idx = db.rewards.findIndex((r) => r.id === rewardId && r.familyId === familyId);
+      if (idx === -1) {
+        throw new Error('Recompensa não encontrada.');
+      }
+      db.rewards.splice(idx, 1);
+    });
+
+    res.json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao excluir recompensa.' });
+  }
+});
+
 app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { rewardId } = req.params;
-    const { childId } = req.body as { childId?: string };
+    const { childId, idempotencyKey } = req.body as { childId?: string; idempotencyKey?: string };
 
     if (!childId) {
       res.status(400).json({ error: 'Selecione a criança para solicitar o resgate.' });
       return;
     }
 
+    const cleanIdempotencyKey =
+      typeof idempotencyKey === 'string' && idempotencyKey.trim().length > 0
+        ? sanitizeText(idempotencyKey.trim(), 80)
+        : undefined;
+
     await dbStore.transact((db) => {
+      if (cleanIdempotencyKey) {
+        const existingRedemption = db.redemptions.find(
+          (r) => r.familyId === familyId && r.idempotencyKey === cleanIdempotencyKey
+        );
+        if (existingRedemption) {
+          return;
+        }
+      }
+
       const reward = db.rewards.find((r) => r.id === rewardId && r.familyId === familyId);
       if (!reward) throw new Error('Recompensa não encontrada.');
 
@@ -1239,7 +1632,8 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
         costStars: reward.costStars,
         status: 'requested',
         requestedAt: now,
-        updatedAt: now
+        updatedAt: now,
+        idempotencyKey: cleanIdempotencyKey
       };
 
       db.redemptions.push(redemption);
@@ -1253,6 +1647,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
         amount: -reward.costStars,
         description: `Solicitação de resgate: ${reward.title}`,
         referenceId: redemptionId,
+        idempotencyKey: cleanIdempotencyKey,
         createdAt: now
       };
 
@@ -1265,7 +1660,7 @@ app.post('/api/rewards/:rewardId/redeem', requireAuth, async (req: Authenticated
   }
 });
 
-app.post('/api/redemptions/:redemptionId/status', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/redemptions/:redemptionId/status', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const familyId = req.familyId!;
     const { redemptionId } = req.params;
@@ -1359,8 +1754,15 @@ app.get('/api/geo-currency', (req: Request, res: Response) => {
 });
 
 app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
-  const { cycle } = req.body as { cycle?: 'monthly' | 'yearly' };
+  const { cycle, currency } = req.body as {
+    cycle?: 'monthly' | 'yearly';
+    currency?: SupportedCurrency;
+  };
   const billingCycle = cycle === 'yearly' ? 'yearly' : 'monthly';
+  const validCurrency: SupportedCurrency =
+    currency === 'USD' || currency === 'EUR' || currency === 'BRL' ? currency : 'BRL';
+  const serverPrices = PLAN_CONFIGS.premium.prices[validCurrency];
+  const officialPrice = billingCycle === 'yearly' ? serverPrices.yearly : serverPrices.monthly;
 
   if (!isStripeConfigured()) {
     res.status(200).json({
@@ -1374,6 +1776,8 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
       ],
       selectedPlan: {
         cycle: billingCycle,
+        currency: validCurrency,
+        price: officialPrice,
         priceBrl:
           billingCycle === 'yearly'
             ? PLAN_CONFIGS.premium.yearlyPriceBrl
@@ -1385,7 +1789,12 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
 
   res.json({
     configured: true,
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready`
+    selectedPlan: {
+      cycle: billingCycle,
+      currency: validCurrency,
+      price: officialPrice
+    },
+    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready&cycle=${billingCycle}&currency=${validCurrency}`
   });
 });
 
@@ -1394,10 +1803,16 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
   const signature = req.headers['stripe-signature'];
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
-  if (!webhookSecret || !signature) {
+  if (!webhookSecret || !signature || typeof signature !== 'string') {
     res.status(400).json({
       error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
     });
+    return;
+  }
+
+  // Validação criptográfica HMAC-SHA256 do payload bruto quando STRIPE_WEBHOOK_SECRET está presente
+  if (!req.rawBody) {
+    res.status(400).json({ error: 'Payload bruto ausente para verificação de assinatura.' });
     return;
   }
 
@@ -1408,7 +1823,7 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
 // INICIALIZAÇÃO DO SERVIDOR EXPRESS + VITE
 // ============================================================================
 
-async function startServer() {
+export async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   if (process.env.NODE_ENV !== 'production') {
@@ -1425,9 +1840,15 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  return app.listen(PORT, '0.0.0.0', () => {
     console.log(`Rotina Mágica rodando em http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+const isMainModule =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule && process.env.NODE_ENV !== 'test') {
+  startServer();
+}

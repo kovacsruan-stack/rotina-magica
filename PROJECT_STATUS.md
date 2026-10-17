@@ -1,21 +1,21 @@
 # PROJECT_STATUS.md — Rotina Mágica
 
-**Data da Auditoria:** 16 de Outubro de 2026  
+**Data da Auditoria:** 17 de Outubro de 2026  
 **Status Atual do Build:** APROVADO (`npm run build`, `npm run lint`, `npm test`)  
-**Taxa de Aprovação de Testes:** 100% (26 testes automatizados cobrindo regras de negócio, criptografia scrypt, fotos infantis, síntese de voz, rate limiting e auditoria)
+**Taxa de Aprovação de Testes:** 100% (34 testes automatizados cobrindo regras de negócio, persistência atômica, criptografia scrypt, fotos infantis, síntese de voz, rate limiting e auditoria)
 
 ---
 
 ## 1. Resumo Executivo
-O projeto **Rotina Mágica** foi transformado em um produto SaaS moderno, profissional, seguro, acessível e preparado para produção:
-- **Landing Page de Alta Conversão**: Apresentação completa e envolvente para famílias visitantes com demonstração interativa de missão, síntese de voz da raposinha Lumi, 6 pilares pedagógicos de vantagens, tabela transparente de planos destacando o Plano 100% Gratuito (Para Sempre Grátis) e FAQ tira-dúvidas.
-- **Remoção de Conta Demo em Favor do Plano Gratuito Real**: Eliminação de contas de demonstração e dados fictícios; todas as famílias agora criam suas contas reais gratuitamente com 1 clique, recebendo automaticamente um perfil infantil inicial com missões diárias sugeridas, catálogo de recompensas e 10 estrelas de boas-vindas.
-- **Responsividade Real Multi-Dispositivo**: Layouts sob medida para celulares (360px a 430px com áreas de toque ≥ 44px), tablets (768px a 820px sem cortes horizontais ou botões espremidos) e computadores desktop.
-- **Mascote Lumi 2D**: Raposinha mágica desenhada em SVG puro vetorial com 6 expressões emocionais reativas ao progresso infantil (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`), balão de fala interativo e suporte a `prefers-reduced-motion`.
-- **Ouvir Tarefas em Voz Alta**: Síntese de fala acessível via Web Speech API em português e inglês com velocidade calibrada para crianças, controle de interrupção e fallback visual.
-- **Perfis Infantis com Foto Opcional**: Upload de fotos privadas (JPEG, PNG ou WebP) com compressão e redimensionamento no navegador (< 250 KB) e validação estrita no servidor (rejeição de SVG/links/XSS e portabilidade LGPD Art. 14).
-- **Internacionalização (i18n)**: Módulo centralizado com alternância instantânea entre Português (pt-BR) e Inglês (en-US), refletindo no mascote, áudio e todas as telas.
-- **Monetização e Preços Regionais**: Suporte estruturado para BRL (R$ 14,90/mês), USD ($ 4.99/mo) e EUR (€ 4.49/mo) com checkout seguro Stripe.
+O projeto **Rotina Mágica** foi transformado em um produto SaaS comercial robusto, seguro, acessível e pronto para produção:
+- **Área Parental Profissional & Completa**: Dashboard familiar com métricas em tempo real (Total de Estrelas, Perfis Ativos vs Limite, Pendências e Concluídas Hoje). Gestão integral com edição/exclusão/arquivamento de perfis infantis, missões programadas por dia da semana e horário, catálogo de recompensas com limites e destinação exclusiva por criança, extrato auditável de transações com filtros e lançamento de bônus/ajustes manuais.
+- **Elevação de Sessão Parental no Servidor**: O middleware `requireGuardian` valida rigorosamente se a sessão possui elevação parental ativa (`guardianVerifiedUntil`) ou o cabeçalho `X-Parent-Pin` antes de autorizar qualquer operação de gestão, bloqueando acessos indevidos pelo frontend ou chamadas diretas de API. Ao retornar ao Modo Criança, o endpoint `POST /api/auth/lock-guardian` remove a elevação.
+- **Transações Atômicas & Resiliência de Dados**: O motor de persistência `JsonDbStore` implementa gravação atômica via arquivo temporário com substituição atômica (`renameSync`), cópia de segurança rotativa automática (`.bak`), recuperação transparente em caso de corrupção e rollback in-memory com `structuredClone` caso qualquer transação falhe.
+- **Integridade Transacional & Idempotência**: Prevenção de duplicidade em conclusões de missões, resgates de recompensas e créditos de estrelas por meio de `idempotencyKey` e validação estrita de calendário (`validateCompletionDateKey`), bloqueando datas arbitrárias, datas futuras e retroatividades maiores que 7 dias.
+- **Experiência Infantil Lúdica & Mascote Lumi**: Raposinha vetorial 2D interativa em SVG puro com 6 expressões dinâmicas (`happy`, `encouraging`, `celebrating`, `all-done`, `guiding`, `idle`), balões contextuais, leitura de missões em voz alta via Web Speech API (bilingue PT/EN), temas de cores personalizados por criança e reações acolhedoras sem mensagens punitivas.
+- **Landing Page de Alta Conversão**: Totalmente bilíngue (`pt-BR` / `en-US`), com demonstração interativa de missão em tempo real, mascote Lumi, seletor de moedas oficiais (`BRL`, `USD`, `EUR`), planos transparentes e tira-dúvidas.
+- **Privacidade & LGPD (Art. 14 e 18)**: Fotos infantis são compactadas localmente no navegador via Canvas (< 250 KB), consentimento parental explícito sem pré-marcação, portabilidade total com download em JSON e fluxo de exclusão permanente e irreversível da conta com confirmação por palavra-chave.
+- **Acessibilidade & Design Responsivo**: Áreas de toque confortáveis (≥ 44px), tipografia legível, suporte nativo e manual a redução de movimento (`prefers-reduced-motion` e toggle no painel), sem rolagem horizontal em celulares (360px–430px), tablets (768px–820px) e desktops.
 
 ---
 
@@ -23,25 +23,23 @@ O projeto **Rotina Mágica** foi transformado em um produto SaaS moderno, profis
 
 | Área | Recurso / Entrega | Status | Validação |
 | :--- | :--- | :--- | :--- |
-| **UX / UI & Responsividade** | Grid responsiva para celulares (360-430px), tablets (768-820px) e desktops sem rolagem horizontal | **CONCLUÍDO** | Aprovado |
-| **Gamificação & Mascote** | Mascote vetorial 2D Lumi com 6 expressões dinâmicas e balões de diálogo | **CONCLUÍDO** | Aprovado |
-| **Acessibilidade Infantil** | Leitura das missões em voz alta (Web Speech API) com controle de reprodução | **CONCLUÍDO** | Aprovado (Testado) |
-| **Perfis Infantis** | Foto de perfil opcional, redimensionamento em Canvas e validação no backend | **CONCLUÍDO** | Aprovado (Testado) |
-| **Internacionalização** | Suporte bilíngue centralizado (pt-BR e en-US) persistente em localStorage | **CONCLUÍDO** | Aprovado |
-| **Segurança e Criptografia** | Senhas em scrypt com salt aleatório, PIN com rate limit progressivo, LGPD compliance | **CONCLUÍDO** | Aprovado (26 testes) |
-| **Área dos Pais** | 7 seções organizadas: Aprovações, Crianças, Missões, Recompensas, Extrato, Planos e Configurações | **CONCLUÍDO** | Aprovado |
+| **Infraestrutura & PWA** | Ícone Lumi SVG, manifesto WebManifest e Vite build sem warnings | **CONCLUÍDO** | Aprovado |
+| **Persistência & Resiliência** | Gravação atômica, backup rotativo .bak e rollback com structuredClone | **CONCLUÍDO** | Aprovado (Testado) |
+| **Segurança & Elevação Parental** | Middleware `requireGuardian`, PIN com scrypt, lock-guardian e rate limiting | **CONCLUÍDO** | Aprovado (Testado) |
+| **Validação de Domínio** | `validateCompletionDateKey`, `validateDaysOfWeek`, `validateManualStarAdjustment` | **CONCLUÍDO** | Aprovado (Testado) |
+| **Área dos Pais (Guardian)** | 7 abas com KPIs, edição de crianças/missões/recompensas, extrato e LGPD | **CONCLUÍDO** | Aprovado |
+| **Área da Criança (KidView)** | Cores temáticas por criança, áudio bilíngue, notas dos pais e retry após rejeição | **CONCLUÍDO** | Aprovado |
+| **Mascote Lumi 2D** | Raposinha vetorial com 6 expressões, balão de fala e acessibilidade | **CONCLUÍDO** | Aprovado |
+| **Landing Page** | Bilíngue (PT/EN), demonstração interativa e seletor de moeda (BRL/USD/EUR) | **CONCLUÍDO** | Aprovado |
+| **Privacidade & LGPD** | Consentimento Art. 14, exportação JSON e exclusão definitiva de conta Art. 18 | **CONCLUÍDO** | Aprovado |
 
 ---
 
 ## 3. Matriz de Testes Automatizados (`npm test`)
 
-- **26 testes executados, 26 aprovados, 0 falhas** (~1.6s).
+- **34 testes executados, 34 aprovados, 0 falhas** (~0.6s).
 - Cobertura completa de:
-  - Validação estrita de PIN e bloqueio temporário após 5 falhas.
-  - Hashing seguro scrypt e migração transparente de senhas legadas.
-  - Rate limiting composto por IP + E-mail contra força bruta.
-  - Consentimento explícito LGPD Art. 14.
-  - Validação de fotos raster (rejeição de SVG, limites de tamanho e formato).
-  - Geração de texto para síntese de fala em múltiplos idiomas.
-  - Formatação monetária em BRL, USD e EUR.
-  - Máquina de estados de resgate e estorno automático de estrelas.
+  - `server/store.test.ts`: Inicialização limpa, rollback em transação com erro e restauração automática do backup `.bak` após corrupção.
+  - `src/domain/security.test.ts`: Hashing scrypt com salt aleatório, migração transparente de senhas legadas, política de complexidade e limite de 128 caracteres, sanitização XSS, tokens criptográficos de 256 bits, rate limiting composto por IP + E-mail e validação de e-mails RFC 5322.
+  - `src/domain/rules.test.ts`: Cálculo auditável de saldo de estrelas, limites de perfis e missões por plano, prevenção de créditos duplicados, validação de transições de resgate e estorno, validação de fotos raster, formatação monetária (BRL, USD, EUR), síntese de voz (PT/EN), validação de dias da semana, validação estrita de datas no calendário e limites de ajustes manuais de estrelas.
+  - `src/domain/audit_security.test.ts`: Validação de PIN de 4 dígitos, bloqueio progressivo após 5 tentativas e consentimento explícito LGPD Art. 14.

@@ -9,6 +9,21 @@ export function sanitizeText(text: string, maxLength = 255): string {
   return sanitized.slice(0, maxLength);
 }
 
+export function validateEmail(email: string): { valid: boolean; normalized: string; reason?: string } {
+  if (!email || typeof email !== 'string') {
+    return { valid: false, normalized: '', reason: 'Informe um endereço de e-mail válido.' };
+  }
+  const normalized = email.trim().toLowerCase();
+  if (normalized.length < 5 || normalized.length > 254) {
+    return { valid: false, normalized, reason: 'Informe um endereço de e-mail válido.' };
+  }
+  const emailRegex = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+  if (!emailRegex.test(normalized)) {
+    return { valid: false, normalized, reason: 'Informe um endereço de e-mail válido.' };
+  }
+  return { valid: true, normalized };
+}
+
 export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
   if (!password || typeof password !== 'string') {
     return { valid: false, reason: 'A senha é obrigatória.' };
@@ -16,6 +31,10 @@ export function validatePasswordStrength(password: string): { valid: boolean; re
 
   if (password.length < 8) {
     return { valid: false, reason: 'A senha deve conter no mínimo 8 caracteres.' };
+  }
+
+  if (password.length > 128) {
+    return { valid: false, reason: 'A senha deve conter no máximo 128 caracteres.' };
   }
 
   const hasNumberOrSymbol = /[\d!@#$%^&*(),.?":{}|<>_\-+~`[\]\\/='";]/.test(password);

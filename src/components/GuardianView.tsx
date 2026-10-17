@@ -1,12 +1,10 @@
 import React, { useState, useRef } from 'react';
 import {
   CheckCircle2,
-  XCircle,
   Plus,
   Shield,
   Download,
   Trash2,
-  KeyRound,
   Users,
   Award,
   Gift,
@@ -20,8 +18,10 @@ import {
   Camera,
   X,
   CreditCard,
-  DollarSign,
-  Pencil
+  Pencil,
+  Pause,
+  Play,
+  Sliders
 } from 'lucide-react';
 import type {
   AvatarId,
@@ -29,28 +29,35 @@ import type {
   FamilySnapshot,
   MissionCategory,
   ThemeColor,
-  SupportedCurrency
+  SupportedCurrency,
+  ChildProfile,
+  Mission,
+  Reward
 } from '../domain/types.ts';
 import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
 import { api } from '../api.ts';
 import { processChildPhoto } from '../utils/photo.ts';
-import { useI18n } from '../i18n/index.ts';
-import { formatCurrencyPrice } from '../domain/rules.ts';
+import { useI18n, useCurrency, useAccessibility } from '../i18n/index.ts';
+import { formatCurrencyPrice, calculateChildStarBalance } from '../domain/rules.ts';
 
 interface GuardianViewProps {
   snapshot: FamilySnapshot;
   onRefresh: (newSnapshot: FamilySnapshot) => void;
   onReturnToKidMode: () => void;
   onOpenUpgrade: () => void;
+  onAccountDeleted?: () => void;
 }
 
 export const GuardianView: React.FC<GuardianViewProps> = ({
   snapshot,
   onRefresh,
   onReturnToKidMode,
-  onOpenUpgrade
+  onOpenUpgrade,
+  onAccountDeleted
 }) => {
   const { lang, t } = useI18n();
+  const { currency, setCurrency } = useCurrency();
+  const { reducedMotion, setReducedMotion } = useAccessibility();
 
   const [activeTab, setActiveTab] = useState<
     'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
@@ -59,6 +66,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  // Review note modal/input state
+  const [reviewNote, setReviewNote] = useState<Record<string, string>>({});
 
   // New Mission Form state
   const [showAddMission, setShowAddMission] = useState(false);
@@ -69,14 +79,36 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [missionDays, setMissionDays] = useState<DayOfWeek[]>([0, 1, 2, 3, 4, 5, 6]);
   const [missionRequiresApproval, setMissionRequiresApproval] = useState(true);
   const [missionChildId, setMissionChildId] = useState('all');
+  const [missionScheduledTime, setMissionScheduledTime] = useState('');
+
+  // Edit Mission Modal state
+  const [editingMission, setEditingMission] = useState<Mission | null>(null);
+  const [editMissionTitle, setEditMissionTitle] = useState('');
+  const [editMissionDescription, setEditMissionDescription] = useState('');
+  const [editMissionCategory, setEditMissionCategory] = useState<MissionCategory>('Higiene');
+  const [editMissionStars, setEditMissionStars] = useState(5);
+  const [editMissionDays, setEditMissionDays] = useState<DayOfWeek[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [editMissionRequiresApproval, setEditMissionRequiresApproval] = useState(true);
+  const [editMissionChildId, setEditMissionChildId] = useState('all');
+  const [editMissionScheduledTime, setEditMissionScheduledTime] = useState('');
 
   // New Reward Form state
   const [showAddReward, setShowAddReward] = useState(false);
   const [rewardTitle, setRewardTitle] = useState('');
   const [rewardDescription, setRewardDescription] = useState('');
   const [rewardCost, setRewardCost] = useState(30);
+  const [rewardChildId, setRewardChildId] = useState('all');
+  const [rewardLimit, setRewardLimit] = useState<number | ''>('');
 
-  // Child Form state (Add / Edit)
+  // Edit Reward Modal state
+  const [editingReward, setEditingReward] = useState<Reward | null>(null);
+  const [editRewardTitle, setEditRewardTitle] = useState('');
+  const [editRewardDescription, setEditRewardDescription] = useState('');
+  const [editRewardCost, setEditRewardCost] = useState(30);
+  const [editRewardChildId, setEditRewardChildId] = useState('all');
+  const [editRewardLimit, setEditRewardLimit] = useState<number | ''>('');
+
+  // Child Form state (Add)
   const [showAddChild, setShowAddChild] = useState(false);
   const [childName, setChildName] = useState('');
   const [childAge, setChildAge] = useState('');
@@ -87,7 +119,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Edit Child Profile Modal state
-  const [editingChild, setEditingChild] = useState<any | null>(null);
+  const [editingChild, setEditingChild] = useState<ChildProfile | null>(null);
   const [editName, setEditName] = useState('');
   const [editAge, setEditAge] = useState('');
   const [editAvatar, setEditAvatar] = useState<AvatarId>('bear');
@@ -96,30 +128,75 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [editPhotoProcessing, setEditPhotoProcessing] = useState(false);
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
+  // Manual Star Adjustment Form state
+  const [showAdjustStars, setShowAdjustStars] = useState(false);
+  const [adjustChildId, setAdjustChildId] = useState(snapshot.children[0]?.id || '');
+  const [adjustAmount, setAdjustAmount] = useState<number>(10);
+  const [adjustDescription, setAdjustDescription] = useState('');
+
+  // Ledger Filter state
+  const [ledgerChildFilter, setLedgerChildFilter] = useState('all');
+
   // Settings state
   const [newFamilyName, setNewFamilyName] = useState(snapshot.family.familyName);
   const [newGuardianName, setNewGuardianName] = useState(snapshot.family.guardianName);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
+  const [deleteConfirmationWord, setDeleteConfirmationWord] = useState('');
 
-  // Currency preference for billing preview
-  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('BRL');
-
+  // Filter pending approvals
   const pendingCompletions = snapshot.completions.filter(
     (c) => c.status === 'pending_approval'
   );
   const pendingRedemptions = snapshot.redemptions.filter(
     (r) => r.status === 'requested'
   );
+  const approvedRedemptions = snapshot.redemptions.filter(
+    (r) => r.status === 'approved'
+  );
   const totalPending = pendingCompletions.length + pendingRedemptions.length;
 
-  const handleReviewCompletion = async (completionId: string, decision: 'approved' | 'rejected') => {
+  // Family KPI stats
+  const totalFamilyStars = snapshot.children.reduce(
+    (acc, c) => acc + calculateChildStarBalance(snapshot.transactions, c.id, snapshot.family.id),
+    0
+  );
+  const todayDateKey = new Date().toISOString().slice(0, 10);
+  const completedTodayCount = snapshot.completions.filter(
+    (c) => c.dateKey === todayDateKey && c.status === 'approved'
+  ).length;
+
+  // Days of week metadata
+  const daysOfWeekLabels = [
+    { day: 0 as DayOfWeek, label: 'Dom' },
+    { day: 1 as DayOfWeek, label: 'Seg' },
+    { day: 2 as DayOfWeek, label: 'Ter' },
+    { day: 3 as DayOfWeek, label: 'Qua' },
+    { day: 4 as DayOfWeek, label: 'Qui' },
+    { day: 5 as DayOfWeek, label: 'Sex' },
+    { day: 6 as DayOfWeek, label: 'Sáb' }
+  ];
+
+  // Handlers for Mission Completion Reviews
+  const handleReviewCompletion = async (
+    completionId: string,
+    decision: 'approved' | 'rejected'
+  ) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.reviewCompletion(completionId, decision);
+      const note = reviewNote[completionId]?.trim() || undefined;
+      const res = await api.reviewCompletion(completionId, decision, note);
       onRefresh(res.snapshot);
       setSuccess(decision === 'approved' ? 'Missão aprovada com sucesso!' : 'Missão recusada.');
+      setReviewNote((prev) => {
+        const next = { ...prev };
+        delete next[completionId];
+        return next;
+      });
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao avaliar missão.');
@@ -128,6 +205,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  // Handlers for Redemptions
   const handleUpdateRedemption = async (
     redemptionId: string,
     status: 'approved' | 'delivered' | 'rejected' | 'cancelled'
@@ -137,7 +215,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     try {
       const res = await api.updateRedemptionStatus(redemptionId, status);
       onRefresh(res.snapshot);
-      setSuccess('Status do resgate atualizado!');
+      setSuccess(
+        status === 'delivered'
+          ? 'Recompensa marcada como entregue!'
+          : status === 'cancelled'
+          ? 'Resgate cancelado e estrelas estornadas com sucesso.'
+          : 'Status do resgate atualizado!'
+      );
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao atualizar resgate.');
@@ -146,27 +230,33 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Handlers for Child Photos
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>, isEdit = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setPhotoProcessing(true);
+    if (isEdit) setEditPhotoProcessing(true);
+    else setPhotoProcessing(true);
     setError(null);
+
     try {
       const compressedDataUrl = await processChildPhoto(file);
-      setChildPhotoUrl(compressedDataUrl);
+      if (isEdit) {
+        setEditPhotoUrl(compressedDataUrl);
+      } else {
+        setChildPhotoUrl(compressedDataUrl);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
     } finally {
-      setPhotoProcessing(false);
+      if (isEdit) setEditPhotoProcessing(false);
+      else setPhotoProcessing(false);
     }
   };
 
   const handleRemovePhoto = (childId?: string) => {
     setChildPhotoUrl(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
     if (childId) {
       api.updateChild(childId, { photoUrl: undefined }).then((res) => {
         onRefresh(res.snapshot);
@@ -174,20 +264,28 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const handleRemoveEditPhoto = () => {
+    setEditPhotoUrl(null);
+    if (editFileInputRef.current) editFileInputRef.current.value = '';
+  };
+
+  // Handlers for Child Profiles
   const handleCreateChild = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await api.createChild({
-        name: childName,
+        name: childName.trim(),
         avatarId: childAvatar,
         themeColor: childColor,
+        age: childAge ? parseInt(childAge, 10) : undefined,
         photoUrl: childPhotoUrl || undefined
       });
       onRefresh(res.snapshot);
       setShowAddChild(false);
       setChildName('');
+      setChildAge('');
       setChildPhotoUrl(null);
       setSuccess('Perfil infantil adicionado com sucesso!');
       setTimeout(() => setSuccess(null), 3000);
@@ -198,25 +296,108 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const openEditChildModal = (child: ChildProfile) => {
+    setEditingChild(child);
+    setEditName(child.name);
+    setEditAge(child.age ? String(child.age) : '');
+    setEditAvatar(child.avatarId);
+    setEditColor(child.themeColor);
+    setEditPhotoUrl(child.photoUrl || null);
+  };
+
+  const handleUpdateChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingChild) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateChild(editingChild.id, {
+        name: editName.trim(),
+        avatarId: editAvatar,
+        themeColor: editColor,
+        age: editAge ? parseInt(editAge, 10) : undefined,
+        photoUrl: editPhotoUrl || undefined
+      });
+      onRefresh(res.snapshot);
+      setEditingChild(null);
+      setSuccess('Perfil atualizado com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar perfil.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleChildStatus = async (child: ChildProfile) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const nextStatus = child.status === 'active' ? 'archived' : 'active';
+      const res = await api.updateChild(child.id, { status: nextStatus });
+      onRefresh(res.snapshot);
+      setSuccess(nextStatus === 'active' ? 'Perfil reativado!' : 'Perfil arquivado.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao alterar status da criança.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteChild = async (child: ChildProfile) => {
+    if (snapshot.children.length <= 1) {
+      setError('A família deve ter pelo menos um perfil infantil ativo.');
+      return;
+    }
+    if (!window.confirm(`Tem certeza que deseja excluir o perfil de ${child.name}? Esta ação não pode ser desfeita.`)) {
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.deleteChild(child.id);
+      onRefresh(res.snapshot);
+      setSuccess('Perfil infantil excluído.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir perfil infantil.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handlers for Missions
+  const toggleDay = (day: DayOfWeek, currentDays: DayOfWeek[], setter: (d: DayOfWeek[]) => void) => {
+    if (currentDays.includes(day)) {
+      if (currentDays.length === 1) return; // Keep at least one day
+      setter(currentDays.filter((d) => d !== day));
+    } else {
+      setter([...currentDays, day].sort());
+    }
+  };
+
   const handleCreateMission = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await api.createMission({
-        title: missionTitle,
-        description: missionDescription,
+        title: missionTitle.trim(),
+        description: missionDescription.trim(),
         category: missionCategory,
         icon: 'sparkles',
         starsReward: missionStars,
         daysOfWeek: missionDays,
         requiresApproval: missionRequiresApproval,
-        childId: missionChildId
+        childId: missionChildId,
+        scheduledTime: missionScheduledTime.trim() || undefined
       });
       onRefresh(res.snapshot);
       setShowAddMission(false);
       setMissionTitle('');
       setMissionDescription('');
+      setMissionScheduledTime('');
       setSuccess('Nova missão adicionada com sucesso!');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -226,21 +407,98 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const openEditMissionModal = (mission: Mission) => {
+    setEditingMission(mission);
+    setEditMissionTitle(mission.title);
+    setEditMissionDescription(mission.description || '');
+    setEditMissionCategory(mission.category);
+    setEditMissionStars(mission.starsReward);
+    setEditMissionDays([...mission.daysOfWeek]);
+    setEditMissionRequiresApproval(mission.requiresApproval);
+    setEditMissionChildId(mission.childId);
+    setEditMissionScheduledTime(mission.scheduledTime || '');
+  };
+
+  const handleUpdateMission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMission) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateMission(editingMission.id, {
+        title: editMissionTitle.trim(),
+        description: editMissionDescription.trim(),
+        category: editMissionCategory,
+        starsReward: editMissionStars,
+        daysOfWeek: editMissionDays,
+        requiresApproval: editMissionRequiresApproval,
+        childId: editMissionChildId,
+        scheduledTime: editMissionScheduledTime.trim() || undefined
+      });
+      onRefresh(res.snapshot);
+      setEditingMission(null);
+      setSuccess('Missão atualizada com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar missão.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleMissionStatus = async (mission: Mission) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const nextStatus = mission.status === 'active' ? 'paused' : 'active';
+      const res = await api.updateMission(mission.id, { status: nextStatus });
+      onRefresh(res.snapshot);
+      setSuccess(nextStatus === 'active' ? 'Missão ativada!' : 'Missão pausada.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao alterar status da missão.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteMission = async (mission: Mission) => {
+    if (!window.confirm(`Tem certeza que deseja excluir a missão "${mission.title}"?`)) {
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.deleteMission(mission.id);
+      onRefresh(res.snapshot);
+      setSuccess('Missão excluída com sucesso.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir missão.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handlers for Rewards
   const handleCreateReward = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await api.createReward({
-        title: rewardTitle,
-        description: rewardDescription,
+        title: rewardTitle.trim(),
+        description: rewardDescription.trim(),
         costStars: rewardCost,
-        icon: 'gift'
+        icon: 'gift',
+        authorizedChildId: rewardChildId,
+        redemptionLimit: rewardLimit === '' ? undefined : Number(rewardLimit)
       });
       onRefresh(res.snapshot);
       setShowAddReward(false);
       setRewardTitle('');
       setRewardDescription('');
+      setRewardLimit('');
       setSuccess('Recompensa cadastrada!');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
@@ -250,21 +508,116 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const openEditRewardModal = (reward: Reward) => {
+    setEditingReward(reward);
+    setEditRewardTitle(reward.title);
+    setEditRewardDescription(reward.description || '');
+    setEditRewardCost(reward.costStars);
+    setEditRewardChildId(reward.authorizedChildId || 'all');
+    setEditRewardLimit(reward.redemptionLimit !== undefined ? reward.redemptionLimit : '');
+  };
+
+  const handleUpdateReward = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingReward) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateReward(editingReward.id, {
+        title: editRewardTitle.trim(),
+        description: editRewardDescription.trim(),
+        costStars: editRewardCost,
+        authorizedChildId: editRewardChildId,
+        redemptionLimit: editRewardLimit === '' ? undefined : Number(editRewardLimit)
+      });
+      onRefresh(res.snapshot);
+      setEditingReward(null);
+      setSuccess('Recompensa atualizada!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar recompensa.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleRewardAvailability = async (reward: Reward) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateReward(reward.id, { available: !reward.available });
+      onRefresh(res.snapshot);
+      setSuccess(reward.available ? 'Recompensa pausada.' : 'Recompensa disponível na loja!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar disponibilidade.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteReward = async (reward: Reward) => {
+    if (!window.confirm(`Tem certeza que deseja excluir a recompensa "${reward.title}"?`)) {
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.deleteReward(reward.id);
+      onRefresh(res.snapshot);
+      setSuccess('Recompensa excluída.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir recompensa.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handlers for Star Adjustments
+  const handleAdjustStars = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adjustChildId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.adjustStars({
+        childId: adjustChildId,
+        amount: Number(adjustAmount),
+        description: adjustDescription.trim() || 'Ajuste manual pelo responsável'
+      });
+      onRefresh(res.snapshot);
+      setShowAdjustStars(false);
+      setAdjustDescription('');
+      setSuccess('Ajuste de estrelas efetuado com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao ajustar estrelas.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handlers for Settings & LGPD
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
       const res = await api.updateSettings({
-        familyName: newFamilyName,
-        guardianName: newGuardianName,
+        familyName: newFamilyName.trim(),
+        guardianName: newGuardianName.trim(),
         currentPin: currentPin || undefined,
-        newPin: newPin || undefined
+        newPin: newPin || undefined,
+        currentPassword: currentPassword || undefined,
+        newPassword: newPassword || undefined
       });
       onRefresh(res.snapshot);
       setCurrentPin('');
       setNewPin('');
-      setSuccess('Configurações salvas!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setSuccess('Configurações salvas com sucesso!');
       setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar alterações.');
@@ -286,6 +639,27 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  const handleDeleteAccount = async () => {
+    if (deleteConfirmationWord.trim().toUpperCase() !== 'EXCLUIR') {
+      setError('Digite "EXCLUIR" em maiúsculas para confirmar.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      await api.deleteAccount();
+      setShowDeleteAccountModal(false);
+      if (onAccountDeleted) {
+        onAccountDeleted();
+      } else {
+        window.location.reload();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao excluir conta.');
+      setLoading(false);
+    }
+  };
+
   const getAvatarEmoji = (avatarId: string) => {
     switch (avatarId) {
       case 'fox': return '🦊';
@@ -302,9 +676,15 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     }
   };
 
+  // Filter transactions for ledger
+  const filteredTransactions = snapshot.transactions.filter((tx) => {
+    if (ledgerChildFilter === 'all') return true;
+    return tx.childId === ledgerChildFilter;
+  });
+
   return (
     <div className="space-y-6 pb-20">
-      {/* Top Banner: Tablet and Mobile Optimized */}
+      {/* Top Banner */}
       <div className="rounded-3xl bg-slate-800 p-5 md:p-6 text-white shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -326,7 +706,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </div>
           </div>
 
-          {/* Action buttons: on own row if needed on tablet */}
+          {/* Action buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 md:pt-0 w-full md:w-auto">
             {snapshot.planConfig.tier === 'free' && (
               <button
@@ -349,6 +729,49 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </button>
           </div>
         </div>
+
+        {/* Family KPI Metrics Row */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-4 border-t border-slate-700">
+          <div className="p-3 rounded-2xl bg-slate-700/60 border border-slate-600/50">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Total de Estrelas
+            </span>
+            <div className="text-lg md:text-xl font-black text-amber-300 flex items-center gap-1 mt-0.5">
+              <Star className="h-4 w-4 fill-amber-300" />
+              <span>{totalFamilyStars}</span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-slate-700/60 border border-slate-600/50">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Perfis de Crianças
+            </span>
+            <div className="text-lg md:text-xl font-black text-sky-300 flex items-center gap-1 mt-0.5">
+              <Users className="h-4 w-4" />
+              <span>{snapshot.children.length} / {snapshot.planConfig.maxActiveChildren}</span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-slate-700/60 border border-slate-600/50">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Pendentes de Análise
+            </span>
+            <div className="text-lg md:text-xl font-black text-orange-300 flex items-center gap-1 mt-0.5">
+              <Clock className="h-4 w-4" />
+              <span>{totalPending}</span>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-2xl bg-slate-700/60 border border-slate-600/50">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Concluídas Hoje
+            </span>
+            <div className="text-lg md:text-xl font-black text-emerald-300 flex items-center gap-1 mt-0.5">
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{completedTodayCount}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Alerts */}
@@ -366,7 +789,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* RESPONSIVE NAVIGATION TABS (Smooth horizontal scroll on mobile/tablet, 7-col grid on desktop) */}
+      {/* Responsive Navigation Tabs */}
       <div className="flex overflow-x-auto lg:grid lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
         <button
           type="button"
@@ -506,9 +929,22 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                       <p className="text-xs text-slate-500 mt-1">
                         Recompensa prometida: <span className="font-bold text-amber-600">+{comp.starsAwarded} estrelas</span>
                       </p>
+
+                      {/* Optional Note / Feedback for Child */}
+                      <div className="mt-3">
+                        <input
+                          type="text"
+                          placeholder="Mensagem de carinho ou orientação (opcional)..."
+                          value={reviewNote[comp.id] || ''}
+                          onChange={(e) =>
+                            setReviewNote({ ...reviewNote, [comp.id]: e.target.value })
+                          }
+                          className="w-full text-xs px-3 py-2 rounded-xl border border-amber-200 bg-white/90 placeholder:text-slate-400 focus:border-amber-500 outline-hidden"
+                        />
+                      </div>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
+                    <div className="mt-4 pt-3 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={loading}
@@ -534,7 +970,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </div>
           )}
 
-          {/* Pending Reward Redemptions */}
+          {/* Pending & Approved Reward Redemptions */}
           <div className="pt-6 border-t border-slate-200">
             <h3 className="text-lg font-bold text-slate-800 font-heading mb-1">
               {t('pendingRedemptionsTitle')}
@@ -543,12 +979,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               {t('pendingRedemptionsSubtitle')}
             </p>
 
-            {pendingRedemptions.length === 0 ? (
+            {pendingRedemptions.length === 0 && approvedRedemptions.length === 0 ? (
               <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
                 {t('noPendingRedemptions')}
               </div>
             ) : (
               <div className="space-y-3">
+                {/* 1. Solicitados */}
                 {pendingRedemptions.map((red) => {
                   const child = snapshot.children.find((c) => c.id === red.childId);
 
@@ -561,6 +998,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
                             {child ? child.name : 'Criança'}
+                          </span>
+                          <span className="text-xs text-amber-700 bg-amber-100 font-bold px-2 py-0.5 rounded-full">
+                            Solicitado
                           </span>
                           <span className="text-xs text-slate-400 font-mono">
                             {new Date(red.requestedAt).toLocaleDateString()}
@@ -581,7 +1021,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                           onClick={() => handleUpdateRedemption(red.id, 'approved')}
                           className="min-h-[44px] py-2 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-xs transition"
                         >
-                          Aprovar
+                          Aprovar Pedido
                         </button>
                         <button
                           type="button"
@@ -603,13 +1043,65 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     </div>
                   );
                 })}
+
+                {/* 2. Aprovados (Aguardando Entrega dos Pais) */}
+                {approvedRedemptions.map((red) => {
+                  const child = snapshot.children.find((c) => c.id === red.childId);
+
+                  return (
+                    <div
+                      key={red.id}
+                      className="p-5 rounded-3xl bg-emerald-50/40 border border-emerald-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md">
+                            {child ? child.name : 'Criança'}
+                          </span>
+                          <span className="text-xs text-sky-700 bg-sky-100 font-bold px-2 py-0.5 rounded-full">
+                            Aprovado (Pendente Entrega)
+                          </span>
+                          <span className="text-xs text-slate-400 font-mono">
+                            {new Date(red.requestedAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <h4 className="text-base font-bold text-slate-800">
+                          {red.rewardTitle}
+                        </h4>
+                        <p className="text-xs text-slate-500 font-medium">
+                          Estrelas debitadas ({red.costStars} ★). Entregue a recompensa para a criança!
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleUpdateRedemption(red.id, 'delivered')}
+                          className="min-h-[44px] py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>{t('markDelivered')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleUpdateRedemption(red.id, 'cancelled')}
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
+                        >
+                          Cancelar e Estornar
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* 2. CHILDREN PROFILES TAB (With Photo Upload) */}
+      {/* 2. CHILDREN PROFILES TAB */}
       {activeTab === 'children' && (
         <div className="space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -639,7 +1131,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Novo Perfil Infantil
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                     {t('childNameLabel')}
@@ -650,6 +1142,21 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     placeholder="Ex: Tim"
                     value={childName}
                     onChange={(e) => setChildName(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Idade (anos)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={17}
+                    placeholder="Ex: 6"
+                    value={childAge}
+                    onChange={(e) => setChildAge(e.target.value)}
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
                   />
                 </div>
@@ -737,7 +1244,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={handlePhotoUpload}
+                    onChange={(e) => handlePhotoUpload(e, false)}
                   />
                 </div>
               </div>
@@ -763,53 +1270,253 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
           {/* Children List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {snapshot.children.map((child) => (
-              <div
-                key={child.id}
-                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex items-center justify-between"
-              >
-                <div className="flex items-center gap-4">
-                  {child.photoUrl ? (
-                    <div className="relative">
-                      <img
-                        src={child.photoUrl}
-                        alt={child.name}
-                        className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200 shadow-sm"
-                      />
+            {snapshot.children.map((child) => {
+              const starsBalance = calculateChildStarBalance(snapshot.transactions, child.id, snapshot.family.id);
+
+              return (
+                <div
+                  key={child.id}
+                  className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      {child.photoUrl ? (
+                        <div className="relative">
+                          <img
+                            src={child.photoUrl}
+                            alt={child.name}
+                            className="h-14 w-14 rounded-2xl object-cover border-2 border-slate-200 shadow-sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePhoto(child.id)}
+                            title={t('removePhoto')}
+                            className="absolute -top-1 -right-1 bg-white border border-slate-200 text-rose-500 rounded-full p-0.5 hover:bg-rose-50"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-3xl shadow-inner border border-amber-100">
+                          {getAvatarEmoji(child.avatarId)}
+                        </div>
+                      )}
+
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-base font-bold text-slate-800">
+                            {child.name}
+                          </h4>
+                          {child.age && (
+                            <span className="text-[11px] font-semibold text-slate-500">
+                              ({child.age} anos)
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span
+                            className={`text-xs font-bold ${
+                              child.status === 'active' ? 'text-emerald-600' : 'text-slate-400'
+                            }`}
+                          >
+                            {child.status === 'active' ? 'Perfil Ativo' : 'Arquivado'}
+                          </span>
+                          <span className="text-xs text-amber-600 font-bold font-mono-numbers">
+                            ★ {starsBalance} estrelas
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleRemovePhoto(child.id)}
-                        title={t('removePhoto')}
-                        className="absolute -top-1 -right-1 bg-white border border-slate-200 text-rose-500 rounded-full p-0.5 hover:bg-rose-50"
+                        onClick={() => openEditChildModal(child)}
+                        title="Editar Perfil"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
                       >
-                        <X className="h-3 w-3" />
+                        <Pencil className="h-4 w-4" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleChildStatus(child)}
+                        title={child.status === 'active' ? 'Arquivar' : 'Reativar'}
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
+                      >
+                        {child.status === 'active' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                      </button>
+                      {snapshot.children.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteChild(child)}
+                          title="Excluir Criança"
+                          className="min-h-[36px] min-w-[36px] p-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition flex items-center justify-center"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
-                  ) : (
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl shadow-inner border border-amber-100">
-                      {getAvatarEmoji(child.avatarId)}
-                    </div>
-                  )}
+                  </div>
 
-                  <div>
-                    <h4 className="text-base font-bold text-slate-800">
-                      {child.name}
-                    </h4>
-                    <span className="text-xs text-emerald-600 font-bold">
-                      Perfil Ativo
-                    </span>
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+                    <span>Tema: {child.themeColor}</span>
+                    <span>Criado em {new Date(child.createdAt).toLocaleDateString()}</span>
                   </div>
                 </div>
-
-                <div className="text-right">
-                  <span className="text-xs text-slate-400">Criado em</span>
-                  <div className="text-xs font-mono font-medium text-slate-600">
-                    {new Date(child.createdAt).toLocaleDateString()}
-                  </div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
+
+          {/* EDIT CHILD MODAL */}
+          {editingChild && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h4 className="text-base font-bold text-slate-800 font-heading">
+                    Editar Perfil de {editingChild.name}
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setEditingChild(null)}
+                    className="min-h-[36px] min-w-[36px] p-1.5 rounded-full text-slate-400 hover:bg-slate-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleUpdateChild} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Nome
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Idade (anos)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={17}
+                        value={editAge}
+                        onChange={(e) => setEditAge(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Avatar
+                      </label>
+                      <select
+                        value={editAvatar}
+                        onChange={(e) => setEditAvatar(e.target.value as AvatarId)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                      >
+                        <option value="fox">Raposa 🦊</option>
+                        <option value="bear">Urso 🐻</option>
+                        <option value="lion">Leão 🦁</option>
+                        <option value="rabbit">Coelho 🐰</option>
+                        <option value="panda">Panda 🐼</option>
+                        <option value="cat">Gato 🐱</option>
+                        <option value="dog">Cachorro 🐶</option>
+                        <option value="star">Estrela ⭐</option>
+                        <option value="rocket">Foguete 🚀</option>
+                        <option value="unicorn">Unicórnio 🦄</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Cor do Tema
+                      </label>
+                      <select
+                        value={editColor}
+                        onChange={(e) => setEditColor(e.target.value as ThemeColor)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                      >
+                        <option value="amber">Âmbar</option>
+                        <option value="sky">Azul Celeste</option>
+                        <option value="emerald">Verde Esmeralda</option>
+                        <option value="rose">Rosa Suave</option>
+                        <option value="violet">Violeta</option>
+                        <option value="indigo">Índigo</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Photo Edit */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Foto do Perfil
+                    </label>
+                    <div className="flex items-center gap-3">
+                      {editPhotoUrl ? (
+                        <div className="relative">
+                          <img
+                            src={editPhotoUrl}
+                            alt="Preview"
+                            className="h-14 w-14 rounded-2xl object-cover border-2 border-sky-400"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleRemoveEditPhoto}
+                            className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-500 text-white p-0.5 hover:bg-rose-600"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => editFileInputRef.current?.click()}
+                          disabled={editPhotoProcessing}
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl border border-dashed border-slate-300 hover:border-sky-400 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-2"
+                        >
+                          <Camera className="h-4 w-4 text-slate-400" />
+                          <span>{editPhotoProcessing ? 'Processando...' : 'Carregar foto'}</span>
+                        </button>
+                      )}
+
+                      <input
+                        ref={editFileInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={(e) => handlePhotoUpload(e, true)}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setEditingChild(null)}
+                      className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading || editPhotoProcessing}
+                      className="min-h-[44px] py-2 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md"
+                    >
+                      Salvar Alterações
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -850,7 +1557,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Arrumar os sapatos"
+                    placeholder="Ex: Arrumar a cama"
                     value={missionTitle}
                     onChange={(e) => setMissionTitle(e.target.value)}
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
@@ -886,6 +1593,32 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 />
               </div>
 
+              {/* Days of week selector */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Dias da Semana
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {daysOfWeekLabels.map(({ day, label }) => {
+                    const isSelected = missionDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleDay(day, missionDays, setMissionDays)}
+                        className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                          isSelected
+                            ? 'bg-amber-500 text-white shadow-xs'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -918,17 +1651,29 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   </select>
                 </div>
 
-                <div className="flex items-center pt-4">
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={missionRequiresApproval}
-                      onChange={(e) => setMissionRequiresApproval(e.target.checked)}
-                      className="h-4 w-4 rounded-sm text-amber-500 focus:ring-amber-400"
-                    />
-                    <span>Exigir Aprovação Parental</span>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Horário Sugerido (opcional)
                   </label>
+                  <input
+                    type="time"
+                    value={missionScheduledTime}
+                    onChange={(e) => setMissionScheduledTime(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                  />
                 </div>
+              </div>
+
+              <div className="flex items-center pt-2">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={missionRequiresApproval}
+                    onChange={(e) => setMissionRequiresApproval(e.target.checked)}
+                    className="h-4 w-4 rounded-sm text-amber-500 focus:ring-amber-400"
+                  />
+                  <span>Exigir Aprovação Parental antes de liberar estrelas</span>
+                </label>
               </div>
 
               <div className="flex justify-end gap-3 pt-2">
@@ -950,42 +1695,266 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </form>
           )}
 
+          {/* Missions List */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {snapshot.missions.map((mission) => (
-              <div
-                key={mission.id}
-                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                      {mission.category}
-                    </span>
-                    <span className="text-xs font-black text-amber-600 font-mono-numbers">
-                      +{mission.starsReward} ★
-                    </span>
+            {snapshot.missions.map((mission) => {
+              const assignedChild = snapshot.children.find((c) => c.id === mission.childId);
+              return (
+                <div
+                  key={mission.id}
+                  className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                          {mission.category}
+                        </span>
+                        {assignedChild && (
+                          <span className="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">
+                            {assignedChild.name}
+                          </span>
+                        )}
+                        {mission.scheduledTime && (
+                          <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {mission.scheduledTime}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs font-black text-amber-600 font-mono-numbers">
+                        +{mission.starsReward} ★
+                      </span>
+                    </div>
+
+                    <h4 className="text-base font-bold text-slate-800">
+                      {mission.title}
+                    </h4>
+                    {mission.description && (
+                      <p className="text-xs text-slate-500 mt-1">
+                        {mission.description}
+                      </p>
+                    )}
+
+                    {/* Days pills */}
+                    <div className="flex items-center gap-1 mt-3 flex-wrap">
+                      {daysOfWeekLabels.map(({ day, label }) => {
+                        const active = mission.daysOfWeek.includes(day);
+                        return (
+                          <span
+                            key={day}
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                              active
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-300'
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <h4 className="text-base font-bold text-slate-800">
-                    {mission.title}
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span className={`font-bold ${mission.status === 'active' ? 'text-emerald-600' : 'text-slate-400'}`}>
+                      {mission.status === 'active' ? 'Ativa' : 'Pausada'}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditMissionModal(mission)}
+                        title="Editar Missão"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleMissionStatus(mission)}
+                        title={mission.status === 'active' ? 'Pausar Missão' : 'Ativar Missão'}
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
+                      >
+                        {mission.status === 'active' ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMission(mission)}
+                        title="Excluir Missão"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-rose-600 hover:bg-rose-50 transition flex items-center justify-center"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* EDIT MISSION MODAL */}
+          {editingMission && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h4 className="text-base font-bold text-slate-800 font-heading">
+                    Editar Missão
                   </h4>
-                  {mission.description && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      {mission.description}
-                    </p>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingMission(null)}
+                    className="min-h-[36px] min-w-[36px] p-1.5 rounded-full text-slate-400 hover:bg-slate-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span>
-                    {mission.requiresApproval ? 'Requer aprovação' : 'Aprovação imediata'}
-                  </span>
-                  <span className={`font-bold ${mission.status === 'active' ? 'text-emerald-600' : 'text-slate-400'}`}>
-                    {mission.status === 'active' ? 'Ativa' : 'Pausada'}
-                  </span>
-                </div>
+                <form onSubmit={handleUpdateMission} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Título
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editMissionTitle}
+                        onChange={(e) => setEditMissionTitle(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Categoria
+                      </label>
+                      <select
+                        value={editMissionCategory}
+                        onChange={(e) => setEditMissionCategory(e.target.value as MissionCategory)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                      >
+                        {MISSION_CATEGORIES.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Descrição
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editMissionDescription}
+                      onChange={(e) => setEditMissionDescription(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                      Dias da Semana
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {daysOfWeekLabels.map(({ day, label }) => {
+                        const isSelected = editMissionDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() => toggleDay(day, editMissionDays, setEditMissionDays)}
+                            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                              isSelected
+                                ? 'bg-amber-500 text-white shadow-xs'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Estrelas
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        required
+                        value={editMissionStars}
+                        onChange={(e) => setEditMissionStars(Number(e.target.value))}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Destinado a
+                      </label>
+                      <select
+                        value={editMissionChildId}
+                        onChange={(e) => setEditMissionChildId(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                      >
+                        <option value="all">Todas as Crianças</option>
+                        {snapshot.children.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Horário
+                      </label>
+                      <input
+                        type="time"
+                        value={editMissionScheduledTime}
+                        onChange={(e) => setEditMissionScheduledTime(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center pt-2">
+                    <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={editMissionRequiresApproval}
+                        onChange={(e) => setEditMissionRequiresApproval(e.target.checked)}
+                        className="h-4 w-4 rounded-sm text-amber-500 focus:ring-amber-400"
+                      />
+                      <span>Exigir Aprovação Parental</span>
+                    </label>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setEditingMission(null)}
+                      className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[44px] py-2 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md"
+                    >
+                      Salvar Alterações
+                    </button>
+                  </div>
+                </form>
               </div>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1026,7 +1995,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Noite da Pizza"
+                    placeholder="Ex: Noite da Pizza em Família"
                     value={rewardTitle}
                     onChange={(e) => setRewardTitle(e.target.value)}
                     className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
@@ -1062,6 +2031,38 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 />
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Destinado a
+                  </label>
+                  <select
+                    value={rewardChildId}
+                    onChange={(e) => setRewardChildId(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden bg-white"
+                  >
+                    <option value="all">Todas as Crianças</option>
+                    {snapshot.children.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Limite Máximo de Resgates (opcional)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="Sem limite"
+                    value={rewardLimit}
+                    onChange={(e) => setRewardLimit(e.target.value ? Number(e.target.value) : '')}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"
@@ -1081,61 +2082,313 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             </form>
           )}
 
+          {/* Rewards List */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {snapshot.rewards.map((reward) => (
-              <div
-                key={reward.id}
-                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xl">🎁</span>
-                    <span className="font-mono-numbers font-black text-amber-600 text-sm">
-                      {reward.costStars} estrelas
-                    </span>
+            {snapshot.rewards.map((reward) => {
+              const targetChild = snapshot.children.find((c) => c.id === reward.authorizedChildId);
+              return (
+                <div
+                  key={reward.id}
+                  className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xl">🎁</span>
+                      <span className="font-mono-numbers font-black text-amber-600 text-sm">
+                        {reward.costStars} estrelas
+                      </span>
+                    </div>
+                    <h4 className="text-base font-bold text-slate-800">
+                      {reward.title}
+                    </h4>
+                    {reward.description && (
+                      <p className="text-xs text-slate-500 mt-1">
+                        {reward.description}
+                      </p>
+                    )}
+                    {targetChild && (
+                      <span className="inline-block text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md mt-2">
+                        Exclusivo: {targetChild.name}
+                      </span>
+                    )}
                   </div>
-                  <h4 className="text-base font-bold text-slate-800">
-                    {reward.title}
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <div>
+                      <span className="block text-[11px]">Resgates: {reward.redemptionsCount}</span>
+                      <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
+                        {reward.available ? 'Disponível' : 'Pausado'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditRewardModal(reward)}
+                        title="Editar Recompensa"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleRewardAvailability(reward)}
+                        title={reward.available ? 'Pausar Recompensa' : 'Disponibilizar'}
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-slate-600 hover:bg-slate-100 transition flex items-center justify-center"
+                      >
+                        {reward.available ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReward(reward)}
+                        title="Excluir Recompensa"
+                        className="min-h-[36px] min-w-[36px] p-2 rounded-xl text-rose-600 hover:bg-rose-50 transition flex items-center justify-center"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* EDIT REWARD MODAL */}
+          {editingReward && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <h4 className="text-base font-bold text-slate-800 font-heading">
+                    Editar Recompensa
                   </h4>
-                  {reward.description && (
-                    <p className="text-xs text-slate-500 mt-1">
-                      {reward.description}
-                    </p>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingReward(null)}
+                    className="min-h-[36px] min-w-[36px] p-1.5 rounded-full text-slate-400 hover:bg-slate-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span>Resgates: {reward.redemptionsCount}</span>
-                  <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
-                    {reward.available ? 'Disponível' : 'Pausado'}
-                  </span>
-                </div>
+                <form onSubmit={handleUpdateReward} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Título
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={editRewardTitle}
+                        onChange={(e) => setEditRewardTitle(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Custo (Estrelas)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000}
+                        required
+                        value={editRewardCost}
+                        onChange={(e) => setEditRewardCost(Number(e.target.value))}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                      Detalhes
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={editRewardDescription}
+                      onChange={(e) => setEditRewardDescription(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Destinado a
+                      </label>
+                      <select
+                        value={editRewardChildId}
+                        onChange={(e) => setEditRewardChildId(e.target.value)}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden bg-white"
+                      >
+                        <option value="all">Todas as Crianças</option>
+                        {snapshot.children.map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                        Limite de Resgates
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Sem limite"
+                        value={editRewardLimit}
+                        onChange={(e) => setEditRewardLimit(e.target.value ? Number(e.target.value) : '')}
+                        className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setEditingReward(null)}
+                      className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[44px] py-2 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md"
+                    >
+                      Salvar Alterações
+                    </button>
+                  </div>
+                </form>
               </div>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* 5. AUDIT LEDGER TAB */}
       {activeTab === 'ledger' && (
         <div className="space-y-4">
-          <div>
-            <h3 className="text-lg font-bold text-slate-800 font-heading">
-              Extrato Auditável de Estrelas
-            </h3>
-            <p className="text-xs text-slate-500">
-              Registro histórico cronológico de cada estrela creditada, resgatada ou estornada.
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 font-heading">
+                Extrato Auditável de Estrelas
+              </h3>
+              <p className="text-xs text-slate-500">
+                Registro histórico cronológico de cada estrela creditada, resgatada ou estornada.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Filter by Child */}
+              <select
+                value={ledgerChildFilter}
+                onChange={(e) => setLedgerChildFilter(e.target.value)}
+                className="min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white outline-hidden focus:border-amber-500"
+              >
+                <option value="all">Todas as Crianças</option>
+                {snapshot.children.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setShowAdjustStars(!showAdjustStars)}
+                className="min-h-[44px] py-2 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Bônus / Ajuste</span>
+              </button>
+            </div>
           </div>
+
+          {/* Bonus / Adjustment Modal or Inline Form */}
+          {showAdjustStars && (
+            <form onSubmit={handleAdjustStars} className="p-5 rounded-3xl bg-amber-50/60 border border-amber-200 shadow-sm space-y-3 animate-in fade-in">
+              <h4 className="text-sm font-bold text-slate-800 font-heading flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-amber-500" />
+                <span>Lançar Bônus ou Ajuste Manual de Estrelas</span>
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Criança
+                  </label>
+                  <select
+                    value={adjustChildId}
+                    onChange={(e) => setAdjustChildId(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white outline-hidden"
+                  >
+                    {snapshot.children.map((c) => {
+                      const curBalance = calculateChildStarBalance(snapshot.transactions, c.id, snapshot.family.id);
+                      return (
+                        <option key={c.id} value={c.id}>{c.name} (Saldo atual: {curBalance} ★)</option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Quantidade de Estrelas (+ ou -)
+                  </label>
+                  <input
+                    type="number"
+                    min={-500}
+                    max={500}
+                    required
+                    value={adjustAmount}
+                    onChange={(e) => setAdjustAmount(Number(e.target.value))}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Motivo / Descrição
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Bônus por ajudar nas compras"
+                    value={adjustDescription}
+                    onChange={(e) => setAdjustDescription(e.target.value)}
+                    className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowAdjustStars(false)}
+                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[40px] px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs"
+                >
+                  Confirmar Lançamento
+                </button>
+              </div>
+            </form>
+          )}
 
           <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs">
             <div className="divide-y divide-slate-100">
-              {snapshot.transactions.length === 0 ? (
+              {filteredTransactions.length === 0 ? (
                 <div className="p-8 text-center text-slate-400 text-xs">
-                  Nenhuma transação registrada ainda.
+                  Nenhuma transação registrada ainda para este filtro.
                 </div>
               ) : (
-                snapshot.transactions.map((tx) => {
+                filteredTransactions.map((tx) => {
                   const child = snapshot.children.find((c) => c.id === tx.childId);
                   const isPositive = tx.amount > 0;
 
@@ -1146,7 +2399,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     >
                       <div className="flex items-center gap-3">
                         <div
-                          className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold font-mono text-sm ${
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold font-mono text-sm shrink-0 ${
                             isPositive
                               ? 'bg-emerald-100 text-emerald-700'
                               : 'bg-rose-100 text-rose-700'
@@ -1159,12 +2412,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                             {tx.description}
                           </div>
                           <div className="text-slate-400 text-[11px]">
-                            {child ? child.name : 'Criança'} • ID: {tx.id}
+                            {child ? child.name : 'Criança'} • Tipo: <span className="font-semibold text-slate-600">{tx.type}</span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-right font-mono text-slate-400 text-[11px]">
+                      <div className="text-right font-mono text-slate-400 text-[11px] shrink-0">
                         {new Date(tx.createdAt).toLocaleString()}
                       </div>
                     </div>
@@ -1196,9 +2449,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                   <button
                     key={cur}
                     type="button"
-                    onClick={() => setSelectedCurrency(cur)}
+                    onClick={() => setCurrency(cur)}
                     className={`py-1.5 px-3 rounded-lg text-xs font-bold transition ${
-                      selectedCurrency === cur
+                      currency === cur
                         ? 'bg-white text-slate-800 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
@@ -1220,7 +2473,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     {PLAN_CONFIGS.free.name}
                   </h5>
                   <div className="mt-2 text-2xl font-black text-slate-900 font-mono-numbers">
-                    {formatCurrencyPrice(0, selectedCurrency)}
+                    {formatCurrencyPrice(0, currency)}
                   </div>
                   <ul className="mt-4 space-y-2 text-xs text-slate-600">
                     <li>✓ 1 perfil infantil ativo</li>
@@ -1240,11 +2493,11 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                     {PLAN_CONFIGS.premium.name}
                   </h5>
                   <div className="mt-2 text-2xl font-black text-amber-700 font-mono-numbers">
-                    {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].monthly, selectedCurrency)}
+                    {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].monthly, currency)}
                     <span className="text-xs font-medium text-slate-500"> / mês</span>
                   </div>
                   <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
-                    ou {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].yearly, selectedCurrency)} / ano (33% OFF)
+                    ou {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[currency].yearly, currency)} / ano (33% OFF)
                   </p>
                   <ul className="mt-4 space-y-2 text-xs text-slate-700">
                     <li>✓ Até 10 perfis de crianças ativos</li>
@@ -1305,6 +2558,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             </div>
 
+            {/* PIN Change */}
             <div className="pt-2 border-t border-slate-100">
               <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
                 Alterar PIN Parental (4 dígitos)
@@ -1339,6 +2593,39 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             </div>
 
+            {/* Password Change */}
+            <div className="pt-2 border-t border-slate-100">
+              <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                Alterar Senha da Conta
+              </h5>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">
+                    Senha Atual
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Senha atual"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">
+                    Nova Senha (mínimo 8 caracteres)
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Nova senha"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div className="flex justify-end pt-2">
               <button
                 type="submit"
@@ -1349,6 +2636,33 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </button>
             </div>
           </form>
+
+          {/* Accessibility Settings */}
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-3">
+            <h4 className="text-base font-bold text-slate-800 font-heading flex items-center gap-2">
+              <Sliders className="h-5 w-5 text-indigo-500" />
+              Preferências de Acessibilidade
+            </h4>
+            <div className="flex items-center justify-between pt-1">
+              <div>
+                <p className="text-xs font-bold text-slate-700">Reduzir Movimento / Animações</p>
+                <p className="text-[11px] text-slate-400">
+                  Desativa animações de flutuação e confetes para evitar desconforto visual.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReducedMotion(!reducedMotion)}
+                className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold transition ${
+                  reducedMotion
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {reducedMotion ? 'Ativado' : 'Desativado'}
+              </button>
+            </div>
+          </div>
 
           {/* LGPD Portability & Data Export */}
           <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
@@ -1373,6 +2687,75 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Danger Zone: Account Deletion */}
+          <div className="p-6 rounded-3xl bg-rose-50/50 border border-rose-200 shadow-xs space-y-3">
+            <div>
+              <h4 className="text-base font-bold text-rose-800 font-heading flex items-center gap-2">
+                <AlertTriangle className="h-5 w-5 text-rose-600" />
+                Zona de Perigo: Exclusão de Conta
+              </h4>
+              <p className="text-xs text-rose-600/80 mt-1 leading-relaxed">
+                A exclusão da conta é permanente e irreversível. Todos os dados da família, perfis das crianças, missões, fotos e transações serão apagados em definitivo (LGPD Art. 18, VI).
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowDeleteAccountModal(true)}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-2"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Excluir Conta Permanentemente</span>
+            </button>
+          </div>
+
+          {/* Delete Account Confirmation Modal */}
+          {showDeleteAccountModal && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+              <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-in zoom-in-95">
+                <div className="flex items-center gap-3 text-rose-600">
+                  <AlertTriangle className="h-7 w-7 shrink-0" />
+                  <h4 className="text-base font-bold font-heading">
+                    Confirmação de Exclusão Definitiva
+                  </h4>
+                </div>
+
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Para confirmar que você compreende que esta ação não pode ser desfeita e que todas as informações de sua família serão permanentemente removidas, digite a palavra <strong className="text-rose-600 font-mono">EXCLUIR</strong> abaixo:
+                </p>
+
+                <input
+                  type="text"
+                  placeholder="Digite EXCLUIR"
+                  value={deleteConfirmationWord}
+                  onChange={(e) => setDeleteConfirmationWord(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-rose-300 font-mono text-center tracking-widest text-sm focus:border-rose-500 outline-hidden"
+                />
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDeleteAccountModal(false);
+                      setDeleteConfirmationWord('');
+                    }}
+                    className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading || deleteConfirmationWord.trim().toUpperCase() !== 'EXCLUIR'}
+                    onClick={handleDeleteAccount}
+                    className="min-h-[44px] py-2 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-bold text-xs shadow-md"
+                  >
+                    Excluir em Definitivo
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

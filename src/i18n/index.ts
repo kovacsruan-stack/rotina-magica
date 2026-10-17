@@ -1,22 +1,27 @@
 import { useState, useEffect } from 'react';
+import type { SupportedCurrency } from '../domain/types.ts';
 
 export type Language = 'pt-BR' | 'en-US';
 
 const LANG_KEY = 'rotina_magica_lang';
+const CURRENCY_KEY = 'rotina_magica_currency';
+const CURRENCY_USER_SET_KEY = 'rotina_magica_currency_user_set';
+const REDUCED_MOTION_KEY = 'rotina_magica_reduced_motion';
 
 export const translations = {
   'pt-BR': {
     appName: 'Rotina Mágica',
     appTagline: 'Hábitos infantis com missões, estrelas auditáveis e recompensas!',
     taglineGuardian: 'Acompanhamento seguro, desenvolvimento positivo e autonomia familiar.',
-    
+    loadingApp: 'Carregando a Rotina Mágica...',
+
     // Auth
     loginTitle: 'Acesso dos Responsáveis',
     loginSubtitle: 'Entre na sua conta familiar para acompanhar o progresso e gerenciar a rotina.',
-    demoBtn: 'Entrar na Conta de Demonstração (Família Oliveira)',
-    orUseAccount: 'OU USE SUA CONTA FAMILIAR',
+    registerSubtitle: 'Comece gratuitamente com 1 perfil infantil e até 10 missões ativas!',
     tabLogin: 'Entrar',
     tabRegister: 'Cadastrar Família',
+    freeBadgeShort: 'Grátis',
     emailLabel: 'E-mail do Responsável',
     emailPlaceholder: 'seu@email.com',
     passwordLabel: 'Senha da Conta',
@@ -29,6 +34,9 @@ export const translations = {
     familyNamePlaceholder: 'Ex: Família Oliveira',
     guardianNameLabel: 'Nome do Responsável Legal',
     guardianNamePlaceholder: 'Ex: Mariana Oliveira',
+    firstChildNameLabel: 'Nome do Primeiro Filho(a) (opcional)',
+    firstChildNamePlaceholder: 'Ex: Arthur, Sofia, Lucas...',
+    firstChildNameHint: 'Criaremos missões diárias prontas para começar a rotina mágica!',
     pinLabel: 'PIN Parental (4 dígitos numéricos)',
     pinHint: 'Defina 4 dígitos que você usará para aprovar missões e acessar as configurações.',
     pinPlaceholder: 'Ex: 5821',
@@ -37,6 +45,7 @@ export const translations = {
     forgotTitle: 'Recuperação Segura de Senha',
     forgotSubtitle: 'Digite o e-mail cadastrado para gerar um link de recuperação com validade de 15 minutos.',
     forgotSubmit: 'Solicitar Redefinição',
+    devTokenGenerated: 'Token de Desenvolvimento Gerado:',
     resetTitle: 'Salvar Nova Senha',
     tokenLabel: 'Token de Recuperação',
     newPasswordLabel: 'Nova Senha',
@@ -46,14 +55,16 @@ export const translations = {
 
     // Navbar
     kidMode: 'Modo Criança',
+    kidModeShort: 'Criança',
     guardianMode: 'Área dos Pais',
+    guardianModeShort: 'Pais',
     freePlan: 'Plano Grátis',
     premiumPlan: '★ Premium',
     stars: 'estrelas',
     logout: 'Sair da conta',
     changeLang: 'Idioma',
 
-    // Kid View
+    // Kid View & Lumi
     hello: 'Olá',
     readyForMissions: 'Pronto para conquistar suas missões de hoje?',
     yourTreasure: 'Seu Tesouro',
@@ -66,6 +77,8 @@ export const translations = {
     completeMission: 'Concluir missão',
     completedBadge: 'Concluída!',
     awaitingApproval: 'Aguardando Pais',
+    tryAgainMission: 'Tentar novamente',
+    parentFeedbackLabel: 'Recado dos pais:',
     emptyMissionsCategory: 'Nenhuma missão nesta categoria para hoje!',
     emptyMissionsHint: 'Seus pais podem adicionar novas missões a qualquer momento na Área dos Pais.',
     rewardShop: 'Loja Mágica de Recompensas',
@@ -81,6 +94,15 @@ export const translations = {
     listenReward: 'Ouvir recompensa',
     stopListeningReward: 'Parar áudio',
     emptyRewards: 'Nenhuma recompensa ativa no momento na loja mágica.',
+    noChildRegisteredTitle: 'Nenhum perfil de criança ativo!',
+    noChildRegisteredDesc: 'Acesse a área dos pais para cadastrar ou ativar um perfil infantil.',
+    accessParentsAreaBtn: 'Acessar Área dos Pais',
+    lumiTapHint: 'Toque na Lumi para receber uma dica mágica!',
+    lumiSays: '✨ Lumi diz:',
+    nextMissionTitle: 'Próxima Missão',
+    askLumiNextMission: '🐾 Falar próxima tarefa',
+    listeningToLumi: '🐾 Ouvindo a Lumi...',
+    allMissionsDoneCheer: 'Incrível! Você concluiu todas as missões de hoje!',
 
     // Categories
     catAll: 'Todas',
@@ -96,38 +118,57 @@ export const translations = {
     guardianCenterSubtitle: 'Gerencie tarefas, valide conquistas e acompanhe a evolução positiva dos hábitos.',
     returnToKidMode: 'Voltar ao Modo Criança',
     upgradePremium: 'Upgrade Premium',
-    tabApprovals: 'Aprovações',
+    tabApprovals: 'Aprovações & Resumo',
     tabMissions: 'Missões & Hábitos',
     tabRewards: 'Recompensas',
     tabChildren: 'Crianças',
     tabLedger: 'Extrato de Estrelas',
+    tabPlans: 'Planos & Moedas',
     tabSettings: 'Configurações & LGPD',
+    closeBtn: 'Fechar',
 
-    // Approvals
+    // Family Overview Dashboard in Guardian View
+    dashboardSummaryTitle: 'Resumo Familiar de Hoje',
+    kpiActiveChildren: 'Perfis Ativos',
+    kpiPendingApprovals: 'Aguardando Você',
+    kpiCompletedToday: 'Concluídas Hoje',
+    kpiTotalStarsBalance: 'Saldo Familiar',
+    quickBonusBtn: 'Dar Estrelas / Ajuste',
+
+    // Approvals & Redemptions
     pendingMissionsTitle: 'Missões Concluídas Aguardando Aprovação',
     pendingMissionsSubtitle: 'Confira as tarefas realizadas pelas crianças para liberar as estrelas no saldo.',
+    promisedRewardLabel: 'Recompensa prometida:',
+    optionalFeedbackPlaceholder: 'Mensagem de incentivo ou orientação (opcional)...',
     approveAndCredit: 'Aprovar & Creditar',
     reject: 'Recusar',
     noPendingApprovals: 'Nenhuma missão aguardando aprovação no momento! Tudo em dia.',
-    pendingRedemptionsTitle: 'Solicitações de Resgate de Recompensas',
-    pendingRedemptionsSubtitle: 'Se rejeitado, as estrelas voltam automaticamente para o saldo da criança.',
+    pendingRedemptionsTitle: 'Solicitações e Entregas de Recompensas',
+    pendingRedemptionsSubtitle: 'Aprove solicitações ou marque como entregue. Se recusado ou cancelado, as estrelas voltam automaticamente para a criança.',
+    approveRedemptionBtn: 'Aprovar Pedido',
     markDelivered: 'Marcar como Entregue',
     refundStars: 'Recusar (Estornar Estrelas)',
-    noPendingRedemptions: 'Nenhum pedido de resgate pendente.',
-    statusApprovedPendingDelivery: 'Aprovado! Em breve',
+    cancelAndRefundBtn: 'Cancelar & Estornar',
+    noPendingRedemptions: 'Nenhum pedido de resgate pendente ou aguardando entrega.',
+    statusApprovedPendingDelivery: 'Aprovado! Aguardando entrega',
     statusDeliveredBadge: 'Entregue! 🎉',
     statusRefundedBadge: 'Estrelas Devolvidas',
+    costLabel: 'Custo:',
 
     // Children Management
     childrenSectionTitle: 'Perfis das Crianças da Família',
     childrenSectionLimit: 'Limite do plano',
     addChildBtn: 'Adicionar Criança',
     newChildTitle: 'Novo Perfil Infantil',
-    editChildBtn: 'Editar Perfil',
+    editChildBtn: 'Editar',
     editChildTitle: 'Editar Perfil da Criança',
+    archiveChildBtn: 'Arquivar',
+    activateChildBtn: 'Reativar',
+    deleteChildBtn: 'Excluir',
+    confirmDeleteChild: 'Tem certeza que deseja excluir este perfil infantil e seu histórico?',
     childNameLabel: 'Nome ou Apelido',
     childNamePlaceholder: 'Ex: Lara',
-    childAgeLabel: 'Idade da Criança',
+    childAgeLabel: 'Idade (opcional)',
     childAgePlaceholder: 'Ex: 6',
     childAgeSuffix: 'anos',
     childAgeDisplay: 'Idade',
@@ -138,19 +179,90 @@ export const translations = {
     photoProcessing: 'Processando foto...',
     removePhoto: 'Remover foto',
     changePhoto: 'Trocar foto',
-    themeColorLabel: 'Cor Tema',
+    themeColorLabel: 'Cor Tema Favorita',
     saveChild: 'Salvar Perfil',
     saveChanges: 'Salvar Alterações',
     cancel: 'Cancelar',
     activeProfileBadge: 'Perfil Ativo',
+    archivedProfileBadge: 'Arquivado',
     createdOn: 'Criado em',
 
-    // Lumi & Rewards speech
-    lumiSays: 'Lumi diz:',
-    nextMissionTitle: 'Próxima Missão',
-    askLumiNextMission: '🐾 Falar próxima tarefa',
-    listeningToLumi: '🐾 Ouvindo a Lumi...',
-    allMissionsDoneCheer: 'Incrível! Você concluiu todas as missões de hoje!',
+    // Missions Management
+    missionsSectionTitle: 'Missões e Hábitos Cadastrados',
+    newMissionBtn: 'Nova Missão',
+    createMissionTitle: 'Criar Nova Missão',
+    editMissionTitle: 'Editar Missão',
+    missionTitleLabel: 'Título da Missão',
+    missionTitlePlaceholder: 'Ex: Arrumar os sapatos',
+    missionCategoryLabel: 'Categoria',
+    missionDescLabel: 'Descrição ou Instruções',
+    missionDescPlaceholder: 'Explique como a criança deve cumprir a tarefa...',
+    missionStarsLabel: 'Estrelas de Recompensa',
+    missionAssignedLabel: 'Destinado a',
+    allChildrenOption: 'Todas as Crianças',
+    missionTimeLabel: 'Horário Sugerido (opcional)',
+    missionDaysLabel: 'Dias da Semana',
+    requireApprovalCheckbox: 'Exigir Aprovação Parental',
+    saveMissionBtn: 'Salvar Missão',
+    requiresApprovalBadge: 'Requer aprovação',
+    instantApprovalBadge: 'Aprovação imediata',
+    statusActive: 'Ativa',
+    statusPaused: 'Pausada',
+    pauseBtn: 'Pausar',
+    resumeBtn: 'Ativar',
+    deleteMissionBtn: 'Excluir',
+    confirmDeleteMission: 'Deseja realmente excluir esta missão?',
+
+    // Rewards Management
+    rewardsSectionTitle: 'Catálogo de Recompensas',
+    rewardsSectionSubtitle: 'Prêmios que as crianças podem desbloquear com suas estrelas.',
+    newRewardBtn: 'Nova Recompensa',
+    createRewardTitle: 'Cadastrar Recompensa',
+    editRewardTitle: 'Editar Recompensa',
+    rewardTitleLabel: 'Nome da Recompensa',
+    rewardTitlePlaceholder: 'Ex: Noite da Pizza',
+    rewardCostLabel: 'Custo em Estrelas',
+    rewardDescLabel: 'Detalhes / Combinados',
+    rewardDescPlaceholder: 'Ex: Válido para o final de semana...',
+    rewardLimitLabel: 'Limite de Resgates (opcional)',
+    rewardLimitPlaceholder: 'Sem limite',
+    saveRewardBtn: 'Salvar Recompensa',
+    redemptionsCountLabel: 'Resgates realizados:',
+    statusAvailable: 'Disponível',
+    confirmDeleteReward: 'Deseja realmente excluir esta recompensa do catálogo?',
+
+    // Ledger & Manual Star Adjustment
+    ledgerSectionTitle: 'Extrato Auditável de Estrelas',
+    ledgerSectionSubtitle: 'Registro histórico cronológico de cada estrela creditada, resgatada ou estornada.',
+    manualAdjustTitle: 'Conceder Bônus ou Ajustar Estrelas',
+    manualAdjustSubtitle: 'Adicione estrelas extras por um bom comportamento especial ou corrija o saldo.',
+    selectChildLabel: 'Criança',
+    adjustAmountLabel: 'Quantidade de Estrelas (ex: +10 ou -5)',
+    adjustReasonLabel: 'Motivo do Bônus ou Ajuste',
+    adjustReasonPlaceholder: 'Ex: Ajudou a cuidar do cachorrinho com carinho!',
+    applyAdjustmentBtn: 'Registrar no Extrato',
+    filterAllChildren: 'Todas as crianças',
+    emptyTransactions: 'Nenhuma transação registrada ainda.',
+
+    // Settings, Accessibility & LGPD
+    settingsSectionTitle: 'Dados da Família & Segurança Parental',
+    changePinTitle: 'Alterar PIN Parental (4 dígitos)',
+    currentPinLabel: 'PIN Atual',
+    newPinLabel: 'Novo PIN (4 dígitos)',
+    changePasswordTitle: 'Alterar Senha da Conta (opcional)',
+    currentPasswordLabel: 'Senha Atual',
+    saveSettingsBtn: 'Salvar Configurações',
+    accessibilitySectionTitle: 'Acessibilidade & Experiência',
+    reducedMotionLabel: 'Reduzir animações visuais (Movimento Reduzido)',
+    reducedMotionDesc: 'Suaviza efeitos de transição e animações da mascote Lumi para maior conforto visual.',
+    privacySectionTitle: 'Privacidade & Portabilidade de Dados (LGPD Art. 14 e Art. 18)',
+    privacySectionDesc: 'Você tem direito à portabilidade gratuita de todos os dados registrados da sua família em formato estruturado (.JSON) e à eliminação integral da conta quando desejar.',
+    exportDataBtn: 'Exportar Dados da Família (JSON)',
+    dangerZoneTitle: 'Exclusão de Conta e Eliminação de Dados (LGPD Art. 18, VI)',
+    dangerZoneDesc: 'Esta ação apaga permanentemente a conta familiar, perfis infantis, fotos, missões e histórico de estrelas.',
+    deleteAccountBtn: 'Excluir Conta Familiar Permanentemente',
+    confirmDeleteAccountPrompt: 'Tem certeza absoluta? Todos os dados da família serão apagados permanentemente e esta ação não pode ser desfeita.',
+    confirmDeleteYes: 'Sim, Excluir Permanentemente',
 
     // PIN Modal
     parentAccessTitle: 'Acesso Parental',
@@ -158,13 +270,16 @@ export const translations = {
     clearDigit: 'Apagar',
     pinModalHelp: 'Digite o PIN de 4 dígitos configurado pelo responsável.',
 
-    // Upgrade Modal
+    // Upgrade Modal & Regional Pricing
     upgradeModalTitle: 'Evolua para o Plano Família Premium',
     upgradeModalSubtitle: 'Mais incentivo positivo, autonomia e flexibilidade para todas as crianças da família.',
+    currencySelectorLabel: 'Moeda de exibição:',
+    currencyDisclaimer: 'A moeda selecionada é uma referência regional. O valor final será processado com transparência na moeda oficial configurada no checkout.',
     monthlyCycle: 'Mensal',
     yearlyCycle: 'Anual',
     perMonth: 'mês',
     perYear: 'ano',
+    foreverLabel: 'para sempre',
     offBadge: '33% OFF',
     featurePlatform: 'Recurso da Plataforma',
     featureActiveChildren: 'Perfis de Crianças Ativos',
@@ -188,14 +303,15 @@ export const translations = {
     appName: 'Magic Routine',
     appTagline: 'Children habits with missions, auditable stars, and rewards!',
     taglineGuardian: 'Safe tracking, positive development, and family autonomy.',
-    
+    loadingApp: 'Loading Magic Routine...',
+
     // Auth
     loginTitle: 'Parents & Guardians Access',
     loginSubtitle: 'Sign in to your family account to track progress and manage routines.',
-    demoBtn: 'Enter Demo Account (Oliveira Family)',
-    orUseAccount: 'OR USE YOUR FAMILY ACCOUNT',
+    registerSubtitle: 'Start for free with 1 child profile and up to 10 active missions!',
     tabLogin: 'Sign In',
     tabRegister: 'Register Family',
+    freeBadgeShort: 'Free',
     emailLabel: 'Guardian Email',
     emailPlaceholder: 'you@email.com',
     passwordLabel: 'Account Password',
@@ -206,8 +322,11 @@ export const translations = {
     loginSubmit: 'Sign In to Family Account',
     familyNameLabel: 'Family Name or Surname',
     familyNamePlaceholder: 'e.g. Smith Family',
-    guardianNameLabel: 'Guardian Name',
+    guardianNameLabel: 'Legal Guardian Name',
     guardianNamePlaceholder: 'e.g. Sarah Smith',
+    firstChildNameLabel: 'First Child\'s Name (optional)',
+    firstChildNamePlaceholder: 'e.g. Arthur, Sophia, Lucas...',
+    firstChildNameHint: 'We will set up ready-to-use daily missions to start your magic routine!',
     pinLabel: 'Parental PIN (4 numeric digits)',
     pinHint: 'Set 4 digits you will use to approve missions and access parent settings.',
     pinPlaceholder: 'e.g. 5821',
@@ -216,6 +335,7 @@ export const translations = {
     forgotTitle: 'Secure Password Reset',
     forgotSubtitle: 'Enter your registered email to generate a 15-minute reset token.',
     forgotSubmit: 'Request Reset',
+    devTokenGenerated: 'Development Reset Token Generated:',
     resetTitle: 'Set New Password',
     tokenLabel: 'Reset Token',
     newPasswordLabel: 'New Password',
@@ -225,14 +345,16 @@ export const translations = {
 
     // Navbar
     kidMode: 'Kid Mode',
+    kidModeShort: 'Kid',
     guardianMode: 'Parents Area',
+    guardianModeShort: 'Parents',
     freePlan: 'Free Plan',
     premiumPlan: '★ Premium',
     stars: 'stars',
     logout: 'Log out',
     changeLang: 'Language',
 
-    // Kid View
+    // Kid View & Lumi
     hello: 'Hello',
     readyForMissions: 'Ready to conquer today\'s missions?',
     yourTreasure: 'Your Treasure',
@@ -245,6 +367,8 @@ export const translations = {
     completeMission: 'Complete mission',
     completedBadge: 'Completed!',
     awaitingApproval: 'Awaiting Parents',
+    tryAgainMission: 'Try again',
+    parentFeedbackLabel: 'Note from parents:',
     emptyMissionsCategory: 'No missions in this category today!',
     emptyMissionsHint: 'Your parents can add new missions at any time in the Parents Area.',
     rewardShop: 'Magical Reward Store',
@@ -260,6 +384,15 @@ export const translations = {
     listenReward: 'Listen to reward',
     stopListeningReward: 'Stop audio',
     emptyRewards: 'No active rewards in the magic store right now.',
+    noChildRegisteredTitle: 'No active child profile!',
+    noChildRegisteredDesc: 'Open the Parents Area to add or activate a child profile.',
+    accessParentsAreaBtn: 'Open Parents Area',
+    lumiTapHint: 'Tap Lumi for a magical encouragement!',
+    lumiSays: '✨ Lumi says:',
+    nextMissionTitle: 'Next Mission',
+    askLumiNextMission: '🐾 Speak next task',
+    listeningToLumi: '🐾 Listening to Lumi...',
+    allMissionsDoneCheer: 'Amazing! All missions for today are completed!',
 
     // Categories
     catAll: 'All',
@@ -275,40 +408,59 @@ export const translations = {
     guardianCenterSubtitle: 'Manage tasks, review achievements, and track positive habit development.',
     returnToKidMode: 'Return to Kid Mode',
     upgradePremium: 'Upgrade Premium',
-    tabApprovals: 'Approvals',
+    tabApprovals: 'Approvals & Summary',
     tabMissions: 'Missions & Habits',
     tabRewards: 'Rewards',
     tabChildren: 'Children',
     tabLedger: 'Star Ledger',
+    tabPlans: 'Plans & Currencies',
     tabSettings: 'Settings & Privacy',
+    closeBtn: 'Close',
 
-    // Approvals
+    // Family Overview Dashboard in Guardian View
+    dashboardSummaryTitle: 'Today\'s Family Overview',
+    kpiActiveChildren: 'Active Profiles',
+    kpiPendingApprovals: 'Awaiting Review',
+    kpiCompletedToday: 'Completed Today',
+    kpiTotalStarsBalance: 'Family Star Balance',
+    quickBonusBtn: 'Award Stars / Adjust',
+
+    // Approvals & Redemptions
     pendingMissionsTitle: 'Completed Missions Awaiting Approval',
     pendingMissionsSubtitle: 'Review tasks completed by the children to release stars to their balance.',
+    promisedRewardLabel: 'Promised reward:',
+    optionalFeedbackPlaceholder: 'Encouragement note or feedback (optional)...',
     approveAndCredit: 'Approve & Credit',
     reject: 'Reject',
     noPendingApprovals: 'No missions awaiting approval right now! All caught up.',
-    pendingRedemptionsTitle: 'Reward Redemption Requests',
-    pendingRedemptionsSubtitle: 'If rejected, stars are automatically refunded to the child\'s balance.',
+    pendingRedemptionsTitle: 'Reward Redemption Requests & Deliveries',
+    pendingRedemptionsSubtitle: 'Approve requests or mark them as delivered. If rejected or cancelled, stars are automatically refunded.',
+    approveRedemptionBtn: 'Approve Request',
     markDelivered: 'Mark as Delivered',
     refundStars: 'Reject (Refund Stars)',
-    noPendingRedemptions: 'No pending redemption requests.',
-    statusApprovedPendingDelivery: 'Approved! Coming soon',
+    cancelAndRefundBtn: 'Cancel & Refund',
+    noPendingRedemptions: 'No pending redemption requests or deliveries.',
+    statusApprovedPendingDelivery: 'Approved! Awaiting delivery',
     statusDeliveredBadge: 'Delivered! 🎉',
     statusRefundedBadge: 'Stars Refunded',
+    costLabel: 'Cost:',
 
     // Children Management
     childrenSectionTitle: 'Family Children Profiles',
     childrenSectionLimit: 'Plan limit',
     addChildBtn: 'Add Child',
     newChildTitle: 'New Child Profile',
-    editChildBtn: 'Edit Profile',
+    editChildBtn: 'Edit',
     editChildTitle: 'Edit Child Profile',
+    archiveChildBtn: 'Archive',
+    activateChildBtn: 'Activate',
+    deleteChildBtn: 'Delete',
+    confirmDeleteChild: 'Are you sure you want to delete this child profile and its history?',
     childNameLabel: 'Name or Nickname',
     childNamePlaceholder: 'e.g. Lara',
-    childAgeLabel: 'Child Age',
+    childAgeLabel: 'Age (optional)',
     childAgePlaceholder: 'e.g. 6',
-    childAgeSuffix: 'years old',
+    childAgeSuffix: 'yrs old',
     childAgeDisplay: 'Age',
     avatarLabel: 'Mascot / Avatar',
     photoLabel: 'Profile Photo (Optional)',
@@ -317,19 +469,90 @@ export const translations = {
     photoProcessing: 'Processing photo...',
     removePhoto: 'Remove photo',
     changePhoto: 'Change photo',
-    themeColorLabel: 'Theme Color',
+    themeColorLabel: 'Favorite Theme Color',
     saveChild: 'Save Profile',
     saveChanges: 'Save Changes',
     cancel: 'Cancel',
     activeProfileBadge: 'Active Profile',
+    archivedProfileBadge: 'Archived',
     createdOn: 'Created on',
 
-    // Lumi & Rewards speech
-    lumiSays: 'Lumi says:',
-    nextMissionTitle: 'Next Mission',
-    askLumiNextMission: '🐾 Speak next task',
-    listeningToLumi: '🐾 Listening to Lumi...',
-    allMissionsDoneCheer: 'Amazing! All missions for today are completed!',
+    // Missions Management
+    missionsSectionTitle: 'Registered Missions & Habits',
+    newMissionBtn: 'New Mission',
+    createMissionTitle: 'Create New Mission',
+    editMissionTitle: 'Edit Mission',
+    missionTitleLabel: 'Mission Title',
+    missionTitlePlaceholder: 'e.g. Put away shoes',
+    missionCategoryLabel: 'Category',
+    missionDescLabel: 'Description or Instructions',
+    missionDescPlaceholder: 'Explain how the child should complete the task...',
+    missionStarsLabel: 'Reward Stars',
+    missionAssignedLabel: 'Assigned to',
+    allChildrenOption: 'All Children',
+    missionTimeLabel: 'Suggested Time (optional)',
+    missionDaysLabel: 'Days of the Week',
+    requireApprovalCheckbox: 'Require Parental Approval',
+    saveMissionBtn: 'Save Mission',
+    requiresApprovalBadge: 'Requires approval',
+    instantApprovalBadge: 'Instant approval',
+    statusActive: 'Active',
+    statusPaused: 'Paused',
+    pauseBtn: 'Pause',
+    resumeBtn: 'Activate',
+    deleteMissionBtn: 'Delete',
+    confirmDeleteMission: 'Are you sure you want to delete this mission?',
+
+    // Rewards Management
+    rewardsSectionTitle: 'Rewards Catalog',
+    rewardsSectionSubtitle: 'Prizes that children can unlock with their earned stars.',
+    newRewardBtn: 'New Reward',
+    createRewardTitle: 'Create Reward',
+    editRewardTitle: 'Edit Reward',
+    rewardTitleLabel: 'Reward Title',
+    rewardTitlePlaceholder: 'e.g. Family Pizza Night',
+    rewardCostLabel: 'Cost in Stars',
+    rewardDescLabel: 'Details / Family Agreement',
+    rewardDescPlaceholder: 'e.g. Valid on weekends...',
+    rewardLimitLabel: 'Redemption Limit (optional)',
+    rewardLimitPlaceholder: 'Unlimited',
+    saveRewardBtn: 'Save Reward',
+    redemptionsCountLabel: 'Redemptions:',
+    statusAvailable: 'Available',
+    confirmDeleteReward: 'Are you sure you want to delete this reward from the catalog?',
+
+    // Ledger & Manual Star Adjustment
+    ledgerSectionTitle: 'Auditable Star Ledger',
+    ledgerSectionSubtitle: 'Chronological record of every star credited, redeemed, or refunded.',
+    manualAdjustTitle: 'Award Bonus or Adjust Stars',
+    manualAdjustSubtitle: 'Grant bonus stars for special positive behavior or adjust a child\'s balance.',
+    selectChildLabel: 'Child',
+    adjustAmountLabel: 'Star Amount (e.g. +10 or -5)',
+    adjustReasonLabel: 'Reason for Bonus or Adjustment',
+    adjustReasonPlaceholder: 'e.g. Helped take care of the puppy with kindness!',
+    applyAdjustmentBtn: 'Record in Ledger',
+    filterAllChildren: 'All children',
+    emptyTransactions: 'No transactions recorded yet.',
+
+    // Settings, Accessibility & LGPD
+    settingsSectionTitle: 'Family Details & Parental Security',
+    changePinTitle: 'Change Parental PIN (4 digits)',
+    currentPinLabel: 'Current PIN',
+    newPinLabel: 'New PIN (4 digits)',
+    changePasswordTitle: 'Change Account Password (optional)',
+    currentPasswordLabel: 'Current Password',
+    saveSettingsBtn: 'Save Settings',
+    accessibilitySectionTitle: 'Accessibility & Experience',
+    reducedMotionLabel: 'Reduce visual animations (Reduced Motion)',
+    reducedMotionDesc: 'Softens transition effects and Lumi mascot animations for visual comfort.',
+    privacySectionTitle: 'Privacy & Data Portability (LGPD Art. 14 & Art. 18 / GDPR)',
+    privacySectionDesc: 'You have the right to free portability of all your family\'s recorded data in open JSON format and full account elimination at any time.',
+    exportDataBtn: 'Export Family Data (JSON)',
+    dangerZoneTitle: 'Account Deletion & Data Elimination',
+    dangerZoneDesc: 'This action permanently deletes your family account, child profiles, photos, missions, and star history.',
+    deleteAccountBtn: 'Permanently Delete Family Account',
+    confirmDeleteAccountPrompt: 'Are you absolutely sure? All family data will be permanently deleted and cannot be undone.',
+    confirmDeleteYes: 'Yes, Permanently Delete',
 
     // PIN Modal
     parentAccessTitle: 'Parental Access',
@@ -337,13 +560,16 @@ export const translations = {
     clearDigit: 'Clear',
     pinModalHelp: 'Enter the 4-digit PIN configured by the guardian.',
 
-    // Upgrade Modal
+    // Upgrade Modal & Regional Pricing
     upgradeModalTitle: 'Upgrade to Family Premium Plan',
     upgradeModalSubtitle: 'More positive reinforcement, autonomy, and flexibility for all children.',
+    currencySelectorLabel: 'Display currency:',
+    currencyDisclaimer: 'Selected currency is a regional suggestion. Final billing uses the official server-configured currency at checkout.',
     monthlyCycle: 'Monthly',
     yearlyCycle: 'Yearly',
     perMonth: 'mo',
     perYear: 'yr',
+    foreverLabel: 'forever',
     offBadge: '33% OFF',
     featurePlatform: 'Platform Feature',
     featureActiveChildren: 'Active Child Profiles',
@@ -366,6 +592,8 @@ export const translations = {
 };
 
 const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
+const CURRENCY_CHANGE_EVENT = 'rotina_magica_currency_changed';
+const MOTION_CHANGE_EVENT = 'rotina_magica_motion_changed';
 
 export function getStoredLanguage(): Language {
   if (typeof window === 'undefined') return 'pt-BR';
@@ -377,7 +605,143 @@ export function getStoredLanguage(): Language {
 }
 
 export function setStoredLanguage(lang: Language): void {
+  if (typeof window === 'undefined') return;
   localStorage.setItem(LANG_KEY, lang);
+}
+
+export function detectDeviceCurrency(): SupportedCurrency {
+  if (typeof window === 'undefined') return 'BRL';
+  try {
+    const saved = localStorage.getItem(CURRENCY_KEY);
+    if (saved === 'BRL' || saved === 'USD' || saved === 'EUR') {
+      return saved;
+    }
+
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const userLang = (navigator.language || '').toLowerCase();
+
+    if (
+      userLang === 'pt-br' ||
+      userLang.startsWith('pt') ||
+      timeZone.includes('Sao_Paulo') ||
+      timeZone.includes('Fortaleza') ||
+      timeZone.includes('Recife') ||
+      timeZone.includes('Belem') ||
+      timeZone.includes('Manaus') ||
+      timeZone.includes('Cuiaba') ||
+      timeZone.includes('Bahia') ||
+      timeZone.includes('Maceio') ||
+      timeZone.includes('Campo_Grande') ||
+      timeZone.includes('Porto_Velho') ||
+      timeZone.includes('Noronha')
+    ) {
+      return 'BRL';
+    }
+
+    if (
+      timeZone.startsWith('Europe/') ||
+      ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((l) => userLang.startsWith(l))
+    ) {
+      return 'EUR';
+    }
+
+    return 'USD';
+  } catch {
+    return 'BRL';
+  }
+}
+
+export function useCurrency() {
+  const [currency, setCurrencyState] = useState<SupportedCurrency>(detectDeviceCurrency);
+
+  useEffect(() => {
+    const handleSync = (e: Event) => {
+      const customEvent = e as CustomEvent<SupportedCurrency>;
+      if (customEvent && customEvent.detail) {
+        setCurrencyState(customEvent.detail);
+      } else {
+        setCurrencyState(detectDeviceCurrency());
+      }
+    };
+
+    window.addEventListener(CURRENCY_CHANGE_EVENT, handleSync);
+    window.addEventListener('storage', handleSync);
+
+    // Se o usuário ainda não escolheu manualmente uma moeda, consulta sugestão regional
+    const userExplicitlySet = localStorage.getItem(CURRENCY_USER_SET_KEY) === 'true';
+    if (!userExplicitlySet) {
+      fetch('/api/geo-currency')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (
+            data &&
+            (data.currency === 'BRL' || data.currency === 'USD' || data.currency === 'EUR') &&
+            localStorage.getItem(CURRENCY_USER_SET_KEY) !== 'true'
+          ) {
+            localStorage.setItem(CURRENCY_KEY, data.currency);
+            setCurrencyState(data.currency);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      window.removeEventListener(CURRENCY_CHANGE_EVENT, handleSync);
+      window.removeEventListener('storage', handleSync);
+    };
+  }, []);
+
+  const changeCurrency = (next: SupportedCurrency) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(CURRENCY_KEY, next);
+      localStorage.setItem(CURRENCY_USER_SET_KEY, 'true');
+      window.dispatchEvent(new CustomEvent(CURRENCY_CHANGE_EVENT, { detail: next }));
+    }
+    setCurrencyState(next);
+  };
+
+  return { currency, setCurrency: changeCurrency };
+}
+
+export function getInitialReducedMotion(): boolean {
+  if (typeof window === 'undefined') return false;
+  const saved = localStorage.getItem(REDUCED_MOTION_KEY);
+  if (saved === 'true') return true;
+  if (saved === 'false') return false;
+  return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+export function useAccessibility() {
+  const [reducedMotion, setReducedMotionState] = useState<boolean>(getInitialReducedMotion);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('reduce-motion', reducedMotion);
+    }
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    const handleSync = (e: Event) => {
+      const customEvent = e as CustomEvent<boolean>;
+      if (customEvent && typeof customEvent.detail === 'boolean') {
+        setReducedMotionState(customEvent.detail);
+      } else {
+        setReducedMotionState(getInitialReducedMotion());
+      }
+    };
+    window.addEventListener(MOTION_CHANGE_EVENT, handleSync);
+    return () => window.removeEventListener(MOTION_CHANGE_EVENT, handleSync);
+  }, []);
+
+  const setReducedMotion = (next: boolean) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(REDUCED_MOTION_KEY, String(next));
+      window.dispatchEvent(new CustomEvent(MOTION_CHANGE_EVENT, { detail: next }));
+    }
+    setReducedMotionState(next);
+  };
+
+  return { reducedMotion, setReducedMotion };
 }
 
 export function useI18n() {
@@ -400,6 +764,12 @@ export function useI18n() {
       window.removeEventListener('storage', handleSync);
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = lang;
+    }
+  }, [lang]);
 
   const changeLanguage = (newLang: Language) => {
     setStoredLanguage(newLang);

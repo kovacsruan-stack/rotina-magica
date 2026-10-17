@@ -1,4 +1,4 @@
-import { Mission, MissionCategory, Reward } from './types.ts';
+import { DayOfWeek, Mission, MissionCategory, Reward } from './types.ts';
 
 // Dicionário de tradução bidirecional para missões e hábitos padrão
 interface RoutineTranslation {
@@ -55,6 +55,16 @@ const ROUTINE_TRANSLATIONS: RoutineTranslation[] = [
     en: {
       title: 'Put away toys after playing',
       description: 'Every toy goes back to its safe place with care!'
+    }
+  },
+  {
+    pt: {
+      title: 'Momento de leitura ou dever de casa',
+      description: 'Ler uma historinha ou praticar tarefas escolares com foco!'
+    },
+    en: {
+      title: 'Reading time or homework',
+      description: 'Read a fun story or practice school activities with focus!'
     }
   },
   {
@@ -142,6 +152,16 @@ const ROUTINE_TRANSLATIONS: RoutineTranslation[] = [
 const REWARD_TRANSLATIONS: RoutineTranslation[] = [
   {
     pt: {
+      title: 'Sessão de Cinema em Família com Pipoca',
+      description: 'Escolher o filme da noite e curtir juntos com muita pipoca quentinha!'
+    },
+    en: {
+      title: 'Family Movie Session with Popcorn',
+      description: 'Pick the movie of the night and enjoy together with warm popcorn!'
+    }
+  },
+  {
+    pt: {
       title: 'Escolher o Filme de Sexta à Noite',
       description: 'Você escolhe a animação ou filme favorito para toda a família curtir junta!'
     },
@@ -212,9 +232,6 @@ const REWARD_TRANSLATIONS: RoutineTranslation[] = [
   }
 ];
 
-/**
- * Normaliza string para busca flexível sem acentos e case insensitive
- */
 function normalizeForMatch(str: string): string {
   return (str || '')
     .normalize('NFD')
@@ -223,9 +240,6 @@ function normalizeForMatch(str: string): string {
     .trim();
 }
 
-/**
- * Retorna título e descrição da missão localizados para o idioma ativo
- */
 export function getLocalizedMission(
   mission: Mission,
   lang: 'pt-BR' | 'en-US'
@@ -239,14 +253,15 @@ export function getLocalizedMission(
     if (
       normTitle === ptNorm ||
       normTitle === enNorm ||
-      (normTitle.length >= 10 && (ptNorm.includes(normTitle.slice(0, 14)) || normTitle.includes(ptNorm.slice(0, 14)))) ||
-      (normTitle.length >= 10 && (enNorm.includes(normTitle.slice(0, 14)) || normTitle.includes(enNorm.slice(0, 14))))
+      (normTitle.length >= 10 &&
+        (ptNorm.includes(normTitle.slice(0, 14)) || normTitle.includes(ptNorm.slice(0, 14)))) ||
+      (normTitle.length >= 10 &&
+        (enNorm.includes(normTitle.slice(0, 14)) || normTitle.includes(enNorm.slice(0, 14))))
     ) {
       return lang === 'en-US' ? item.en : item.pt;
     }
   }
 
-  // Fallback para palavras-chave comuns caso a missão tenha sido cadastrada com pequenas variações
   if (lang === 'en-US') {
     if (normTitle.includes('dente')) {
       return {
@@ -266,7 +281,7 @@ export function getLocalizedMission(
         description: mission.description || 'Organize all your toys in their boxes!'
       };
     }
-    if (normTitle.includes('licao') || normTitle.includes('dever') || normTitle.includes('estudo')) {
+    if (normTitle.includes('licao') || normTitle.includes('dever') || normTitle.includes('estudo') || normTitle.includes('leitura')) {
       return {
         title: 'Homework & study time',
         description: mission.description || 'Focus on your daily school activities!'
@@ -286,9 +301,6 @@ export function getLocalizedMission(
   };
 }
 
-/**
- * Retorna título e descrição da recompensa localizados para o idioma ativo
- */
 export function getLocalizedReward(
   reward: Reward,
   lang: 'pt-BR' | 'en-US'
@@ -302,8 +314,10 @@ export function getLocalizedReward(
     if (
       normTitle === ptNorm ||
       normTitle === enNorm ||
-      (normTitle.length >= 8 && (ptNorm.includes(normTitle.slice(0, 12)) || normTitle.includes(ptNorm.slice(0, 12)))) ||
-      (normTitle.length >= 8 && (enNorm.includes(normTitle.slice(0, 12)) || normTitle.includes(enNorm.slice(0, 12))))
+      (normTitle.length >= 8 &&
+        (ptNorm.includes(normTitle.slice(0, 12)) || normTitle.includes(ptNorm.slice(0, 12)))) ||
+      (normTitle.length >= 8 &&
+        (enNorm.includes(normTitle.slice(0, 12)) || normTitle.includes(enNorm.slice(0, 12))))
     ) {
       return lang === 'en-US' ? item.en : item.pt;
     }
@@ -315,9 +329,6 @@ export function getLocalizedReward(
   };
 }
 
-/**
- * Tradução de categorias de missões
- */
 export function getLocalizedCategory(
   category: MissionCategory | string,
   lang: 'pt-BR' | 'en-US'
@@ -334,4 +345,10 @@ export function getLocalizedCategory(
     case 'Personalizadas': return 'Custom';
     default: return category;
   }
+}
+
+export function getLocalizedDayShort(day: DayOfWeek, lang: 'pt-BR' | 'en-US'): string {
+  const ptDays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const enDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return lang === 'en-US' ? enDays[day] || '' : ptDays[day] || '';
 }

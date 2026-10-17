@@ -9,7 +9,8 @@ import {
   generatePasswordResetToken,
   hashResetToken,
   buildRateLimitKeys,
-  RateLimiter
+  RateLimiter,
+  validateEmail
 } from './security.ts';
 
 test('validatePasswordStrength enforces minimum 8 chars and number or symbol', () => {
@@ -81,3 +82,23 @@ test('RateLimiter locks after maxAttempts failures and resets on success', () =>
   limiter.recordSuccess(key);
   assert.equal(limiter.check(key).allowed, true);
 });
+
+test('validateEmail validates format, length, and rejects malicious strings', () => {
+  assert.equal(validateEmail('mae@exemplo.com').valid, true);
+  assert.equal(validateEmail('pai.silva+familia@gmail.com').valid, true);
+
+  // Invalid formats
+  assert.equal(validateEmail('').valid, false);
+  assert.equal(validateEmail('invalid').valid, false);
+  assert.equal(validateEmail('@domain.com').valid, false);
+  assert.equal(validateEmail('user@').valid, false);
+  assert.equal(validateEmail('user@domain..com').valid, false);
+  assert.equal(validateEmail('user with space@domain.com').valid, false);
+  assert.equal(validateEmail('user@' + 'a'.repeat(260) + '.com').valid, false);
+});
+
+test('validatePasswordStrength rejects passwords exceeding 128 chars (DoS protection)', () => {
+  const giantPassword = 'A1!' + 'x'.repeat(130);
+  assert.equal(validatePasswordStrength(giantPassword).valid, false);
+});
+
