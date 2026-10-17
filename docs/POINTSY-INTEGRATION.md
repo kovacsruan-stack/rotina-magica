@@ -144,3 +144,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Defesa em profundidade do ledger: o domínio de resgates recusa custo, saldo, contador ou limite malformados antes de gerar débito; a migração JSON→PostgreSQL também recusa custos/contadores/limites inconsistentes e valores de transação não finitos. Os testes correspondentes foram adicionados, mas ainda não executados por um runner funcional.
 
 - Compatibilidade de dados legados: `redemptionLimit=0` continua representando resgates ilimitados, tanto na regra de domínio quanto no validador de migração; foram incluídos testes para evitar bloquear snapshots antigos válidos.
+
+- O validador de migração agora detecta referências conhecidas entre famílias em transações, missões, conclusões, recompensas e resgates. Referências históricas ausentes continuam toleradas, mas um vínculo cruzado confirmado cancela a migração. Testes de regressão adicionados; execução ainda pendente.
