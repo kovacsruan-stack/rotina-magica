@@ -226,6 +226,7 @@ export function validateRewardRedemptionRequest(params: {
 
   if (
     reward.redemptionLimit !== undefined &&
+    reward.redemptionLimit !== 0 &&
     (
       !Number.isInteger(reward.redemptionLimit) ||
       reward.redemptionLimit < 1 ||
