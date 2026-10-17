@@ -142,3 +142,7 @@ O snapshot em memória acompanha a versão persistida da linha principal. Leitur
 - A migração de JSON para PostgreSQL valida IDs e referências de tenant antes de importar, e cancela em caso de inconsistência para evitar introduzir dados órfãos. Teste com cópia anonimizada e ambiente de homologação ainda é obrigatório.
 
 - O servidor trata `SIGINT`/`SIGTERM` com encerramento gracioso de HTTP e PostgreSQL. A suíte de lembretes cobre falhas de `localStorage` e persistência do histórico, sem exigir APIs do navegador real.
+
+### Integridade do ledger na migração
+
+A migração rejeita recompensas com custo/contagem/limite incoerentes e transações com valores não finitos. O fluxo de resgate também valida os dados persistidos antes de debitar estrelas. Execute `npm test` e o dry-run da migração com uma cópia anonimizada antes de importar dados reais.
