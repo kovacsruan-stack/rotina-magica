@@ -118,8 +118,10 @@ export function getCheckoutSubscriptionBlockReason(
   status: string | undefined,
   subscriptionId: string | undefined
 ): CheckoutSubscriptionBlockReason | undefined {
-  if (!subscriptionId?.trim()) return undefined;
+  // An active/past-due entitlement without its Stripe ID is an inconsistent state,
+  // not permission to create another paid subscription.
   if (status === 'active') return 'active';
   if (status === 'past_due') return 'past_due';
-  return 'pending';
+  if (subscriptionId?.trim()) return 'pending';
+  return undefined;
 }
