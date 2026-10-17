@@ -318,3 +318,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Integridade do ledger reforçada: solicitações de resgate agora recusam registros persistidos com custo/saldo/contador/limite malformados; a migração valida custo e contagem das recompensas, coerência do limite e valores finitos das transações. Foram adicionados testes de regressão em `rules.test.ts` e `migration-validation.test.ts`. CI ainda não comprova execução.
 
 - Compatibilidade retroativa confirmada no código para recompensas legadas com `redemptionLimit=0` (ilimitado); testes de domínio e migração cobrem o caso. Execução ainda pendente de CI funcional.
+
+- A migração agora verifica referências de tenant cruzadas quando o registro referenciado existe (criança, missão ou recompensa), sem rejeitar referências históricas ausentes que possam existir em dados antigos. Cobertura de testes adicionada para ledger, conclusão e resgate entre famílias; ainda sem execução comprovada.
