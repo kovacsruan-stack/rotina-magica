@@ -131,7 +131,7 @@ export function validateSnapshotIntegrity(snapshot: PersistedSnapshot): void {
     ) {
       throw new Error(`Recompensa inválida na posição ${index}: contagem de resgates inválida.`);
     }
-    if (record.redemptionLimit !== undefined && (
+    if (record.redemptionLimit !== undefined && record.redemptionLimit !== 0 && (
       typeof record.redemptionLimit !== 'number' ||
       !Number.isInteger(record.redemptionLimit) ||
       record.redemptionLimit < 1 ||
