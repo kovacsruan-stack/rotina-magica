@@ -114,6 +114,41 @@ export function validateSnapshotIntegrity(snapshot: PersistedSnapshot): void {
     inviteHashes.add(record.tokenHash);
   }
 
+  for (const [index, reward] of snapshot.rewards.entries()) {
+    const record = reward as Record<string, unknown>;
+    if (
+      typeof record.costStars !== 'number' ||
+      !Number.isInteger(record.costStars) ||
+      record.costStars < 1 ||
+      record.costStars > 1000
+    ) {
+      throw new Error(`Recompensa inválida na posição ${index}: custo em estrelas fora do intervalo.`);
+    }
+    if (
+      typeof record.redemptionsCount !== 'number' ||
+      !Number.isInteger(record.redemptionsCount) ||
+      record.redemptionsCount < 0
+    ) {
+      throw new Error(`Recompensa inválida na posição ${index}: contagem de resgates inválida.`);
+    }
+    if (record.redemptionLimit !== undefined && (
+      typeof record.redemptionLimit !== 'number' ||
+      !Number.isInteger(record.redemptionLimit) ||
+      record.redemptionLimit < 1 ||
+      record.redemptionLimit > 1000 ||
+      record.redemptionLimit < record.redemptionsCount
+    )) {
+      throw new Error(`Recompensa inválida na posição ${index}: limite de resgates inconsistente.`);
+    }
+  }
+
+  for (const [index, transaction] of snapshot.transactions.entries()) {
+    const record = transaction as Record<string, unknown>;
+    if (typeof record.amount !== 'number' || !Number.isFinite(record.amount)) {
+      throw new Error(`Transação inválida na posição ${index}: valor não numérico.`);
+    }
+  }
+
   if (snapshot.processedStripeEventIds.some((id) => typeof id !== 'string' || !id.trim())) {
     throw new Error('O registro de eventos Stripe processados contém um ID inválido.');
   }
