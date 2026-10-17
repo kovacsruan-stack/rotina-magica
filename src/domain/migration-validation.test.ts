@@ -79,3 +79,31 @@ test('migration rejects malformed or duplicated processed Stripe event IDs', () 
     /ID inválido/
   );
 });
+
+
+test('migration rejects corrupted reward limits and non-finite ledger amounts', () => {
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      rewards: [{
+        id: 'reward-1', familyId: 'family-1', costStars: 20,
+        redemptionsCount: 3, redemptionLimit: 2
+      }]
+    })),
+    /limite de resgates inconsistente/
+  );
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      rewards: [{
+        id: 'reward-1', familyId: 'family-1', costStars: 0,
+        redemptionsCount: 0
+      }]
+    })),
+    /custo em estrelas fora do intervalo/
+  );
+  assert.throws(
+    () => validateSnapshotIntegrity(validSnapshot({
+      transactions: [{ id: 'tx-1', familyId: 'family-1', amount: Number.NaN }]
+    })),
+    /valor não numérico/
+  );
+});
