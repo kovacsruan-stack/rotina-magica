@@ -1,0 +1,6 @@
+{
+  "name": "Rotina Mágica",
+  "description": "Plataforma de rotinas e hábitos infantis com missões, estrelas auditáveis, recompensas e acompanhamento seguro pelos responsáveis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

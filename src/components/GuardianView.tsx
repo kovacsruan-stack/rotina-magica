@@ -1,0 +1,1380 @@
+import React, { useState, useRef } from 'react';
+import {
+  CheckCircle2,
+  XCircle,
+  Plus,
+  Shield,
+  Download,
+  Trash2,
+  KeyRound,
+  Users,
+  Award,
+  Gift,
+  History,
+  Settings,
+  Sparkles,
+  ArrowLeft,
+  AlertTriangle,
+  Clock,
+  Star,
+  Camera,
+  X,
+  CreditCard,
+  DollarSign,
+  Pencil
+} from 'lucide-react';
+import type {
+  AvatarId,
+  DayOfWeek,
+  FamilySnapshot,
+  MissionCategory,
+  ThemeColor,
+  SupportedCurrency
+} from '../domain/types.ts';
+import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
+import { api } from '../api.ts';
+import { processChildPhoto } from '../utils/photo.ts';
+import { useI18n } from '../i18n/index.ts';
+import { formatCurrencyPrice } from '../domain/rules.ts';
+
+interface GuardianViewProps {
+  snapshot: FamilySnapshot;
+  onRefresh: (newSnapshot: FamilySnapshot) => void;
+  onReturnToKidMode: () => void;
+  onOpenUpgrade: () => void;
+}
+
+export const GuardianView: React.FC<GuardianViewProps> = ({
+  snapshot,
+  onRefresh,
+  onReturnToKidMode,
+  onOpenUpgrade
+}) => {
+  const { lang, t } = useI18n();
+
+  const [activeTab, setActiveTab] = useState<
+    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
+  >('approvals');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  // New Mission Form state
+  const [showAddMission, setShowAddMission] = useState(false);
+  const [missionTitle, setMissionTitle] = useState('');
+  const [missionDescription, setMissionDescription] = useState('');
+  const [missionCategory, setMissionCategory] = useState<MissionCategory>('Higiene');
+  const [missionStars, setMissionStars] = useState(5);
+  const [missionDays, setMissionDays] = useState<DayOfWeek[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [missionRequiresApproval, setMissionRequiresApproval] = useState(true);
+  const [missionChildId, setMissionChildId] = useState('all');
+
+  // New Reward Form state
+  const [showAddReward, setShowAddReward] = useState(false);
+  const [rewardTitle, setRewardTitle] = useState('');
+  const [rewardDescription, setRewardDescription] = useState('');
+  const [rewardCost, setRewardCost] = useState(30);
+
+  // Child Form state (Add / Edit)
+  const [showAddChild, setShowAddChild] = useState(false);
+  const [childName, setChildName] = useState('');
+  const [childAge, setChildAge] = useState('');
+  const [childAvatar, setChildAvatar] = useState<AvatarId>('bear');
+  const [childColor, setChildColor] = useState<ThemeColor>('sky');
+  const [childPhotoUrl, setChildPhotoUrl] = useState<string | null>(null);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Edit Child Profile Modal state
+  const [editingChild, setEditingChild] = useState<any | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState('');
+  const [editAvatar, setEditAvatar] = useState<AvatarId>('bear');
+  const [editColor, setEditColor] = useState<ThemeColor>('sky');
+  const [editPhotoUrl, setEditPhotoUrl] = useState<string | null>(null);
+  const [editPhotoProcessing, setEditPhotoProcessing] = useState(false);
+  const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Settings state
+  const [newFamilyName, setNewFamilyName] = useState(snapshot.family.familyName);
+  const [newGuardianName, setNewGuardianName] = useState(snapshot.family.guardianName);
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+
+  // Currency preference for billing preview
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('BRL');
+
+  const pendingCompletions = snapshot.completions.filter(
+    (c) => c.status === 'pending_approval'
+  );
+  const pendingRedemptions = snapshot.redemptions.filter(
+    (r) => r.status === 'requested'
+  );
+  const totalPending = pendingCompletions.length + pendingRedemptions.length;
+
+  const handleReviewCompletion = async (completionId: string, decision: 'approved' | 'rejected') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.reviewCompletion(completionId, decision);
+      onRefresh(res.snapshot);
+      setSuccess(decision === 'approved' ? 'Missão aprovada com sucesso!' : 'Missão recusada.');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao avaliar missão.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateRedemption = async (
+    redemptionId: string,
+    status: 'approved' | 'delivered' | 'rejected' | 'cancelled'
+  ) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateRedemptionStatus(redemptionId, status);
+      onRefresh(res.snapshot);
+      setSuccess('Status do resgate atualizado!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar resgate.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setPhotoProcessing(true);
+    setError(null);
+    try {
+      const compressedDataUrl = await processChildPhoto(file);
+      setChildPhotoUrl(compressedDataUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao processar imagem.');
+    } finally {
+      setPhotoProcessing(false);
+    }
+  };
+
+  const handleRemovePhoto = (childId?: string) => {
+    setChildPhotoUrl(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    if (childId) {
+      api.updateChild(childId, { photoUrl: undefined }).then((res) => {
+        onRefresh(res.snapshot);
+      });
+    }
+  };
+
+  const handleCreateChild = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.createChild({
+        name: childName,
+        avatarId: childAvatar,
+        themeColor: childColor,
+        photoUrl: childPhotoUrl || undefined
+      });
+      onRefresh(res.snapshot);
+      setShowAddChild(false);
+      setChildName('');
+      setChildPhotoUrl(null);
+      setSuccess('Perfil infantil adicionado com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao adicionar perfil.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateMission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.createMission({
+        title: missionTitle,
+        description: missionDescription,
+        category: missionCategory,
+        icon: 'sparkles',
+        starsReward: missionStars,
+        daysOfWeek: missionDays,
+        requiresApproval: missionRequiresApproval,
+        childId: missionChildId
+      });
+      onRefresh(res.snapshot);
+      setShowAddMission(false);
+      setMissionTitle('');
+      setMissionDescription('');
+      setSuccess('Nova missão adicionada com sucesso!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao adicionar missão.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateReward = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.createReward({
+        title: rewardTitle,
+        description: rewardDescription,
+        costStars: rewardCost,
+        icon: 'gift'
+      });
+      onRefresh(res.snapshot);
+      setShowAddReward(false);
+      setRewardTitle('');
+      setRewardDescription('');
+      setSuccess('Recompensa cadastrada!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao criar recompensa.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUpdateSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.updateSettings({
+        familyName: newFamilyName,
+        guardianName: newGuardianName,
+        currentPin: currentPin || undefined,
+        newPin: newPin || undefined
+      });
+      onRefresh(res.snapshot);
+      setCurrentPin('');
+      setNewPin('');
+      setSuccess('Configurações salvas!');
+      setTimeout(() => setSuccess(null), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao salvar alterações.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    try {
+      const blob = await api.exportData();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `rotina-magica-export-${snapshot.family.id}.json`;
+      a.click();
+    } catch (err) {
+      setError('Falha ao exportar arquivo.');
+    }
+  };
+
+  const getAvatarEmoji = (avatarId: string) => {
+    switch (avatarId) {
+      case 'fox': return '🦊';
+      case 'bear': return '🐻';
+      case 'lion': return '🦁';
+      case 'rabbit': return '🐰';
+      case 'panda': return '🐼';
+      case 'cat': return '🐱';
+      case 'dog': return '🐶';
+      case 'star': return '⭐';
+      case 'rocket': return '🚀';
+      case 'unicorn': return '🦄';
+      default: return '🦊';
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-20">
+      {/* Top Banner: Tablet and Mobile Optimized */}
+      <div className="rounded-3xl bg-slate-800 p-5 md:p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 md:h-14 md:w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-900 shadow-md">
+              <Shield className="h-6 w-6 md:h-7 md:w-7" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-xl md:text-2xl font-bold font-heading">
+                  {t('guardianCenterTitle')}
+                </h2>
+                <span className="rounded-full bg-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-amber-300">
+                  {snapshot.planConfig.name}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-1 max-w-xl">
+                {t('guardianCenterSubtitle')}
+              </p>
+            </div>
+          </div>
+
+          {/* Action buttons: on own row if needed on tablet */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 md:pt-0 w-full md:w-auto">
+            {snapshot.planConfig.tier === 'free' && (
+              <button
+                type="button"
+                onClick={onOpenUpgrade}
+                className="w-full sm:w-auto min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 text-center"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                <span>{t('upgradePremium')}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onReturnToKidMode}
+              className="w-full sm:w-auto min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs transition flex items-center justify-center gap-2 text-center"
+            >
+              <ArrowLeft className="h-4 w-4 shrink-0" />
+              <span>{t('returnToKidMode')}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Alerts */}
+      {error && (
+        <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-sm font-medium text-rose-700 flex items-center justify-between gap-3">
+          <span className="break-words">{error}</span>
+          <button onClick={() => setError(null)} className="text-xs font-bold uppercase hover:underline shrink-0 min-h-[36px] px-2">
+            Fechar
+          </button>
+        </div>
+      )}
+      {success && (
+        <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-sm font-medium text-emerald-700 break-words">
+          {success}
+        </div>
+      )}
+
+      {/* RESPONSIVE NAVIGATION TABS (Smooth horizontal scroll on mobile/tablet, 7-col grid on desktop) */}
+      <div className="flex overflow-x-auto lg:grid lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab('approvals')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'approvals'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <span>{t('tabApprovals')}</span>
+          {totalPending > 0 && (
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500 text-[10px] font-black text-white shrink-0">
+              {totalPending}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('children')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'children'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Users className="h-3.5 w-3.5 text-sky-500 shrink-0" />
+          <span>{t('tabChildren')} ({snapshot.children.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('missions')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'missions'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Award className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+          <span>{t('tabMissions')} ({snapshot.missions.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('rewards')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'rewards'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Gift className="h-3.5 w-3.5 text-orange-500 shrink-0" />
+          <span>{t('tabRewards')} ({snapshot.rewards.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('ledger')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'ledger'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <History className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <span>{t('tabLedger')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('plans')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'plans'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <CreditCard className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <span>Plano & Moedas</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+            activeTab === 'settings'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Settings className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+          <span>{t('tabSettings')}</span>
+        </button>
+      </div>
+
+      {/* 1. APPROVALS TAB */}
+      {activeTab === 'approvals' && (
+        <div className="space-y-6">
+          <div>
+            <h3 className="text-lg font-bold text-slate-800 font-heading">
+              {t('pendingMissionsTitle')}
+            </h3>
+            <p className="text-xs text-slate-500">
+              {t('pendingMissionsSubtitle')}
+            </p>
+          </div>
+
+          {pendingCompletions.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
+              {t('noPendingApprovals')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {pendingCompletions.map((comp) => {
+                const mission = snapshot.missions.find((m) => m.id === comp.missionId);
+                const child = snapshot.children.find((c) => c.id === comp.childId);
+
+                return (
+                  <div
+                    key={comp.id}
+                    className="rounded-3xl border border-amber-200 bg-amber-50/50 p-5 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                          {child ? child.name : 'Criança'}
+                        </span>
+                        <span className="text-xs text-slate-400 font-mono">
+                          {comp.dateKey}
+                        </span>
+                      </div>
+                      <h4 className="text-base font-bold text-slate-800">
+                        {mission ? mission.title : 'Missão'}
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Recompensa prometida: <span className="font-bold text-amber-600">+{comp.starsAwarded} estrelas</span>
+                      </p>
+                    </div>
+
+                    <div className="mt-5 pt-3 border-t border-amber-200/60 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleReviewCompletion(comp.id, 'approved')}
+                        className="flex-1 min-h-[44px] py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>{t('approveAndCredit')}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleReviewCompletion(comp.id, 'rejected')}
+                        className="min-h-[44px] py-2 px-3.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs transition"
+                      >
+                        {t('reject')}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pending Reward Redemptions */}
+          <div className="pt-6 border-t border-slate-200">
+            <h3 className="text-lg font-bold text-slate-800 font-heading mb-1">
+              {t('pendingRedemptionsTitle')}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              {t('pendingRedemptionsSubtitle')}
+            </p>
+
+            {pendingRedemptions.length === 0 ? (
+              <div className="rounded-3xl border border-slate-200 bg-white p-8 text-center text-slate-400 text-xs">
+                {t('noPendingRedemptions')}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingRedemptions.map((red) => {
+                  const child = snapshot.children.find((c) => c.id === red.childId);
+
+                  return (
+                    <div
+                      key={red.id}
+                      className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-md">
+                            {child ? child.name : 'Criança'}
+                          </span>
+                          <span className="text-xs text-slate-400 font-mono">
+                            {new Date(red.requestedAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <h4 className="text-base font-bold text-slate-800">
+                          {red.rewardTitle}
+                        </h4>
+                        <p className="text-xs text-amber-600 font-bold">
+                          Custo: {red.costStars} estrelas
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleUpdateRedemption(red.id, 'approved')}
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-xs transition"
+                        >
+                          Aprovar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleUpdateRedemption(red.id, 'delivered')}
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shadow-xs transition"
+                        >
+                          {t('markDelivered')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleUpdateRedemption(red.id, 'rejected')}
+                          className="min-h-[44px] py-2 px-3.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-xs transition"
+                        >
+                          {t('refundStars')}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 2. CHILDREN PROFILES TAB (With Photo Upload) */}
+      {activeTab === 'children' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 font-heading">
+                Perfis das Crianças da Família
+              </h3>
+              <p className="text-xs text-slate-500">
+                Limite do {snapshot.planConfig.name}: {snapshot.children.length} de {snapshot.planConfig.maxActiveChildren} perfis ativos.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddChild(!showAddChild)}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t('addChildBtn')}</span>
+            </button>
+          </div>
+
+          {/* ADD CHILD FORM */}
+          {showAddChild && (
+            <form onSubmit={handleCreateChild} className="p-6 rounded-3xl bg-white border border-sky-200 shadow-md space-y-4 animate-in fade-in">
+              <h4 className="text-base font-bold text-slate-800 font-heading">
+                Novo Perfil Infantil
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('childNameLabel')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Tim"
+                    value={childName}
+                    onChange={(e) => setChildName(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('avatarLabel')}
+                  </label>
+                  <select
+                    value={childAvatar}
+                    onChange={(e) => setChildAvatar(e.target.value as AvatarId)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                  >
+                    <option value="fox">Raposa 🦊</option>
+                    <option value="bear">Urso 🐻</option>
+                    <option value="lion">Leão 🦁</option>
+                    <option value="rabbit">Coelho 🐰</option>
+                    <option value="panda">Panda 🐼</option>
+                    <option value="cat">Gato 🐱</option>
+                    <option value="dog">Cachorro 🐶</option>
+                    <option value="star">Estrela ⭐</option>
+                    <option value="rocket">Foguete 🚀</option>
+                    <option value="unicorn">Unicórnio 🦄</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    {t('themeColorLabel')}
+                  </label>
+                  <select
+                    value={childColor}
+                    onChange={(e) => setChildColor(e.target.value as ThemeColor)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-sky-500 outline-hidden bg-white"
+                  >
+                    <option value="amber">Âmbar</option>
+                    <option value="sky">Azul Celeste</option>
+                    <option value="emerald">Verde Esmeralda</option>
+                    <option value="rose">Rosa Suave</option>
+                    <option value="violet">Violeta</option>
+                    <option value="indigo">Índigo</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Photo Upload Section */}
+              <div className="pt-2 border-t border-slate-100">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  {t('photoLabel')}
+                </label>
+                <p className="text-[11px] text-slate-400 mb-2">
+                  {t('photoHint')}
+                </p>
+
+                <div className="flex items-center gap-4">
+                  {childPhotoUrl ? (
+                    <div className="relative">
+                      <img
+                        src={childPhotoUrl}
+                        alt="Pré-visualização"
+                        className="h-16 w-16 rounded-2xl object-cover border-2 border-sky-400 shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto()}
+                        className="absolute -top-1.5 -right-1.5 rounded-full bg-rose-500 text-white p-0.5 hover:bg-rose-600 transition"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={photoProcessing}
+                      className="min-h-[44px] py-2 px-3.5 rounded-xl border border-dashed border-slate-300 hover:border-sky-400 bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-2 transition"
+                    >
+                      <Camera className="h-4 w-4 text-slate-400" />
+                      <span>{photoProcessing ? 'Processando foto...' : 'Selecionar foto do aparelho'}</span>
+                    </button>
+                  )}
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={handlePhotoUpload}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAddChild(false)}
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading || photoProcessing}
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow-md"
+                >
+                  {t('saveChild')}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* Children List */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {snapshot.children.map((child) => (
+              <div
+                key={child.id}
+                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex items-center justify-between"
+              >
+                <div className="flex items-center gap-4">
+                  {child.photoUrl ? (
+                    <div className="relative">
+                      <img
+                        src={child.photoUrl}
+                        alt={child.name}
+                        className="h-16 w-16 rounded-2xl object-cover border-2 border-slate-200 shadow-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(child.id)}
+                        title={t('removePhoto')}
+                        className="absolute -top-1 -right-1 bg-white border border-slate-200 text-rose-500 rounded-full p-0.5 hover:bg-rose-50"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50 text-3xl shadow-inner border border-amber-100">
+                      {getAvatarEmoji(child.avatarId)}
+                    </div>
+                  )}
+
+                  <div>
+                    <h4 className="text-base font-bold text-slate-800">
+                      {child.name}
+                    </h4>
+                    <span className="text-xs text-emerald-600 font-bold">
+                      Perfil Ativo
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span className="text-xs text-slate-400">Criado em</span>
+                  <div className="text-xs font-mono font-medium text-slate-600">
+                    {new Date(child.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 3. MISSIONS TAB */}
+      {activeTab === 'missions' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 font-heading">
+                Missões e Hábitos Cadastrados
+              </h3>
+              <p className="text-xs text-slate-500">
+                Limite do {snapshot.planConfig.name}: {snapshot.missions.length} de {snapshot.planConfig.maxActiveMissions} ativas.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddMission(!showAddMission)}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nova Missão</span>
+            </button>
+          </div>
+
+          {showAddMission && (
+            <form onSubmit={handleCreateMission} className="p-6 rounded-3xl bg-white border border-amber-200 shadow-md space-y-4 animate-in fade-in">
+              <h4 className="text-base font-bold text-slate-800 font-heading">
+                Criar Nova Missão
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Título da Missão
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Arrumar os sapatos"
+                    value={missionTitle}
+                    onChange={(e) => setMissionTitle(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Categoria
+                  </label>
+                  <select
+                    value={missionCategory}
+                    onChange={(e) => setMissionCategory(e.target.value as MissionCategory)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                  >
+                    {MISSION_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Descrição ou Instruções
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Explique como a criança deve cumprir a tarefa..."
+                  value={missionDescription}
+                  onChange={(e) => setMissionDescription(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Estrelas de Recompensa
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    required
+                    value={missionStars}
+                    onChange={(e) => setMissionStars(Number(e.target.value))}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Destinado a
+                  </label>
+                  <select
+                    value={missionChildId}
+                    onChange={(e) => setMissionChildId(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden bg-white"
+                  >
+                    <option value="all">Todas as Crianças</option>
+                    {snapshot.children.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center pt-4">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={missionRequiresApproval}
+                      onChange={(e) => setMissionRequiresApproval(e.target.checked)}
+                      className="h-4 w-4 rounded-sm text-amber-500 focus:ring-amber-400"
+                    />
+                    <span>Exigir Aprovação Parental</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddMission(false)}
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md"
+                >
+                  Salvar Missão
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {snapshot.missions.map((mission) => (
+              <div
+                key={mission.id}
+                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                      {mission.category}
+                    </span>
+                    <span className="text-xs font-black text-amber-600 font-mono-numbers">
+                      +{mission.starsReward} ★
+                    </span>
+                  </div>
+                  <h4 className="text-base font-bold text-slate-800">
+                    {mission.title}
+                  </h4>
+                  {mission.description && (
+                    <p className="text-xs text-slate-500 mt-1">
+                      {mission.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    {mission.requiresApproval ? 'Requer aprovação' : 'Aprovação imediata'}
+                  </span>
+                  <span className={`font-bold ${mission.status === 'active' ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    {mission.status === 'active' ? 'Ativa' : 'Pausada'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 4. REWARDS TAB */}
+      {activeTab === 'rewards' && (
+        <div className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-lg font-bold text-slate-800 font-heading">
+                Catálogo de Recompensas
+              </h3>
+              <p className="text-xs text-slate-500">
+                Prêmios que as crianças podem desbloquear com suas estrelas.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddReward(!showAddReward)}
+              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Nova Recompensa</span>
+            </button>
+          </div>
+
+          {showAddReward && (
+            <form onSubmit={handleCreateReward} className="p-6 rounded-3xl bg-white border border-orange-200 shadow-md space-y-4 animate-in fade-in">
+              <h4 className="text-base font-bold text-slate-800 font-heading">
+                Cadastrar Recompensa
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Nome da Recompensa
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ex: Noite da Pizza"
+                    value={rewardTitle}
+                    onChange={(e) => setRewardTitle(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Custo em Estrelas
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    required
+                    value={rewardCost}
+                    onChange={(e) => setRewardCost(Number(e.target.value))}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Detalhes / Regras
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Ex: Válido para o final de semana..."
+                  value={rewardDescription}
+                  onChange={(e) => setRewardDescription(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddReward(false)}
+                  className="min-h-[44px] py-2 px-4 rounded-xl text-slate-600 font-bold text-xs hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[44px] py-2 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md"
+                >
+                  Salvar Recompensa
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {snapshot.rewards.map((reward) => (
+              <div
+                key={reward.id}
+                className="p-5 rounded-3xl bg-white border border-slate-200 shadow-xs flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xl">🎁</span>
+                    <span className="font-mono-numbers font-black text-amber-600 text-sm">
+                      {reward.costStars} estrelas
+                    </span>
+                  </div>
+                  <h4 className="text-base font-bold text-slate-800">
+                    {reward.title}
+                  </h4>
+                  {reward.description && (
+                    <p className="text-xs text-slate-500 mt-1">
+                      {reward.description}
+                    </p>
+                  )}
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                  <span>Resgates: {reward.redemptionsCount}</span>
+                  <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
+                    {reward.available ? 'Disponível' : 'Pausado'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 5. AUDIT LEDGER TAB */}
+      {activeTab === 'ledger' && (
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-lg font-bold text-slate-800 font-heading">
+              Extrato Auditável de Estrelas
+            </h3>
+            <p className="text-xs text-slate-500">
+              Registro histórico cronológico de cada estrela creditada, resgatada ou estornada.
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+            <div className="divide-y divide-slate-100">
+              {snapshot.transactions.length === 0 ? (
+                <div className="p-8 text-center text-slate-400 text-xs">
+                  Nenhuma transação registrada ainda.
+                </div>
+              ) : (
+                snapshot.transactions.map((tx) => {
+                  const child = snapshot.children.find((c) => c.id === tx.childId);
+                  const isPositive = tx.amount > 0;
+
+                  return (
+                    <div
+                      key={tx.id}
+                      className="p-4 flex items-center justify-between hover:bg-slate-50/50 transition text-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl font-bold font-mono text-sm ${
+                            isPositive
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {isPositive ? '+' : ''}{tx.amount}
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-800">
+                            {tx.description}
+                          </div>
+                          <div className="text-slate-400 text-[11px]">
+                            {child ? child.name : 'Criança'} • ID: {tx.id}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right font-mono text-slate-400 text-[11px]">
+                        {new Date(tx.createdAt).toLocaleString()}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6. PLANS & MULTI-CURRENCY TAB */}
+      {activeTab === 'plans' && (
+        <div className="space-y-6">
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h4 className="text-base font-bold text-slate-800 font-heading">
+                  Planos e Moedas Regionais Suportadas
+                </h4>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Preços claros nas moedas oficiais suportadas para famílias no Brasil e no exterior.
+                </p>
+              </div>
+
+              {/* Currency Selector */}
+              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
+                  <button
+                    key={cur}
+                    type="button"
+                    onClick={() => setSelectedCurrency(cur)}
+                    className={`py-1.5 px-3 rounded-lg text-xs font-bold transition ${
+                      selectedCurrency === cur
+                        ? 'bg-white text-slate-800 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {cur}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              {/* Free Plan Card */}
+              <div className="p-5 rounded-2xl border border-slate-200 bg-slate-50 flex flex-col justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Plano Atual
+                  </span>
+                  <h5 className="text-lg font-black text-slate-800 mt-1">
+                    {PLAN_CONFIGS.free.name}
+                  </h5>
+                  <div className="mt-2 text-2xl font-black text-slate-900 font-mono-numbers">
+                    {formatCurrencyPrice(0, selectedCurrency)}
+                  </div>
+                  <ul className="mt-4 space-y-2 text-xs text-slate-600">
+                    <li>✓ 1 perfil infantil ativo</li>
+                    <li>✓ Até 10 missões ativas simultâneas</li>
+                    <li>✓ Loja de recompensas básica</li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* Premium Plan Card */}
+              <div className="p-5 rounded-2xl border-2 border-amber-400 bg-amber-50/40 flex flex-col justify-between shadow-xs">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-200/60 px-2 py-0.5 rounded-full">
+                    Recomendado para Famílias
+                  </span>
+                  <h5 className="text-lg font-black text-slate-800 mt-1">
+                    {PLAN_CONFIGS.premium.name}
+                  </h5>
+                  <div className="mt-2 text-2xl font-black text-amber-700 font-mono-numbers">
+                    {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].monthly, selectedCurrency)}
+                    <span className="text-xs font-medium text-slate-500"> / mês</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-700 font-bold mt-0.5">
+                    ou {formatCurrencyPrice(PLAN_CONFIGS.premium.prices[selectedCurrency].yearly, selectedCurrency)} / ano (33% OFF)
+                  </p>
+                  <ul className="mt-4 space-y-2 text-xs text-slate-700">
+                    <li>✓ Até 10 perfis de crianças ativos</li>
+                    <li>✓ Até 100 missões ativas simultâneas</li>
+                    <li>✓ Extrato auditável e relatórios familiares</li>
+                    <li>✓ Suporte prioritário</li>
+                  </ul>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-amber-200">
+                  <button
+                    type="button"
+                    onClick={onOpenUpgrade}
+                    className="w-full min-h-[44px] py-2 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold text-xs shadow-md hover:from-amber-600 hover:to-orange-600 transition"
+                  >
+                    {snapshot.planConfig.tier === 'premium' ? 'Plano Ativo' : 'Assinar Família Premium'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. SETTINGS & PRIVACY TAB */}
+      {activeTab === 'settings' && (
+        <div className="space-y-6">
+          <form onSubmit={handleUpdateSettings} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            <h4 className="text-base font-bold text-slate-800 font-heading">
+              Dados da Família & Segurança Parental
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Nome da Família
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newFamilyName}
+                  onChange={(e) => setNewFamilyName(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Responsável Legal
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newGuardianName}
+                  onChange={(e) => setNewGuardianName(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                Alterar PIN Parental (4 dígitos)
+              </h5>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">
+                    PIN Atual
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={4}
+                    placeholder="PIN atual"
+                    value={currentPin}
+                    onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-500 mb-1">
+                    Novo PIN (4 dígitos)
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={4}
+                    placeholder="Novo PIN"
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))}
+                    className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-mono tracking-widest focus:border-amber-500 outline-hidden"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="min-h-[44px] py-2 px-5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-md transition"
+              >
+                Salvar Configurações
+              </button>
+            </div>
+          </form>
+
+          {/* LGPD Portability & Data Export */}
+          <div className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            <div>
+              <h4 className="text-base font-bold text-slate-800 font-heading flex items-center gap-2">
+                <Shield className="h-5 w-5 text-emerald-600" />
+                Privacidade & Portabilidade de Dados (LGPD Art. 18)
+              </h4>
+              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                Você tem direito à portabilidade de todos os dados registrados da sua família e de suas crianças, sem custos e em formato aberto (.JSON).
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={handleExportData}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
+              >
+                <Download className="h-4 w-4" />
+                <span>Exportar Dados da Família (JSON)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
