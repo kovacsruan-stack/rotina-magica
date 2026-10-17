@@ -46,9 +46,15 @@ npm test
 # Verificação estática de tipos TypeScript
 npm run lint
 
-# Execução em desenvolvimento (Porta 3000)
+# Execução em desenvolvimento (Porta 3001 — sem conflito com Kovian na 3000)
 npm run dev
+
+# Abrir no navegador:
+# http://localhost:3001
 
 # Compilação e empacotamento para produção
 npm run build
+
+# Execução do servidor em produção (Porta 3001)
+npm start
 ```

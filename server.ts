@@ -1794,7 +1794,7 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
       currency: validCurrency,
       price: officialPrice
     },
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3000'}/?checkout=ready&cycle=${billingCycle}&currency=${validCurrency}`
+    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3001'}/?checkout=ready&cycle=${billingCycle}&currency=${validCurrency}`
   });
 });
 
@@ -1824,7 +1824,7 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
 // ============================================================================
 
 export async function startServer() {
-  const PORT = Number(process.env.PORT) || 3000;
+  const PORT = Number(process.env.PORT) || 3001;
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
@@ -1841,7 +1841,7 @@ export async function startServer() {
   }
 
   return app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Rotina Mágica rodando em http://0.0.0.0:${PORT}`);
+    console.log(`Rotina Mágica rodando em http://localhost:${PORT} (ou http://0.0.0.0:${PORT})`);
   });
 }
 
