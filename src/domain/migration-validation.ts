@@ -114,6 +114,72 @@ export function validateSnapshotIntegrity(snapshot: PersistedSnapshot): void {
     inviteHashes.add(record.tokenHash);
   }
 
+  // Validate tenant ownership when referenced records still exist. Missing child references
+  // remain tolerated for legacy history, but a known cross-family reference is never valid.
+  const childFamilyById = new Map<string, string>();
+  for (const child of snapshot.children as Array<Record<string, unknown>>) {
+    if (typeof child?.id === 'string' && typeof child.familyId === 'string') {
+      childFamilyById.set(child.id, child.familyId);
+    }
+  }
+  const missionFamilyById = new Map<string, string>();
+  for (const mission of snapshot.missions as Array<Record<string, unknown>>) {
+    if (typeof mission?.id === 'string' && typeof mission.familyId === 'string') {
+      missionFamilyById.set(mission.id, mission.familyId);
+    }
+  }
+  const rewardFamilyById = new Map<string, string>();
+  for (const reward of snapshot.rewards as Array<Record<string, unknown>>) {
+    if (typeof reward?.id === 'string' && typeof reward.familyId === 'string') {
+      rewardFamilyById.set(reward.id, reward.familyId);
+    }
+  }
+
+  const assertKnownChildMatchesFamily = (
+    record: Record<string, unknown>,
+    collection: string,
+    index: number,
+    childKey = 'childId'
+  ) => {
+    if (typeof record[childKey] !== 'string') return;
+    const referencedFamily = childFamilyById.get(record[childKey] as string);
+    if (referencedFamily && referencedFamily !== record.familyId) {
+      throw new Error(`Registro em ${collection} na posição ${index} referencia uma criança de outra família.`);
+    }
+  };
+
+  for (const [index, transaction] of snapshot.transactions.entries()) {
+    assertKnownChildMatchesFamily(transaction as Record<string, unknown>, 'transactions', index);
+  }
+  for (const [index, mission] of snapshot.missions.entries()) {
+    const record = mission as Record<string, unknown>;
+    if (record.childId !== 'all') assertKnownChildMatchesFamily(record, 'missions', index);
+  }
+  for (const [index, completion] of snapshot.completions.entries()) {
+    const record = completion as Record<string, unknown>;
+    assertKnownChildMatchesFamily(record, 'completions', index);
+    if (typeof record.missionId === 'string') {
+      const referencedFamily = missionFamilyById.get(record.missionId);
+      if (referencedFamily && referencedFamily !== record.familyId) {
+        throw new Error(`Conclusão na posição ${index} referencia uma missão de outra família.`);
+      }
+    }
+  }
+  for (const [index, reward] of snapshot.rewards.entries()) {
+    const record = reward as Record<string, unknown>;
+    if (record.authorizedChildId !== 'all') assertKnownChildMatchesFamily(record, 'rewards', index, 'authorizedChildId');
+  }
+  for (const [index, redemption] of snapshot.redemptions.entries()) {
+    const record = redemption as Record<string, unknown>;
+    assertKnownChildMatchesFamily(record, 'redemptions', index);
+    if (typeof record.rewardId === 'string') {
+      const referencedFamily = rewardFamilyById.get(record.rewardId);
+      if (referencedFamily && referencedFamily !== record.familyId) {
+        throw new Error(`Resgate na posição ${index} referencia uma recompensa de outra família.`);
+      }
+    }
+  }
+
   for (const [index, reward] of snapshot.rewards.entries()) {
     const record = reward as Record<string, unknown>;
     if (
