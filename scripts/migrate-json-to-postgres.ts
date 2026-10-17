@@ -2,22 +2,7 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Pool } from 'pg';
-
-interface PersistedSnapshot {
-  families: unknown[];
-  sessions: unknown[];
-  passwordResetTokens: unknown[];
-  children: unknown[];
-  missions: unknown[];
-  completions: unknown[];
-  transactions: unknown[];
-  rewards: unknown[];
-  redemptions: unknown[];
-  familyMembers: unknown[];
-  familyInviteTokens: unknown[];
-  processedStripeEventIds: string[];
-  [key: string]: unknown;
-}
+import { validateSnapshotIntegrity, type PersistedSnapshot } from '../src/domain/migration-validation.ts';
 
 function readJsonSnapshot(filePath: string): PersistedSnapshot {
   const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -43,6 +28,12 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     }
   }
 
+  for (const key of ['familyMembers', 'familyInviteTokens', 'processedStripeEventIds']) {
+    if (data[key] !== undefined && !Array.isArray(data[key])) {
+      throw new Error(`A coleção opcional "${key}" existe, mas não está em formato de lista. O arquivo foi preservado sem alterações.`);
+    }
+  }
+
   return {
     ...data,
     families: data.families as unknown[],
@@ -54,11 +45,12 @@ function readJsonSnapshot(filePath: string): PersistedSnapshot {
     transactions: data.transactions as unknown[],
     rewards: data.rewards as unknown[],
     redemptions: data.redemptions as unknown[],
-    familyMembers: Array.isArray(data.familyMembers) ? data.familyMembers : [],
-    familyInviteTokens: Array.isArray(data.familyInviteTokens) ? data.familyInviteTokens : [],
-    processedStripeEventIds: Array.isArray(data.processedStripeEventIds)
-      ? data.processedStripeEventIds.filter((id): id is string => typeof id === 'string')
-      : []
+    familyMembers: data.familyMembers === undefined ? [] : data.familyMembers as unknown[],
+    familyInviteTokens: data.familyInviteTokens === undefined ? [] : data.familyInviteTokens as unknown[],
+    // Preserve malformed entries so validateSnapshotIntegrity rejects them instead of silently dropping ledger history.
+    processedStripeEventIds: data.processedStripeEventIds === undefined
+      ? []
+      : data.processedStripeEventIds as string[]
   };
 }
 
@@ -74,7 +66,8 @@ function countBusinessRecords(data: Record<string, unknown>): number {
     'rewards',
     'redemptions',
     'familyMembers',
-    'familyInviteTokens'
+    'familyInviteTokens',
+    'processedStripeEventIds'
   ].reduce((total, key) => total + (Array.isArray(data[key]) ? (data[key] as unknown[]).length : 0), 0);
 }
 
@@ -90,6 +83,7 @@ async function main(): Promise<void> {
   }
 
   const snapshot = readJsonSnapshot(sourcePath);
+  validateSnapshotIntegrity(snapshot);
   const dryRun = process.argv.includes('--dry-run');
   const familyCount = snapshot.families.length;
   const childCount = snapshot.children.length;

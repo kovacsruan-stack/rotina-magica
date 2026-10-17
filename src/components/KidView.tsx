@@ -24,7 +24,7 @@ import {
   isMissionScheduledForToday,
   isMissionUnlockedAt
 } from '../domain/rules.ts';
-import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
+import { getLocalizedMission, getLocalizedReward, getLocalizedCategory, getRewardIcon } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
 import { speechManager } from '../utils/speech.ts';
@@ -643,6 +643,9 @@ export const KidView: React.FC<KidViewProps> = ({
               .filter((r) => r.available)
               .map((reward) => {
                 const canAfford = starBalance >= reward.costStars;
+                const isLimitReached = typeof reward.redemptionLimit === 'number' &&
+                  reward.redemptionLimit > 0 &&
+                  reward.redemptionsCount >= reward.redemptionLimit;
                 const isRedeeming = redeemingRewardId === reward.id;
                 const isSpeakingReward = playingAudioId === `reward-${reward.id}`;
                 const localizedReward = getLocalizedReward(reward, lang);
@@ -651,15 +654,17 @@ export const KidView: React.FC<KidViewProps> = ({
                   <div
                     key={reward.id}
                     className={`flex flex-col justify-between rounded-3xl border p-5 transition ${
-                      isSpeakingReward
-                        ? 'border-orange-400 bg-orange-50/40 shadow-md ring-2 ring-orange-300'
-                        : 'border-slate-200 bg-white shadow-xs hover:shadow-md'
+                      isLimitReached
+                        ? 'border-slate-200 bg-slate-50 opacity-75'
+                        : isSpeakingReward
+                          ? 'border-orange-400 bg-orange-50/40 shadow-md ring-2 ring-orange-300'
+                          : 'border-slate-200 bg-white shadow-xs hover:shadow-md'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 text-2xl shadow-inner">
-                          🎁
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 text-2xl shadow-inner" aria-hidden="true">
+                          {getRewardIcon(reward.icon)}
                         </div>
                         <div className="flex items-center gap-2">
                           {/* Audio button for reward */}
@@ -707,10 +712,10 @@ export const KidView: React.FC<KidViewProps> = ({
                     <div className="mt-5 pt-3 border-t border-slate-100">
                       <button
                         type="button"
-                        disabled={!canAfford || isRedeeming}
+                        disabled={!canAfford || isLimitReached || isRedeeming}
                         onClick={() => handleRedeem(reward)}
                         className={`w-full min-h-[44px] py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition active:scale-95 shadow-xs ${
-                          canAfford
+                          canAfford && !isLimitReached
                             ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white hover:from-orange-600 hover:to-amber-600'
                             : 'bg-slate-100 text-slate-400 cursor-not-allowed'
                         }`}
@@ -719,9 +724,11 @@ export const KidView: React.FC<KidViewProps> = ({
                         <span>
                           {isRedeeming
                             ? '...'
-                            : canAfford
-                            ? t('redeemReward')
-                            : `${t('missingStars')} ${reward.costStars - starBalance} ${t('stars')}`}
+                            : isLimitReached
+                              ? t('rewardSoldOut')
+                              : canAfford
+                                ? t('redeemReward')
+                                : `${t('missingStars')} ${reward.costStars - starBalance} ${t('stars')}`}
                         </span>
                       </button>
                     </div>

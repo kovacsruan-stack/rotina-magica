@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { languageForCountry } from '../domain/region.ts';
 
 export type Language = 'pt-BR' | 'en-US';
 
@@ -81,6 +82,7 @@ export const translations = {
     listenReward: 'Ouvir recompensa',
     stopListeningReward: 'Parar áudio',
     emptyRewards: 'Nenhuma recompensa ativa no momento na loja mágica.',
+    rewardSoldOut: 'Esgotado',
 
     // Categories
     catAll: 'Todas',
@@ -260,6 +262,7 @@ export const translations = {
     listenReward: 'Listen to reward',
     stopListeningReward: 'Stop audio',
     emptyRewards: 'No active rewards in the magic store right now.',
+    rewardSoldOut: 'Sold out',
 
     // Categories
     catAll: 'All',
@@ -369,21 +372,54 @@ const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
 
 export function getStoredLanguage(): Language {
   if (typeof window === 'undefined') return 'pt-BR';
-  const saved = localStorage.getItem(LANG_KEY);
-  if (saved === 'en-US' || saved === 'pt-BR') return saved;
+  try {
+    const saved = window.localStorage.getItem(LANG_KEY);
+    if (saved === 'en-US' || saved === 'pt-BR') return saved;
+  } catch {
+    // Browser language remains a safe fallback when storage is disabled.
+  }
   const browserLang = navigator.language || '';
   if (browserLang.startsWith('en')) return 'en-US';
   return 'pt-BR';
 }
 
 export function setStoredLanguage(lang: Language): void {
-  localStorage.setItem(LANG_KEY, lang);
+  try {
+    window.localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // Keep the language change in React state even when it cannot be persisted.
+  }
 }
 
 export function useI18n() {
   const [lang, setLang] = useState<Language>(getStoredLanguage);
 
   useEffect(() => {
+    let cancelled = false;
+
+    // Respect an explicit user choice. Otherwise, use trusted edge country metadata when
+    // configured, and retain browser-language detection as the fallback.
+    const hasExplicitLanguage = () => {
+      try {
+        const saved = window.localStorage.getItem(LANG_KEY);
+        return saved === 'en-US' || saved === 'pt-BR';
+      } catch {
+        return false;
+      }
+    };
+    if (!hasExplicitLanguage()) {
+      fetch('/api/geo-currency', { headers: { Accept: 'application/json' } })
+        .then((response) => response.ok ? response.json() as Promise<{ country?: string | null }> : null)
+        .then((result) => {
+          if (cancelled || hasExplicitLanguage() || !result?.country) return;
+          const regionalLanguage = languageForCountry(result.country);
+          if (regionalLanguage) setLang(regionalLanguage);
+        })
+        .catch(() => {
+          // Regional detection is optional; keep the browser-language fallback.
+        });
+    }
+
     const handleSync = (e: Event) => {
       const customEvent = e as CustomEvent<Language>;
       if (customEvent && customEvent.detail) {
@@ -396,6 +432,7 @@ export function useI18n() {
     window.addEventListener(LANG_CHANGE_EVENT, handleSync);
     window.addEventListener('storage', handleSync);
     return () => {
+      cancelled = true;
       window.removeEventListener(LANG_CHANGE_EVENT, handleSync);
       window.removeEventListener('storage', handleSync);
     };

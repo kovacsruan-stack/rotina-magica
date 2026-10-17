@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Pool, type PoolClient } from 'pg';
 import type { DatabaseSchema } from '../src/domain/types.ts';
+import { shouldApplySnapshotVersion } from '../src/domain/persistence.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
@@ -67,6 +68,8 @@ class ApplicationStore {
   private queue: Promise<unknown> = Promise.resolve();
   private pool: Pool | null = null;
   private initialized = false;
+  // Prevent an older overlapping refresh from replacing a newer committed in-memory snapshot.
+  private postgresVersion = 0;
 
   constructor() {
     // A production PostgreSQL deployment must import existing JSON data explicitly through the migration utility.
@@ -146,13 +149,24 @@ class ApplicationStore {
 
   async refresh(): Promise<void> {
     if (!this.pool) return;
-    const result = await this.pool.query<{ data: unknown }>(
-      'SELECT data FROM rotina_magica_state WHERE id = 1'
+    const result = await this.pool.query<{ version: string; data: unknown }>(
+      'SELECT version, data FROM rotina_magica_state WHERE id = 1'
     );
     if (result.rowCount !== 1) {
       throw new Error('O registro de estado principal não existe no PostgreSQL.');
     }
-    this.memoryDb = normalizeDatabase(result.rows[0].data);
+
+    const incomingVersion = Number(result.rows[0].version);
+    if (!Number.isSafeInteger(incomingVersion) || incomingVersion < 1) {
+      throw new Error('A versão do estado principal no PostgreSQL é inválida.');
+    }
+
+    // Concurrent HTTP requests can refresh simultaneously. Never let a slow response
+    // overwrite a newer transaction committed by another request in this process.
+    if (shouldApplySnapshotVersion(this.postgresVersion, incomingVersion)) {
+      this.memoryDb = normalizeDatabase(result.rows[0].data);
+      this.postgresVersion = incomingVersion;
+    }
   }
 
   read<T>(fn: (db: DatabaseSchema) => T): T {
@@ -196,7 +210,13 @@ class ApplicationStore {
         [JSON.stringify(draft)]
       );
       await client.query('COMMIT');
-      this.memoryDb = draft;
+      const committedVersion = Number(selected.rows[0].version) + 1;
+      // A refresh may have observed a newer commit from another instance while this
+      // transaction was awaiting COMMIT. Do not roll the local snapshot backward.
+      if (shouldApplySnapshotVersion(this.postgresVersion, committedVersion)) {
+        this.memoryDb = draft;
+        this.postgresVersion = committedVersion;
+      }
       return result;
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);

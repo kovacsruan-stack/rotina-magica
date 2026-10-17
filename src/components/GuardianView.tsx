@@ -37,6 +37,7 @@ import type {
 import { MISSION_CATEGORIES, PLAN_CONFIGS } from '../domain/types.ts';
 import { MISSION_TEMPLATES, REWARD_TEMPLATES, ROUTINE_PACKS } from '../domain/templates.ts';
 import { api } from '../api.ts';
+import { getRewardIcon } from '../domain/localization.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n } from '../i18n/index.ts';
 import {
@@ -125,6 +126,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [rewardTitle, setRewardTitle] = useState('');
   const [rewardDescription, setRewardDescription] = useState('');
   const [rewardCost, setRewardCost] = useState(30);
+  const [rewardRedemptionLimit, setRewardRedemptionLimit] = useState('');
   const [rewardIcon, setRewardIcon] = useState('🎁');
   const [selectedRewardTemplate, setSelectedRewardTemplate] = useState('');
 
@@ -153,6 +155,9 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [newGuardianName, setNewGuardianName] = useState(snapshot.family.guardianName);
   const [currentPin, setCurrentPin] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   // Currency preference for billing preview
   const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrency>('BRL');
@@ -540,12 +545,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         title: rewardTitle,
         description: rewardDescription,
         costStars: rewardCost,
-        icon: rewardIcon
+        icon: rewardIcon,
+        redemptionLimit: rewardRedemptionLimit.trim() ? Number(rewardRedemptionLimit) : undefined
       });
       onRefresh(res.snapshot);
       setShowAddReward(false);
       setRewardTitle('');
       setRewardDescription('');
+      setRewardRedemptionLimit('');
       setRewardIcon('🎁');
       setSelectedRewardTemplate('');
       setSuccess('Recompensa cadastrada!');
@@ -587,11 +594,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
   const applyRewardTemplate = (templateId: string) => {
     setSelectedRewardTemplate(templateId);
+    setRewardRedemptionLimit('');
     const template = REWARD_TEMPLATES.find((item) => item.id === templateId);
     if (!templateId || !template) {
       setRewardTitle('');
       setRewardDescription('');
       setRewardCost(30);
+      setRewardRedemptionLimit('');
       setRewardIcon('🎁');
       return;
     }
@@ -605,6 +614,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
 
   const handleUpdateSettings = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!snapshot.permissions.canEditFamilySettings) {
+      setError(lang === 'en-US'
+        ? 'Only the family owner can change family settings.'
+        : 'Somente o titular da família pode alterar essas configurações.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -634,8 +649,40 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       a.href = url;
       a.download = `rotina-magica-export-${snapshot.family.id}.json`;
       a.click();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1_000);
     } catch (err) {
       setError('Falha ao exportar arquivo.');
+    }
+  };
+
+  const handleDeleteAccount = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!snapshot.permissions.canEditFamilySettings) {
+      setError(lang === 'en-US'
+        ? 'Only the family owner can delete the account.'
+        : 'Somente o titular da família pode excluir a conta.');
+      return;
+    }
+    if (deleteAccountConfirmation.trim() !== snapshot.family.familyName) {
+      setError(lang === 'en-US'
+        ? 'Enter the exact family name to confirm deletion.'
+        : 'Digite o nome exato da família para confirmar a exclusão.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    setError(null);
+    try {
+      await api.deleteAccount(deleteAccountPassword, deleteAccountConfirmation);
+      // The API clears the stored token only after the server confirms deletion.
+      window.location.assign('/');
+    } catch (err) {
+      setError(err instanceof Error
+        ? err.message
+        : (lang === 'en-US' ? 'The account could not be deleted safely.' : 'Não foi possível excluir a conta com segurança.'));
+    } finally {
+      setDeletingAccount(false);
+      setDeleteAccountPassword('');
     }
   };
 
@@ -1632,6 +1679,30 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
 
               <div>
+                <label htmlFor="reward-redemption-limit" className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  {lang === 'en-US' ? 'Redemption limit (optional)' : 'Limite de Resgates (opcional)'}
+                </label>
+                <input
+                  id="reward-redemption-limit"
+                  type="number"
+                  min={1}
+                  max={1000}
+                  step={1}
+                  inputMode="numeric"
+                  aria-describedby="reward-redemption-limit-help"
+                  placeholder={lang === 'en-US' ? 'No limit' : 'Sem limite'}
+                  value={rewardRedemptionLimit}
+                  onChange={(e) => setRewardRedemptionLimit(e.target.value)}
+                  className="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-orange-500 outline-hidden"
+                />
+                <p id="reward-redemption-limit-help" className="mt-1 text-[11px] text-slate-400">
+                  {lang === 'en-US'
+                    ? 'Leave blank for unlimited redemptions. Maximum 1000 per reward.'
+                    : 'Deixe em branco para permitir resgates sem limite. Máximo de 1000 por recompensa.'}
+                </p>
+              </div>
+
+              <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                   Detalhes / Regras
                 </label>
@@ -1671,7 +1742,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xl">🎁</span>
+                    <span className="text-xl" aria-hidden="true">{getRewardIcon(reward.icon)}</span>
                     <span className="font-mono-numbers font-black text-amber-600 text-sm">
                       {reward.costStars} estrelas
                     </span>
@@ -1687,9 +1758,22 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span>Resgates: {reward.redemptionsCount}</span>
+                  <span>
+                    Resgates: {reward.redemptionsCount}
+                    {typeof reward.redemptionLimit === 'number' ? ` / ${reward.redemptionLimit}` : ''}
+                  </span>
                   <span className={reward.available ? 'text-emerald-600 font-bold' : 'text-slate-400'}>
-                    {reward.available ? 'Disponível' : 'Pausado'}
+                    {lang === 'en-US'
+                      ? (reward.available && (reward.redemptionLimit === undefined || reward.redemptionsCount < reward.redemptionLimit)
+                        ? 'Available'
+                        : reward.available
+                          ? 'Limit reached'
+                          : 'Paused')
+                      : (reward.available && (reward.redemptionLimit === undefined || reward.redemptionsCount < reward.redemptionLimit)
+                        ? 'Disponível'
+                        : reward.available
+                          ? 'Limite atingido'
+                          : 'Pausado')}
                   </span>
                 </div>
               </div>
@@ -2201,6 +2285,14 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
       {activeTab === 'settings' && (
         <div className="space-y-6">
           <form onSubmit={handleUpdateSettings} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-4">
+            {!snapshot.permissions.canEditFamilySettings && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                {lang === 'en-US'
+                  ? 'Family identity and parental PIN can only be changed by the family owner.'
+                  : 'Os dados da família e o PIN parental só podem ser alterados pelo titular da família.'}
+              </p>
+            )}
+            <fieldset disabled={!snapshot.permissions.canEditFamilySettings} className="space-y-4 disabled:opacity-60">
             <h4 className="text-base font-bold text-slate-800 font-heading">
               Dados da Família & Segurança Parental
             </h4>
@@ -2276,6 +2368,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Salvar Configurações
               </button>
             </div>
+            </fieldset>
           </form>
 
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
@@ -2352,7 +2445,13 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             </div>
 
-            {snapshot.family.planTier === 'premium' ? (
+            {!snapshot.permissions.canEditFamilySettings ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
+                {lang === 'en-US'
+                  ? 'Only the family owner can invite or revoke additional guardians.'
+                  : 'Somente o titular da família pode convidar ou remover outros responsáveis.'}
+              </p>
+            ) : snapshot.family.planTier === 'premium' ? (
               <>
                 <div className="space-y-3">
                   <div>
@@ -2475,21 +2574,90 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 Privacidade & Portabilidade de Dados (LGPD Art. 18)
               </h4>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                Você tem direito à portabilidade de todos os dados registrados da sua família e de suas crianças, sem custos e em formato aberto (.JSON).
+                {snapshot.permissions.canEditFamilySettings
+                  ? 'Você pode exportar os dados registrados da família em formato aberto (.JSON).'
+                  : lang === 'en-US'
+                    ? 'The complete family data export is available only to the family owner.'
+                    : 'A exportação completa dos dados da família está disponível somente para o titular.'}
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={handleExportData}
-                className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
-              >
-                <Download className="h-4 w-4" />
-                <span>Exportar Dados da Família (JSON)</span>
-              </button>
-            </div>
+            {snapshot.permissions.canEditFamilySettings && (
+              <div className="flex flex-col sm:flex-row gap-3">
+                <button
+                  type="button"
+                  onClick={handleExportData}
+                  className="min-h-[44px] py-2.5 px-4 rounded-xl border border-slate-300 hover:bg-slate-50 font-bold text-xs text-slate-700 flex items-center justify-center gap-2 transition"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{lang === 'en-US' ? 'Export Family Data (JSON)' : 'Exportar Dados da Família (JSON)'}</span>
+                </button>
+              </div>
+            )}
           </div>
+
+          {snapshot.permissions.canEditFamilySettings && (
+            <section className="rounded-3xl border border-rose-200 bg-rose-50/50 p-6 shadow-xs space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                  <AlertTriangle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-base font-bold text-rose-900">
+                    {lang === 'en-US' ? 'Permanently delete family account' : 'Excluir permanentemente a conta familiar'}
+                  </h4>
+                  <p className="mt-1 text-xs leading-relaxed text-rose-800">
+                    {lang === 'en-US'
+                      ? 'This permanently removes family profiles, routines, star history, rewards and invited guardian access. An active Stripe subscription must be cancelled first. If cancellation cannot be confirmed, your data will be preserved.'
+                      : 'Esta ação apaga permanentemente perfis, rotinas, extrato de estrelas, recompensas e acessos de responsáveis convidados. Uma assinatura Stripe ativa precisa ser cancelada primeiro. Se o cancelamento não for confirmado, seus dados serão preservados.'}
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleDeleteAccount} className="space-y-3">
+                <div>
+                  <label htmlFor="delete-account-password" className="mb-1 block text-xs font-bold text-rose-900">
+                    {lang === 'en-US' ? 'Current account password' : 'Senha atual da conta'}
+                  </label>
+                  <input
+                    id="delete-account-password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={deleteAccountPassword}
+                    onChange={(event) => setDeleteAccountPassword(event.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm outline-hidden focus:border-rose-500"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="delete-account-confirmation" className="mb-1 block text-xs font-bold text-rose-900">
+                    {lang === 'en-US'
+                      ? `Type the exact family name: ${snapshot.family.familyName}`
+                      : `Digite exatamente o nome da família: ${snapshot.family.familyName}`}
+                  </label>
+                  <input
+                    id="delete-account-confirmation"
+                    type="text"
+                    autoComplete="off"
+                    required
+                    value={deleteAccountConfirmation}
+                    onChange={(event) => setDeleteAccountConfirmation(event.target.value)}
+                    className="w-full min-h-[44px] rounded-xl border border-rose-200 bg-white px-3.5 py-2 text-sm outline-hidden focus:border-rose-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={deletingAccount || loading || !deleteAccountPassword || deleteAccountConfirmation.trim() !== snapshot.family.familyName}
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-rose-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-rose-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {deletingAccount
+                    ? (lang === 'en-US' ? 'Deleting account…' : 'Excluindo conta…')
+                    : (lang === 'en-US' ? 'Delete account permanently' : 'Excluir conta permanentemente')}
+                </button>
+              </form>
+            </section>
+          )}
         </div>
       )}
     </div>

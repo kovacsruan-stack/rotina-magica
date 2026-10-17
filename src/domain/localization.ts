@@ -1,4 +1,4 @@
-import { Mission, MissionCategory, Reward } from './types.ts';
+import type { Mission, MissionCategory, Reward } from './types.ts';
 
 // Dicionário de tradução bidirecional para missões e hábitos padrão
 interface RoutineTranslation {
@@ -334,4 +334,30 @@ export function getLocalizedCategory(
     case 'Personalizadas': return 'Custom';
     default: return category;
   }
+}
+
+
+const LEGACY_REWARD_ICON_MAP: Record<string, string> = {
+  gift: '🎁',
+  star: '⭐',
+  sparkles: '✨',
+  heart: '❤️',
+  trophy: '🏆',
+  book: '📚',
+  gamepad: '🎮',
+  movie: '🎬',
+  tree: '🌳',
+  strawberry: '🍓',
+  kite: '🪁',
+  paw: '🐾'
+};
+
+/** Show saved reward emoji while preserving compatibility with legacy icon names. */
+export function getRewardIcon(icon?: string): string {
+  const normalized = typeof icon === 'string' ? icon.trim() : '';
+  if (!normalized) return '🎁';
+  if (/^[a-z][a-z0-9-]*$/i.test(normalized)) {
+    return LEGACY_REWARD_ICON_MAP[normalized.toLowerCase()] || '🎁';
+  }
+  return normalized.length <= 16 ? normalized : '🎁';
 }

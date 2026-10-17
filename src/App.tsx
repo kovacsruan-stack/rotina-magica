@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { api, getStoredToken } from './api.ts';
+import { api, clearStoredToken, getStoredToken } from './api.ts';
 import type { ChildProfile, FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
+import { isValidPasswordResetToken } from './domain/password-reset.ts';
 import { LandingPage } from './components/LandingPage.tsx';
 import { Navbar } from './components/Navbar.tsx';
 import { KidView } from './components/KidView.tsx';
@@ -21,7 +22,8 @@ export const App: React.FC = () => {
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [authModalMode, setAuthModalMode] = useState<'login' | 'register'>('register');
+  const [authModalMode, setAuthModalMode] = useState<'login' | 'register' | 'forgot'>('register');
+  const [initialResetToken, setInitialResetToken] = useState<string | null>(null);
   const [billingNotice, setBillingNotice] = useState<{
     kind: 'success' | 'info' | 'error';
     message: string;
@@ -35,6 +37,24 @@ export const App: React.FC = () => {
   useEffect(() => {
     const init = async () => {
       const currentUrl = new URL(window.location.href);
+      const hashResetParams = new URLSearchParams(currentUrl.hash.replace(/^#/, ''));
+      const hasResetTokenParam = currentUrl.searchParams.has('resetToken') || hashResetParams.has('resetToken');
+      const resetTokenParam = currentUrl.searchParams.get('resetToken') || hashResetParams.get('resetToken');
+      if (hasResetTokenParam) {
+        // Remove the one-time secret from both query and fragment before rendering the recovery form.
+        currentUrl.searchParams.delete('resetToken');
+        if (hashResetParams.has('resetToken')) {
+          hashResetParams.delete('resetToken');
+          currentUrl.hash = hashResetParams.toString() ? `#${hashResetParams.toString()}` : '';
+        }
+        if (isValidPasswordResetToken(resetTokenParam)) {
+          clearStoredToken();
+          setInitialResetToken(resetTokenParam);
+          setAuthModalMode('forgot');
+          setIsAuthModalOpen(true);
+        }
+      }
+
       const checkoutResult = currentUrl.searchParams.get('checkout');
       const checkoutSessionId = currentUrl.searchParams.get('session_id');
 
@@ -42,6 +62,8 @@ export const App: React.FC = () => {
       if (checkoutResult) {
         currentUrl.searchParams.delete('checkout');
         currentUrl.searchParams.delete('session_id');
+      }
+      if (checkoutResult || hasResetTokenParam) {
         window.history.replaceState(
           {},
           document.title,
@@ -130,6 +152,7 @@ export const App: React.FC = () => {
   const handleAuthSuccess = async (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
+    setInitialResetToken(null);
     setMode('kid');
     if (newSnapshot.children.length > 0) {
       setActiveChildId(newSnapshot.children[0].id);
@@ -263,7 +286,15 @@ export const App: React.FC = () => {
         <AuthModal
           isOpen={isAuthModalOpen}
           initialMode={authModalMode}
-          onClose={() => setIsAuthModalOpen(false)}
+          initialResetToken={initialResetToken}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setInitialResetToken(null);
+          }}
+          onResetComplete={() => {
+            setInitialResetToken(null);
+            setAuthModalMode('login');
+          }}
           onSuccess={handleAuthSuccess}
         />
       </>

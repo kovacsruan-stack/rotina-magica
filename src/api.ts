@@ -12,17 +12,55 @@ import type {
 } from './domain/types.ts';
 
 const TOKEN_KEY = 'rotina_magica_token';
+let volatileToken: string | null = null;
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    const storedToken = window.localStorage.getItem(TOKEN_KEY);
+    if (storedToken) {
+      volatileToken = storedToken;
+      return storedToken;
+    }
+    return volatileToken;
+  } catch {
+    // Keep the active tab usable if storage becomes unavailable after authentication.
+    return volatileToken;
+  }
 }
 
 export function setStoredToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  volatileToken = token;
+  try {
+    window.localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    throw new Error(
+      'Não foi possível salvar sua sessão neste navegador. Habilite o armazenamento local e tente entrar novamente.'
+    );
+  }
 }
 
 export function clearStoredToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  volatileToken = null;
+  try {
+    window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Logout must still clear in-memory app state even if browser storage is unavailable.
+  }
+}
+
+async function persistAuthToken(token: string): Promise<void> {
+  try {
+    setStoredToken(token);
+  } catch (error) {
+    // If storage is blocked, revoke the newly-created server session instead of leaving
+    // an unreachable live session behind. This is best-effort; preserve the storage error.
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` }
+    }).catch(() => undefined);
+    clearStoredToken();
+    throw error;
+  }
 }
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -36,10 +74,18 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(endpoint, {
-    ...options,
-    headers
-  });
+  let res: Response;
+  try {
+    res = await fetch(endpoint, {
+      ...options,
+      headers
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('A solicitação foi cancelada. Tente novamente.');
+    }
+    throw new Error('Não foi possível conectar ao Rotina Mágica. Verifique sua conexão e tente novamente.');
+  }
 
   const data = await res.json().catch(() => ({}));
 
@@ -57,7 +103,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email, password })
     });
-    setStoredToken(data.token);
+    await persistAuthToken(data.token);
     return data;
   },
 
@@ -75,7 +121,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(params)
     });
-    setStoredToken(data.token);
+    await persistAuthToken(data.token);
     return data;
   },
 
@@ -138,8 +184,11 @@ export const api = {
     return res.blob();
   },
 
-  async deleteAccount(): Promise<void> {
-    await request('/api/family/account', { method: 'DELETE' });
+  async deleteAccount(password: string, confirmation: string): Promise<void> {
+    await request('/api/family/account', {
+      method: 'DELETE',
+      body: JSON.stringify({ password, confirmation })
+    });
     clearStoredToken();
   },
 

@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateChildStarBalance,
+  isValidBirthDate,
+  isValidTimeZone,
+  isValidDaysOfWeek,
   canActivateChildProfile,
   canActivateMission,
   hasDuplicateCompletionForDate,
@@ -10,6 +13,7 @@ import {
   isMissionScheduledForToday,
   getMissionDateKey,
   validateRewardRedemptionRequest,
+  validateRewardRedemptionLimit,
   evaluateRedemptionTransition,
   validateProfilePhoto,
   buildMissionSpeechText,
@@ -31,6 +35,33 @@ const scheduleTestMission = (overrides: Partial<Mission> = {}): Mission => ({
   status: 'active',
   createdAt: '2026-10-16T00:00:00.000Z',
   ...overrides
+});
+
+test('day-of-week validation rejects empty, duplicate, and out-of-range selections', () => {
+  assert.equal(isValidDaysOfWeek([0, 1, 6]), true);
+  assert.equal(isValidDaysOfWeek([0, 0]), false);
+  assert.equal(isValidDaysOfWeek([]), false);
+  assert.equal(isValidDaysOfWeek([7]), false);
+  assert.equal(isValidDaysOfWeek([1, '2']), false);
+});
+
+
+test('timezone validation accepts IANA zones and rejects malformed values', () => {
+  assert.equal(isValidTimeZone('America/Sao_Paulo'), true);
+  assert.equal(isValidTimeZone('Europe/Lisbon'), true);
+  assert.equal(isValidTimeZone('UTC'), true);
+  assert.equal(isValidTimeZone(''), false);
+  assert.equal(isValidTimeZone('Mars/Olympus_Mons'), false);
+  assert.equal(isValidTimeZone(123), false);
+});
+
+test('birth date validation rejects impossible dates and future dates', () => {
+  const today = new Date('2026-10-16T12:00:00.000Z');
+  assert.equal(isValidBirthDate('2020-02-29', today), true);
+  assert.equal(isValidBirthDate('2021-02-29', today), false);
+  assert.equal(isValidBirthDate('2027-01-01', today), false);
+  assert.equal(isValidBirthDate('16/10/2020', today), false);
+  assert.equal(isValidBirthDate('', today), false);
 });
 
 test('missions without a scheduled time are available all day', () => {
@@ -69,6 +100,25 @@ test('mission day and completion date are calculated in the configured timezone'
     ),
     false
   );
+});
+
+test('timed missions remain deterministic across daylight-saving transitions', () => {
+  const springForwardMission = scheduleTestMission({
+    scheduledTime: '02:30',
+    timeZone: 'America/New_York'
+  });
+
+  // New York jumps from 01:59 to 03:00 on 2026-03-08; a 02:30 task unlocks at the first later local minute.
+  assert.equal(isMissionUnlockedAt(springForwardMission, new Date('2026-03-08T06:59:00.000Z')), false);
+  assert.equal(isMissionUnlockedAt(springForwardMission, new Date('2026-03-08T07:00:00.000Z')), true);
+  assert.equal(getMissionDateKey(springForwardMission, new Date('2026-03-08T07:00:00.000Z')), '2026-03-08');
+
+  const fallBackMission = scheduleTestMission({
+    scheduledTime: '01:30',
+    timeZone: 'America/New_York'
+  });
+  assert.equal(isMissionUnlockedAt(fallBackMission, new Date('2026-11-01T05:30:00.000Z')), true);
+  assert.equal(isMissionUnlockedAt(fallBackMission, new Date('2026-11-01T06:30:00.000Z')), true);
 });
 
 test('calculateChildStarBalance computes accurate star sums and debits', () => {
@@ -111,9 +161,22 @@ test('calculateChildStarBalance computes accurate star sums and debits', () => {
     }
   ];
 
+  // Pointsy-inspired tenant-isolation invariant: a transaction from another
+  // family must never affect this family's balance, even if the child ID matches.
+  transactions.push({
+    id: 'tx-foreign-family',
+    familyId: 'fam2',
+    childId: 'c1',
+    type: 'mission_reward',
+    amount: 999,
+    description: 'Transação de outra família',
+    createdAt: '2026-10-15T13:00:00Z'
+  });
+
   assert.equal(calculateChildStarBalance(transactions, 'c1', 'fam1'), 20);
   assert.equal(calculateChildStarBalance(transactions, 'c2', 'fam1'), 20);
   assert.equal(calculateChildStarBalance(transactions, 'c3', 'fam1'), 0);
+  assert.equal(calculateChildStarBalance(transactions, 'c1', 'fam2'), 999);
 });
 
 test('canActivateChildProfile enforces plan limit on free and premium tiers', () => {
@@ -224,6 +287,82 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
     currentBalance: 35
   });
   assert.equal(pass.allowed, true);
+
+  // A limited reward stops accepting requests at its cap.
+  const cappedReward = { ...reward, redemptionLimit: 2, redemptionsCount: 2 };
+  const capped = validateRewardRedemptionRequest({
+    reward: cappedReward,
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(capped.allowed, false);
+  assert.match(capped.reason || '', /limite de resgates/i);
+
+  // Invalid persisted values must not generate corrupt ledger transactions.
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, costStars: Number.NaN },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, costStars: 0 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: 0 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, true);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: -1 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionsCount: -1 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward,
+    child,
+    familyId: 'fam1',
+    currentBalance: Number.NaN
+  }).allowed, false);
+
+  // Ownership checks must reject a child or reward from another family.
+  const crossFamily = validateRewardRedemptionRequest({
+    reward,
+    child: { ...child, familyId: 'other-family' },
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(crossFamily.allowed, false);
+
+  const restrictedReward = validateRewardRedemptionRequest({
+    reward: { ...reward, authorizedChildId: 'another-child' },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(restrictedReward.allowed, false);
+  assert.match(restrictedReward.reason || '', /exclusivamente para outro perfil/i);
+
+  const archivedChild = validateRewardRedemptionRequest({
+    reward,
+    child: { ...child, status: 'archived' },
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(archivedChild.allowed, false);
+  assert.match(archivedChild.reason || '', /arquivados/i);
 });
 
 test('evaluateRedemptionTransition handles state transitions and star refunds', () => {
@@ -312,4 +451,19 @@ test('formatCurrencyPrice formats amounts correctly for BRL, USD, and EUR', () =
   assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
   assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
   assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
+});
+
+
+test('reward redemption limits validate optional, bounded, and existing-redemption cases', () => {
+  assert.deepEqual(validateRewardRedemptionLimit(undefined, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(null, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(0, 0), { valid: true, redemptionLimit: undefined });
+  assert.deepEqual(validateRewardRedemptionLimit(5, 2), { valid: true, redemptionLimit: 5 });
+  assert.equal(validateRewardRedemptionLimit(1, 2).valid, false);
+  assert.equal(validateRewardRedemptionLimit(1.5, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(-1, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(1001, 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit('3', 0).valid, false);
+  assert.equal(validateRewardRedemptionLimit(undefined, -1).valid, false);
+  assert.equal(validateRewardRedemptionLimit(0, 1.5).valid, false);
 });

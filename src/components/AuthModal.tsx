@@ -24,6 +24,8 @@ interface AuthModalProps {
   isOpen?: boolean;
   onClose?: () => void;
   initialMode?: 'login' | 'register' | 'forgot';
+  initialResetToken?: string | null;
+  onResetComplete?: () => void;
   onSuccess: (snapshot: FamilySnapshot) => void;
 }
 
@@ -31,6 +33,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen = true,
   onClose,
   initialMode = 'register',
+  initialResetToken = null,
+  onResetComplete,
   onSuccess
 }) => {
   const { lang, changeLanguage, t } = useI18n();
@@ -56,10 +60,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setMode(initialMode);
+    if (!isOpen) {
+      // Drop one-time secrets and password material when the modal is dismissed.
+      setError(null);
+      setSuccessMsg(null);
+      setDevTokenNotice(null);
+      setResetToken('');
+      setNewPassword('');
+      setPassword('');
+      setShowPassword(false);
+      return;
+    }
+
+    setMode(initialResetToken ? 'forgot' : initialMode);
+    setResetToken(initialResetToken || '');
     setError(null);
-    setSuccessMsg(null);
-  }, [initialMode, isOpen]);
+    if (initialResetToken) {
+      setSuccessMsg('Link de recuperação aberto. Defina sua nova senha abaixo.');
+    }
+  }, [initialMode, initialResetToken, isOpen]);
 
   if (!isOpen) return null;
 
@@ -147,9 +166,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     try {
       const res = await api.resetPassword(resetToken, newPassword);
       setSuccessMsg(res.message);
+      setResetToken('');
+      setNewPassword('');
       setMode('login');
       setPassword('');
       setDevTokenNotice(null);
+      onResetComplete?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar nova senha.');
     } finally {
@@ -453,6 +475,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {t('forgotSubtitle')}
             </p>
 
+            {!initialResetToken && (
             <form onSubmit={handleRequestReset} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -479,6 +502,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 {loading ? '...' : t('forgotSubmit')}
               </button>
             </form>
+            )}
 
             {devTokenNotice && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
@@ -495,7 +519,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </h4>
               <form onSubmit={handleConfirmReset} className="space-y-3">
                 <input
-                  type="text"
+                  type="password"
+                  autoComplete="off"
                   required
                   placeholder={t('tokenLabel')}
                   value={resetToken}

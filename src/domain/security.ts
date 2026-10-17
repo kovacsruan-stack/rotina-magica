@@ -1,17 +1,24 @@
 import crypto from 'node:crypto';
 
 export function sanitizeText(text: string, maxLength = 255): string {
-  if (typeof text !== 'string') return '';
-  const sanitized = text
-    .replace(/<[^>]*>/g, '') // remove HTML tags
-    .replace(/[^\w\s\u00C0-\u00FF.,!?;:()@#\-+_\/'"]/g, '') // preserve letters, accents, numbers, punctuation, quotes
-    .trim();
-  return sanitized.slice(0, maxLength);
+  if (typeof text !== 'string' || !Number.isFinite(maxLength)) return '';
+  const safeLength = Math.max(0, Math.min(10_000, Math.floor(maxLength)));
+  return text
+    .replace(/<[^>]*>/g, '') // remove markup-like tags before persisting user text
+    .replace(/[\p{Cc}\p{Cf}]/gu, '') // remove control/format characters, preserve Unicode scripts
+    .trim()
+    .slice(0, safeLength);
 }
+
+export const MAX_PASSWORD_LENGTH = 1024;
 
 export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
   if (!password || typeof password !== 'string') {
     return { valid: false, reason: 'A senha é obrigatória.' };
+  }
+
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return { valid: false, reason: 'A senha deve conter no máximo 1024 caracteres.' };
   }
 
   if (password.length < 8) {
@@ -36,7 +43,9 @@ export function hashSecretSecure(secret: string): string {
 }
 
 export function verifySecret(secret: string, storedHash: string): boolean {
-  if (!secret || !storedHash) return false;
+  // Bound attacker-controlled input before invoking the CPU-intensive scrypt operation.
+  if (typeof secret !== 'string' || secret.length === 0 || secret.length > MAX_PASSWORD_LENGTH) return false;
+  if (typeof storedHash !== 'string' || !storedHash) return false;
 
   try {
     if (storedHash.startsWith('scrypt$')) {
@@ -86,8 +95,11 @@ export function hashResetToken(token: string): string {
 }
 
 export function buildRateLimitKeys(clientIp: string, email: string): { compositeKey: string; ipKey: string } {
-  const normalizedIp = (clientIp || '127.0.0.1').trim();
-  const normalizedEmail = (email || '').trim().toLowerCase();
+  // Bound both parts so attacker-controlled identifiers cannot create huge Map keys.
+  const normalizedIp = (typeof clientIp === 'string' && clientIp.trim()
+    ? clientIp.trim().slice(0, 64)
+    : 'unknown');
+  const normalizedEmail = (typeof email === 'string' ? email.trim().slice(0, 254) : '').toLowerCase();
   return {
     compositeKey: `ip_acc:${normalizedIp}:${normalizedEmail}`,
     ipKey: `ip:${normalizedIp}`
@@ -104,35 +116,74 @@ export class RateLimiter {
   readonly maxAttempts: number;
   readonly windowMs: number;
   readonly lockoutMs: number;
+  readonly maxEntries: number;
   private records = new Map<string, AttemptRecord>();
+  private lastPruneAt = 0;
 
   constructor(
     maxAttempts: number,
     windowMs: number,
-    lockoutMs: number
+    lockoutMs: number,
+    maxEntries = 10_000
   ) {
     this.maxAttempts = maxAttempts;
     this.windowMs = windowMs;
     this.lockoutMs = lockoutMs;
+    this.maxEntries = Number.isFinite(maxEntries)
+      ? Math.max(1, Math.min(100_000, Math.floor(maxEntries)))
+      : 10_000;
+  }
+
+  private pruneExpired(now: number, force = false): void {
+    // Periodic sweeping avoids an O(n) scan on every authentication attempt.
+    if (!force && now - this.lastPruneAt < 30_000) return;
+    this.lastPruneAt = now;
+
+    for (const [key, record] of this.records) {
+      const expiresAt = Math.max(
+        record.firstFailureTime + this.windowMs,
+        record.lockedUntil ?? 0
+      );
+      if (expiresAt <= now) this.records.delete(key);
+    }
+  }
+
+  private secondsUntilCapacityAvailable(now: number): number {
+    let earliestExpiry = Number.POSITIVE_INFINITY;
+    for (const record of this.records.values()) {
+      earliestExpiry = Math.min(
+        earliestExpiry,
+        Math.max(record.firstFailureTime + this.windowMs, record.lockedUntil ?? 0)
+      );
+    }
+    return Number.isFinite(earliestExpiry)
+      ? Math.max(1, Math.ceil((earliestExpiry - now) / 1000))
+      : 1;
   }
 
   check(key: string): { allowed: boolean; retryAfterSeconds?: number } {
     const now = Date.now();
-    const record = this.records.get(key);
+    this.pruneExpired(now);
+    let record = this.records.get(key);
 
-    if (!record) {
-      return { allowed: true };
+    // Bound memory under attacks that generate arbitrarily many distinct IP/email keys.
+    // Unknown keys fail closed if capacity is exhausted; existing lockouts are never evicted.
+    if (!record && this.records.size >= this.maxEntries) {
+      this.pruneExpired(now, true);
+      record = this.records.get(key);
+      if (!record && this.records.size >= this.maxEntries) {
+        return { allowed: false, retryAfterSeconds: this.secondsUntilCapacityAvailable(now) };
+      }
     }
+
+    if (!record) return { allowed: true };
 
     if (record.lockedUntil && record.lockedUntil > now) {
-      const retryAfterSeconds = Math.ceil((record.lockedUntil - now) / 1000);
-      return { allowed: false, retryAfterSeconds };
+      return { allowed: false, retryAfterSeconds: Math.ceil((record.lockedUntil - now) / 1000) };
     }
 
-    // Reset se a janela expirou
     if (now - record.firstFailureTime > this.windowMs) {
       this.records.delete(key);
-      return { allowed: true };
     }
 
     return { allowed: true };
@@ -140,13 +191,15 @@ export class RateLimiter {
 
   recordFailure(key: string): void {
     const now = Date.now();
+    this.pruneExpired(now);
     const record = this.records.get(key);
 
     if (!record || now - record.firstFailureTime > this.windowMs) {
-      this.records.set(key, {
-        failures: 1,
-        firstFailureTime: now
-      });
+      if (this.records.size >= this.maxEntries) {
+        this.pruneExpired(now, true);
+        if (this.records.size >= this.maxEntries) return;
+      }
+      this.records.set(key, { failures: 1, firstFailureTime: now });
       return;
     }
 
@@ -162,5 +215,6 @@ export class RateLimiter {
 
   clear(): void {
     this.records.clear();
+    this.lastPruneAt = 0;
   }
 }

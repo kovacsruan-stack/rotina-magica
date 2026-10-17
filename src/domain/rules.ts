@@ -1,5 +1,6 @@
 import type {
   ChildProfile,
+  DayOfWeek,
   Mission,
   MissionCompletion,
   RedemptionStatus,
@@ -8,6 +9,31 @@ import type {
   SupportedCurrency
 } from './types.ts';
 import { PLAN_CONFIGS } from './types.ts';
+
+export function isValidDaysOfWeek(value: unknown): value is DayOfWeek[] {
+  return Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= 7 &&
+    value.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) &&
+    new Set(value).size === value.length;
+}
+
+export function isValidTimeZone(value: unknown): value is string {
+  if (typeof value !== 'string' || !value.trim() || value.length > 100) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(new Date(0));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidBirthDate(value: unknown, today = new Date()): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return value <= today.toISOString().slice(0, 10);
+}
 
 export interface MissionLocalContext {
   dateKey: string;
@@ -184,6 +210,37 @@ export function validateRewardRedemptionRequest(params: {
     return { allowed: false, reason: 'A recompensa ou o perfil não pertencem a esta família.' };
   }
 
+  // Treat corrupted/legacy records as invalid instead of allowing NaN or malformed
+  // ledger values to flow into a debit transaction.
+  if (
+    !Number.isInteger(reward.costStars) ||
+    reward.costStars < 1 ||
+    reward.costStars > 1000 ||
+    !Number.isInteger(reward.redemptionsCount) ||
+    reward.redemptionsCount < 0 ||
+    !Number.isFinite(currentBalance) ||
+    currentBalance < 0
+  ) {
+    return { allowed: false, reason: 'Os dados de saldo ou custo da recompensa são inválidos.' };
+  }
+
+  if (
+    reward.redemptionLimit !== undefined &&
+    reward.redemptionLimit !== 0 &&
+    (
+      !Number.isInteger(reward.redemptionLimit) ||
+      reward.redemptionLimit < 1 ||
+      reward.redemptionLimit > 1000 ||
+      reward.redemptionLimit < reward.redemptionsCount
+    )
+  ) {
+    return { allowed: false, reason: 'O limite de resgates desta recompensa está inválido.' };
+  }
+
+  if (child.status !== 'active') {
+    return { allowed: false, reason: 'Perfis arquivados não podem solicitar resgates.' };
+  }
+
   if (!reward.available) {
     return { allowed: false, reason: 'Esta recompensa está temporariamente indisponível.' };
   }
@@ -327,4 +384,47 @@ export function formatCurrencyPrice(amount: number, currency: SupportedCurrency 
     default:
       return `R$ ${amount.toFixed(2).replace('.', ',')}`;
   }
+}
+
+
+export type RedemptionLimitValidation =
+  | { valid: true; redemptionLimit?: number }
+  | { valid: false; reason: string };
+
+/**
+ * A redemption limit is optional (unlimited when omitted/zero/null).
+ * Lowering the limit below redemptions already recorded would corrupt its meaning.
+ */
+export function validateRewardRedemptionLimit(
+  value: unknown,
+  redemptionsCount: number
+): RedemptionLimitValidation {
+  if (!Number.isInteger(redemptionsCount) || redemptionsCount < 0) {
+    return { valid: false, reason: 'A quantidade de resgates existente está inválida.' };
+  }
+
+  if (value === undefined || value === null || value === 0) {
+    return { valid: true, redemptionLimit: undefined };
+  }
+
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > 1000
+  ) {
+    return {
+      valid: false,
+      reason: 'O limite de resgates deve ser um número inteiro entre 1 e 1000, ou zero para remover o limite.'
+    };
+  }
+
+  if (value < redemptionsCount) {
+    return {
+      valid: false,
+      reason: 'O limite não pode ser inferior à quantidade de resgates já realizados.'
+    };
+  }
+
+  return { valid: true, redemptionLimit: value };
 }

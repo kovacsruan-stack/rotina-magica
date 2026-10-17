@@ -53,9 +53,13 @@ export function markFamilyReminderShown(
   dateKey: string
 ): void {
   if (typeof window === 'undefined') return;
-  const history = readReminderHistory(familyId);
-  history[`${dateKey}:${missionId}`] = Date.now();
-  window.localStorage.setItem(`${REMINDER_HISTORY_PREFIX}${familyId}`, JSON.stringify(history));
+  try {
+    const history = readReminderHistory(familyId);
+    history[`${dateKey}:${missionId}`] = Date.now();
+    window.localStorage.setItem(`${REMINDER_HISTORY_PREFIX}${familyId}`, JSON.stringify(history));
+  } catch {
+    // Reminder history is a best-effort UX optimization; storage failures must not break the task flow.
+  }
 }
 
 export async function requestBrowserNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
