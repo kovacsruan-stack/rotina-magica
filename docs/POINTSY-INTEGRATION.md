@@ -146,3 +146,5 @@ Referência analisada: [Highfivery/Pointsy](https://github.com/Highfivery/Points
 - Compatibilidade de dados legados: `redemptionLimit=0` continua representando resgates ilimitados, tanto na regra de domínio quanto no validador de migração; foram incluídos testes para evitar bloquear snapshots antigos válidos.
 
 - O validador de migração agora detecta referências conhecidas entre famílias em transações, missões, conclusões, recompensas e resgates. Referências históricas ausentes continuam toleradas, mas um vínculo cruzado confirmado cancela a migração. Testes de regressão adicionados; execução ainda pendente.
+
+- Checkout também bloqueia estados de cobrança `active`/`past_due` quando o ID Stripe está ausente. Esse estado inconsistente deve ser reconciliado pelo suporte/Stripe; não pode liberar uma segunda assinatura paga. Testes de regressão adicionados.
