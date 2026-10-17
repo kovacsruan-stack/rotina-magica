@@ -299,6 +299,38 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
   assert.equal(capped.allowed, false);
   assert.match(capped.reason || '', /limite de resgates/i);
 
+  // Invalid persisted values must not generate corrupt ledger transactions.
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, costStars: Number.NaN },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, costStars: 0 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: -1 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionsCount: -1 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, false);
+  assert.equal(validateRewardRedemptionRequest({
+    reward,
+    child,
+    familyId: 'fam1',
+    currentBalance: Number.NaN
+  }).allowed, false);
+
   // Ownership checks must reject a child or reward from another family.
   const crossFamily = validateRewardRedemptionRequest({
     reward,
