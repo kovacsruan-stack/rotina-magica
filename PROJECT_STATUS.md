@@ -322,3 +322,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - A migração agora verifica referências de tenant cruzadas quando o registro referenciado existe (criança, missão ou recompensa), sem rejeitar referências históricas ausentes que possam existir em dados antigos. Cobertura de testes adicionada para ledger, conclusão e resgate entre famílias; ainda sem execução comprovada.
 
 - Billing: a proteção contra checkout duplicado agora bloqueia `active` e `past_due` mesmo se o ID da assinatura tiver sido perdido, evitando criar uma segunda cobrança a partir de um estado inconsistente. Testes adicionados; ainda não executados por CI.
+
+- Testes de domínio adicionais cobrem autorização de recompensa restrita a uma criança específica, além dos cenários de limite e dados malformados.
