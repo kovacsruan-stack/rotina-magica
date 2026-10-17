@@ -314,3 +314,5 @@ Esta estimativa mede a presença das funcionalidades e proteções no código, n
 - Internacionalização resiliente: leitura/gravação da preferência de idioma agora trata `localStorage` bloqueado; seleção de idioma continua ativa na sessão e usa o idioma do navegador como fallback. A validação manual em Safari/iOS e modo privado ainda está pendente.
 
 - Sessão do cliente: o token ativo pode continuar em memória na aba se o storage ficar indisponível após autenticação; se um novo token não puder ser persistido, a aplicação tenta revogar a sessão recém-criada e não mantém o fallback. A persistência entre recargas exige storage disponível.
+
+- Integridade do ledger reforçada: solicitações de resgate agora recusam registros persistidos com custo/saldo/contador/limite malformados; a migração valida custo e contagem das recompensas, coerência do limite e valores finitos das transações. Foram adicionados testes de regressão em `rules.test.ts` e `migration-validation.test.ts`. CI ainda não comprova execução.
