@@ -313,6 +313,12 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
     currentBalance: 35
   }).allowed, false);
   assert.equal(validateRewardRedemptionRequest({
+    reward: { ...reward, redemptionLimit: 0 },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  }).allowed, true);
+  assert.equal(validateRewardRedemptionRequest({
     reward: { ...reward, redemptionLimit: -1 },
     child,
     familyId: 'fam1',
