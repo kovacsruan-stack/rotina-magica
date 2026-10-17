@@ -346,6 +346,15 @@ test('validateRewardRedemptionRequest verifies sufficient stars and eligibility'
   });
   assert.equal(crossFamily.allowed, false);
 
+  const restrictedReward = validateRewardRedemptionRequest({
+    reward: { ...reward, authorizedChildId: 'another-child' },
+    child,
+    familyId: 'fam1',
+    currentBalance: 35
+  });
+  assert.equal(restrictedReward.allowed, false);
+  assert.match(restrictedReward.reason || '', /exclusivamente para outro perfil/i);
+
   const archivedChild = validateRewardRedemptionRequest({
     reward,
     child: { ...child, status: 'archived' },
