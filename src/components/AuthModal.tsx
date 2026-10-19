@@ -152,7 +152,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (loading) return;
     setError(null);
 
-    if (newPassword.length < 8 || newPassword.length > 128 || !/[\d!@#$%^&*(),.?":{}|<>_\-+=;/'\\[\]]/.test(newPassword)) {
+    if (newPassword.length < 8 || newPassword.length > 128 || (!/[\d!@#$%^&*(),.?":{}|<>_\-+=;~/'\\[\]]/.test(newPassword) && !newPassword.includes(String.fromCharCode(96)))) {
       setError(lang === 'en-US'
         ? 'Use 8–128 characters and include at least one number or special symbol.'
         : 'Use de 8 a 128 caracteres e inclua pelo menos um número ou símbolo especial.');
