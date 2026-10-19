@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSchema } from '../src/domain/types.ts';
+import { getSupabaseConfig, SupabaseRestClient } from './supabase-client.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = process.env.ROTINA_MAGICA_DB_FILE || path.join(DATA_DIR, 'rotina-magica-db.json');
@@ -156,4 +157,92 @@ export class JsonDbStore {
   }
 }
 
-export const dbStore = new JsonDbStore();
+/**
+ * Persistent Supabase store backed by a single JSONB state row and an atomic
+ * compare-and-swap RPC. Existing domain code remains compatible while production
+ * stops relying on an ephemeral container disk.
+ *
+ * Conflicting writes fail closed instead of overwriting newer state. Call
+ * initialize() before accepting requests.
+ */
+export class SupabaseDbStore {
+  private readonly client: SupabaseRestClient;
+  private memoryDb: DatabaseSchema = createInitialDatabase();
+  private version = -1;
+  private queue: Promise<unknown> = Promise.resolve();
+  private initialized = false;
+
+  constructor(config = getSupabaseConfig()) {
+    if (!config) throw new Error('Configuração Supabase ausente ou inválida.');
+    this.client = new SupabaseRestClient(config);
+  }
+
+  async initialize(): Promise<void> {
+    const result = await (await this.client.from('app_state')).select('id,version,payload');
+    if (result.error) throw new Error('Não foi possível carregar estado do Supabase: ' + result.error);
+    const row = (result.data || []).find((item: any) => item.id === 'singleton');
+    if (!row || !row.payload || typeof row.payload !== 'object' || !Number.isInteger(Number(row.version))) {
+      throw new Error('Estado inicial ausente/inválido no Supabase. Aplique a migração e inicialize a linha singleton antes do deploy.');
+    }
+    this.memoryDb = normalizeSchema(row.payload);
+    this.version = Number(row.version);
+    this.initialized = true;
+  }
+
+  resetForTesting(initial?: DatabaseSchema): void {
+    this.memoryDb = initial ? structuredClone(initial) : createInitialDatabase();
+    this.version = 0;
+    this.initialized = true;
+  }
+
+  getSnapshot(): DatabaseSchema {
+    return structuredClone(this.memoryDb);
+  }
+
+  read<T>(fn: (db: DatabaseSchema) => T): T {
+    if (!this.initialized) throw new Error('SupabaseDbStore ainda não foi inicializado.');
+    return fn(this.memoryDb);
+  }
+
+  transact<T>(fn: (db: DatabaseSchema) => Promise<T> | T): Promise<T> {
+    const task = this.queue.then(async () => {
+      if (!this.initialized) throw new Error('SupabaseDbStore ainda não foi inicializado.');
+      const before = structuredClone(this.memoryDb);
+      const expectedVersion = this.version;
+      let persistenceAttempted = false;
+      try {
+        const result = await fn(this.memoryDb);
+        persistenceAttempted = true;
+        const saved = await this.client.rpc('save_app_state', {
+          p_expected_version: expectedVersion,
+          p_payload: this.memoryDb
+        });
+        if (saved.error) throw new Error('Falha ao persistir estado no Supabase: ' + saved.error);
+        const row = Array.isArray(saved.data) ? saved.data[0] : saved.data;
+        if (!row || row.saved !== true || !Number.isInteger(Number(row.version))) {
+          await this.initialize();
+          throw new Error('Conflito de persistência: outro processo atualizou o estado. A operação não foi confirmada; tente novamente.');
+        }
+        this.version = Number(row.version);
+        return result;
+      } catch (err) {
+        if (!persistenceAttempted) {
+          this.memoryDb = before;
+        } else {
+          try { await this.initialize(); } catch { this.memoryDb = before; }
+        }
+        throw err;
+      }
+    });
+    this.queue = task.catch(() => null);
+    return task;
+  }
+}
+
+const supabaseStoreRequested =
+  process.env.NODE_ENV === 'production' &&
+  process.env.ROTINA_MAGICA_PERSISTENCE_ADAPTER === 'supabase-jsonb-v1';
+
+export const dbStore = supabaseStoreRequested
+  ? new SupabaseDbStore()
+  : new JsonDbStore();
