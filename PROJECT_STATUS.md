@@ -222,3 +222,13 @@ O projeto **Rotina Mágica** possui uma base SaaS ampla, com testes automatizado
 - Ainda pendente: configurar uma chave válida do Resend e um remetente/domínio verificado; testar envio real em caixa controlada; integrar o fluxo de token/link de recuperação com a interface. O código envia o token por e-mail, mas o teste local não comprovou entrega externa.
 - Supabase continua sem adaptador conectado ao armazenamento ativo; Stripe ainda sem validação de checkout/webhook em sandbox.
 - Nenhum commit, push ou deploy foi realizado.
+
+
+## Revalidação de engenharia — 19/10/2026 (branch feat/production-readiness-hardening)
+
+- Centralizada a política de senha em src/domain/password-policy.ts, compartilhada entre a interface de redefinição e as validações de backend por meio de src/domain/security.ts. Isso evita que a regra de senha do navegador divirja da regra aplicada pelo servidor.
+- Adicionados testes dedicados para senhas vazias, abaixo/acima do limite, sem número/símbolo e para cada símbolo especial permitido. Total da suíte: **85 testes aprovados, 0 falhas**.
+- Criado .github/workflows/ci.yml: em pushes e pull requests para main, instala dependências com npm ci, executa type-check, testes, auditoria de dependências de produção, build e smoke test Chromium desktop/mobile.
+- Validação local nesta branch: npm ci (0 vulnerabilidades reportadas), npm run lint, npm test (85/85), npm run build, npm audit --omit=dev --audit-level=high (0 vulnerabilidades) e git diff --check — aprovados.
+- O workflow foi adicionado ao código, mas ainda precisa ser executado pelo GitHub Actions após o merge; nenhum status remoto foi presumido.
+- Bloqueios de produção permanecem: adaptador de persistência Supabase ainda não conectado ao store ativo; credenciais e entrega real de e-mail Resend não verificadas; Stripe não homologado com checkout e webhook reais em sandbox; smoke test de navegador ainda cobre apenas a landing page. Não foi feito deploy.
