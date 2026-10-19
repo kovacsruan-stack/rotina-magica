@@ -46,5 +46,18 @@ jobs:
       - name: Install Chromium for smoke tests
         run: npx playwright install --with-deps chromium
 
+      - name: Start isolated application for browser smoke test
+        run: |
+          nohup env NODE_ENV=test PORT=3001 ROTINA_MAGICA_DB_FILE=/tmp/rotina-magica-ci-db.json ENABLE_DEV_RESET_TOKENS=true npm run dev:no-tts > /tmp/rotina-magica-ci.log 2>&1 &
+          echo $! > /tmp/rotina-magica-ci.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:3001/api/health >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/rotina-magica-ci.log
+          exit 1
+
       - name: Browser smoke test (desktop and mobile)
         run: npm run test:browser-smoke
