@@ -8,10 +8,13 @@ import type {
   MissionFrequency,
   RedemptionStatus,
   Reward,
+  SupportedCurrency,
   ThemeColor
 } from './domain/types.ts';
 
 const TOKEN_KEY = 'rotina_magica_token';
+const DEFAULT_TIMEOUT_MS = 15_000;
+export const GUARDIAN_PIN_REQUIRED_EVENT = 'rotina_magica_pin_required';
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -29,25 +32,41 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const token = getStoredToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> || {})
+    ...((options.headers as Record<string, string>) || {})
   };
 
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(endpoint, {
-    ...options,
-    headers
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
-  const data = await res.json().catch(() => ({}));
+  try {
+    const res = await fetch(endpoint, {
+      ...options,
+      headers,
+      signal: controller.signal
+    });
 
-  if (!res.ok) {
-    throw new Error(data.error || 'Erro na comunicação com o servidor.');
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (res.status === 403 && data?.code === 'PIN_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(GUARDIAN_PIN_REQUIRED_EVENT));
+      }
+      throw new Error(data.error || 'Erro na comunicação com o servidor.');
+    }
+
+    return data as T;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new Error('A conexão demorou muito para responder. Verifique sua internet e tente novamente.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return data as T;
 }
 
 export const api = {
@@ -79,8 +98,6 @@ export const api = {
     return data;
   },
 
-
-
   async logout(): Promise<void> {
     try {
       await request('/api/auth/logout', { method: 'POST' });
@@ -89,10 +106,16 @@ export const api = {
     }
   },
 
-  async verifyPin(pin: string): Promise<{ ok: boolean }> {
-    return request<{ ok: boolean }>('/api/auth/verify-pin', {
+  async verifyPin(pin: string): Promise<{ ok: boolean; snapshot?: FamilySnapshot }> {
+    return request<{ ok: boolean; snapshot?: FamilySnapshot }>('/api/auth/verify-pin', {
       method: 'POST',
       body: JSON.stringify({ pin })
+    });
+  },
+
+  async lockGuardian(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/auth/lock-guardian', {
+      method: 'POST'
     });
   },
 
@@ -120,6 +143,8 @@ export const api = {
     guardianName?: string;
     currentPin?: string;
     newPin?: string;
+    currentPassword?: string;
+    newPassword?: string;
   }): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>('/api/family/settings', {
       method: 'PATCH',
@@ -134,7 +159,10 @@ export const api = {
         Authorization: `Bearer ${token}`
       }
     });
-    if (!res.ok) throw new Error('Erro ao exportar dados.');
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || 'Erro ao exportar dados.');
+    }
     return res.blob();
   },
 
@@ -160,11 +188,17 @@ export const api = {
 
   async updateChild(
     childId: string,
-    updates: Partial<ChildProfile>
+    updates: Partial<ChildProfile> & { photoUrl?: string | null }
   ): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>(`/api/children/${childId}`, {
       method: 'PATCH',
       body: JSON.stringify(updates)
+    });
+  },
+
+  async deleteChild(childId: string): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>(`/api/children/${childId}`, {
+      method: 'DELETE'
     });
   },
 
@@ -197,14 +231,21 @@ export const api = {
     });
   },
 
+  async deleteMission(missionId: string): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>(`/api/missions/${missionId}`, {
+      method: 'DELETE'
+    });
+  },
+
   async completeMission(
     missionId: string,
     childId: string,
-    dateKey?: string
+    dateKey?: string,
+    idempotencyKey?: string
   ): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>(`/api/missions/${missionId}/complete`, {
       method: 'POST',
-      body: JSON.stringify({ childId, dateKey })
+      body: JSON.stringify({ childId, dateKey, idempotencyKey })
     });
   },
 
@@ -216,6 +257,19 @@ export const api = {
     return request<{ snapshot: FamilySnapshot }>(`/api/completions/${completionId}/review`, {
       method: 'POST',
       body: JSON.stringify({ decision, reviewNote })
+    });
+  },
+
+  // Stars Manual Adjustment
+  async adjustStars(data: {
+    childId: string;
+    amount: number;
+    description: string;
+    idempotencyKey?: string;
+  }): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>('/api/stars/adjust', {
+      method: 'POST',
+      body: JSON.stringify(data)
     });
   },
 
@@ -236,7 +290,7 @@ export const api = {
 
   async updateReward(
     rewardId: string,
-    updates: Partial<Reward>
+    updates: Partial<Reward> & { redemptionLimit?: number | null }
   ): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>(`/api/rewards/${rewardId}`, {
       method: 'PATCH',
@@ -244,13 +298,20 @@ export const api = {
     });
   },
 
+  async deleteReward(rewardId: string): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>(`/api/rewards/${rewardId}`, {
+      method: 'DELETE'
+    });
+  },
+
   async redeemReward(
     rewardId: string,
-    childId: string
+    childId: string,
+    idempotencyKey?: string
   ): Promise<{ snapshot: FamilySnapshot }> {
     return request<{ snapshot: FamilySnapshot }>(`/api/rewards/${rewardId}/redeem`, {
       method: 'POST',
-      body: JSON.stringify({ childId })
+      body: JSON.stringify({ childId, idempotencyKey })
     });
   },
 
@@ -266,10 +327,13 @@ export const api = {
   },
 
   // Billing
-  async getCheckoutSession(cycle: 'monthly' | 'yearly'): Promise<any> {
+  async getCheckoutSession(
+    cycle: 'monthly' | 'yearly',
+    currency: SupportedCurrency = 'BRL'
+  ): Promise<any> {
     return request('/api/billing/checkout-session', {
       method: 'POST',
-      body: JSON.stringify({ cycle })
+      body: JSON.stringify({ cycle, currency })
     });
   }
 };

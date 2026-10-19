@@ -4,7 +4,6 @@ import {
   Lock,
   Star,
   LogOut,
-  Shield,
   Award,
   Globe
 } from 'lucide-react';
@@ -34,6 +33,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   onLogout
 }) => {
   const { lang, changeLanguage, t } = useI18n();
+
+  const activeChildren = snapshot.children.filter((c) => c.status === 'active');
 
   const starBalance = activeChild
     ? calculateChildStarBalance(snapshot.transactions, activeChild.id, snapshot.family.id)
@@ -91,24 +92,25 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {mode === 'kid' && activeChild && (
             <>
-              {/* Child selector if multiple children */}
-              {snapshot.children.length > 1 ? (
+              {/* Child selector if multiple active children */}
+              {activeChildren.length > 1 ? (
                 <div className="relative">
                   <select
+                    aria-label={t('selectChildLabel')}
                     value={activeChild.id}
                     onChange={(e) => {
-                      const found = snapshot.children.find((c) => c.id === e.target.value);
+                      const found = activeChildren.find((c) => c.id === e.target.value);
                       if (found) onSelectChild(found);
                     }}
-                    className="min-h-[40px] sm:min-h-[44px] py-1 pl-2.5 pr-6 rounded-xl bg-slate-100 border-none text-xs font-bold text-slate-700 outline-hidden cursor-pointer max-w-[100px] sm:max-w-none truncate"
+                    className="min-h-[44px] py-1 pl-2.5 pr-6 rounded-xl bg-slate-100 border-none text-xs font-bold text-slate-700 outline-hidden cursor-pointer max-w-[110px] sm:max-w-none truncate"
                   >
-                    {snapshot.children.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
+                    {activeChildren.map((c) => (
+                      <option key={c.id} value={c.id}>{getAvatarEmoji(c.avatarId)} {c.name}</option>
                     ))}
                   </select>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 min-h-[40px] sm:min-h-[44px]">
+                <div className="flex items-center gap-1.5 px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-slate-700 min-h-[44px]">
                   {activeChild.photoUrl ? (
                     <img
                       src={activeChild.photoUrl}
@@ -123,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
 
               {/* Stars pill */}
-              <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-100 text-amber-900 font-black text-xs font-mono-numbers shadow-xs min-h-[40px] sm:min-h-[44px] shrink-0">
+              <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl bg-amber-100 text-amber-900 font-black text-xs font-mono-numbers shadow-xs min-h-[44px] shrink-0">
                 <Star className="h-3.5 w-3.5 sm:h-4 sm:w-4 fill-amber-500 text-amber-500" />
                 <span>{starBalance}</span>
               </div>
@@ -135,7 +137,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={toggleLanguage}
             title={t('changeLang')}
-            className="min-h-[40px] sm:min-h-[44px] px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 shrink-0"
+            aria-label={t('changeLang')}
+            className="min-h-[44px] px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 shrink-0"
           >
             <Globe className="h-3.5 w-3.5" />
             <span>{lang === 'pt-BR' ? 'PT' : 'EN'}</span>
@@ -146,21 +149,21 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onRequestParentMode}
-              className="min-h-[40px] sm:min-h-[44px] py-1 sm:py-1.5 px-2.5 sm:px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 shrink-0"
+              className="min-h-[44px] py-1.5 px-2.5 sm:px-3.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 shrink-0"
             >
               <Lock className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t('guardianMode')}</span>
-              <span className="sm:hidden text-[11px]">Pais</span>
+              <span className="sm:hidden text-[11px]">{t('guardianModeShort')}</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={onReturnToKidMode}
-              className="min-h-[40px] sm:min-h-[44px] py-1 sm:py-1.5 px-2.5 sm:px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 shrink-0"
+              className="min-h-[44px] py-1.5 px-2.5 sm:px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 shrink-0"
             >
               <Award className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{t('kidMode')}</span>
-              <span className="sm:hidden text-[11px]">Criança</span>
+              <span className="sm:hidden text-[11px]">{t('kidModeShort')}</span>
             </button>
           )}
 
@@ -169,7 +172,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             type="button"
             onClick={onLogout}
             title={t('logout')}
-            className="min-h-[40px] min-w-[40px] sm:min-h-[44px] sm:min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition shrink-0"
+            aria-label={t('logout')}
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition shrink-0"
           >
             <LogOut className="h-4 w-4" />
           </button>

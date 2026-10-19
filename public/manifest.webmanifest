@@ -1,0 +1,17 @@
+{
+  "name": "Rotina Mágica — Hábitos e Missões Infantis",
+  "short_name": "Rotina Mágica",
+  "description": "Plataforma lúdica para organização positiva de rotinas infantis com missões, estrelas auditáveis e acompanhamento seguro dos responsáveis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f59e0b",
+  "icons": [
+    {
+      "src": "/icons/lumi.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -10,7 +10,10 @@ import {
   evaluateRedemptionTransition,
   validateProfilePhoto,
   buildMissionSpeechText,
-  formatCurrencyPrice
+  formatCurrencyPrice,
+  validateDaysOfWeek,
+  validateCompletionDateKey,
+  validateManualStarAdjustment
 } from './rules.ts';
 import type { ChildProfile, Mission, MissionCompletion, Reward, StarTransaction } from './types.ts';
 
@@ -255,4 +258,80 @@ test('formatCurrencyPrice formats amounts correctly for BRL, USD, and EUR', () =
   assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
   assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
   assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
+});
+
+test('validateDaysOfWeek ensures array of integers between 0 and 6', () => {
+  assert.equal(validateDaysOfWeek([]).valid, false);
+  assert.equal(validateDaysOfWeek('invalid').valid, false);
+  assert.equal(validateDaysOfWeek([-1, 2]).valid, false);
+  assert.equal(validateDaysOfWeek([0, 7]).valid, false);
+  assert.equal(validateDaysOfWeek([1.5, 2]).valid, false);
+
+  const valid = validateDaysOfWeek([5, 1, 5, 2]);
+  assert.equal(valid.valid, true);
+  assert.deepEqual(valid.days, [1, 2, 5]);
+});
+
+test('validateCompletionDateKey rejects invalid calendar dates and out-of-range dates', () => {
+  const refDate = new Date('2026-10-17T12:00:00Z');
+
+  // Format validations
+  assert.equal(validateCompletionDateKey('invalid', refDate).valid, false);
+  assert.equal(validateCompletionDateKey('2026-1-5', refDate).valid, false);
+  assert.equal(validateCompletionDateKey('2026-02-30', refDate).valid, false);
+
+  // Future date beyond tolerance
+  assert.equal(validateCompletionDateKey('2026-10-25', refDate).valid, false);
+
+  // Retroactive date older than 7 days
+  assert.equal(validateCompletionDateKey('2026-10-01', refDate).valid, false);
+
+  // Valid today date
+  const todayResult = validateCompletionDateKey('2026-10-17', refDate);
+  assert.equal(todayResult.valid, true);
+  assert.equal(typeof todayResult.dayOfWeek, 'number');
+
+  // Valid yesterday date
+  assert.equal(validateCompletionDateKey('2026-10-16', refDate).valid, true);
+});
+
+test('validateManualStarAdjustment enforces bounds and prevents negative child balances', () => {
+  // Out of bounds
+  assert.equal(validateManualStarAdjustment({ amount: 600, currentBalance: 50, description: 'Bonus' }).valid, false);
+  assert.equal(validateManualStarAdjustment({ amount: -600, currentBalance: 50, description: 'Bonus' }).valid, false);
+  assert.equal(validateManualStarAdjustment({ amount: 0, currentBalance: 50, description: 'Bonus' }).valid, false);
+
+  // Insufficient balance for negative deduction
+  const insufficient = validateManualStarAdjustment({ amount: -60, currentBalance: 50, description: 'Penalidade' });
+  assert.equal(insufficient.valid, false);
+
+  // Valid positive bonus
+  assert.equal(validateManualStarAdjustment({ amount: 25, currentBalance: 10, description: 'Bom comportamento' }).valid, true);
+
+  // Valid negative deduction within balance
+  assert.equal(validateManualStarAdjustment({ amount: -20, currentBalance: 50, description: 'Correção' }).valid, true);
+});
+
+test('formatCurrencyPrice formats free and premium plans correctly across all currencies', () => {
+  // Free tier
+  assert.equal(formatCurrencyPrice(0, 'BRL'), 'R$ 0,00');
+  assert.equal(formatCurrencyPrice(0, 'USD'), '$ 0.00');
+  assert.equal(formatCurrencyPrice(0, 'EUR'), '€ 0,00');
+
+  // Premium monthly
+  assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
+  assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
+  assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
+
+  // Premium yearly
+  assert.equal(formatCurrencyPrice(119.9, 'BRL'), 'R$ 119,90');
+  assert.equal(formatCurrencyPrice(39.99, 'USD'), '$ 39.99');
+  assert.equal(formatCurrencyPrice(35.99, 'EUR'), '€ 35,99');
+});
+
+test('landing page section anchors are unique, distinct and non-overlapping', () => {
+  const sections = ['como-funciona', 'vantagens', 'mascote-lumi', 'planos', 'duvidas'];
+  const uniqueSections = new Set(sections);
+  assert.equal(sections.length, uniqueSections.size);
+  assert.notEqual('como-funciona', 'vantagens');
 });

@@ -82,6 +82,7 @@ export interface MissionCompletion {
   completedAt: string;
   reviewedAt?: string;
   reviewNote?: string;
+  idempotencyKey?: string;
 }
 
 export interface StarTransaction {
@@ -92,6 +93,7 @@ export interface StarTransaction {
   amount: number;
   description: string;
   referenceId?: string;
+  idempotencyKey?: string;
   createdAt: string;
 }
 
@@ -120,6 +122,7 @@ export interface RewardRedemption {
   requestedAt: string;
   updatedAt: string;
   responseNote?: string;
+  idempotencyKey?: string;
 }
 
 export interface LgpdConsent {
@@ -210,6 +213,7 @@ export interface Session {
   token: string;
   familyId: string;
   expiresAt: string;
+  guardianVerifiedUntil?: string;
 }
 
 export interface PasswordResetTokenRecord {
@@ -229,4 +233,5 @@ export interface DatabaseSchema {
   transactions: StarTransaction[];
   rewards: Reward[];
   redemptions: RewardRedemption[];
+  billingEvents?: Array<{ id: string; type: string; familyId?: string; handledAt: string }>;
 }

@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Check, Sparkles, Shield, Star, Users, CheckCircle2 } from 'lucide-react';
 import { api } from '../api.ts';
 import { PLAN_CONFIGS, SupportedCurrency } from '../domain/types.ts';
 import { formatCurrencyPrice } from '../domain/rules.ts';
-import { useI18n } from '../i18n/index.ts';
+import { useI18n, useCurrency, detectDeviceCurrency } from '../i18n/index.ts';
+
+export { detectDeviceCurrency };
 
 interface UpgradeModalProps {
   isOpen: boolean;
@@ -11,70 +13,13 @@ interface UpgradeModalProps {
   currentTier: 'free' | 'premium';
 }
 
-export function detectDeviceCurrency(): SupportedCurrency {
-  if (typeof window === 'undefined') return 'BRL';
-  try {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    const userLang = (navigator.language || '').toLowerCase();
-
-    // Se estiver no Brasil ou timezone brasileira ou pt-BR
-    if (
-      userLang === 'pt-br' ||
-      userLang.startsWith('pt') ||
-      timeZone.includes('Sao_Paulo') ||
-      timeZone.includes('Fortaleza') ||
-      timeZone.includes('Recife') ||
-      timeZone.includes('Belem') ||
-      timeZone.includes('Manaus') ||
-      timeZone.includes('Cuiaba') ||
-      timeZone.includes('Bahia') ||
-      timeZone.includes('Maceio') ||
-      timeZone.includes('Campo_Grande') ||
-      timeZone.includes('Porto_Velho') ||
-      timeZone.includes('Noronha')
-    ) {
-      return 'BRL';
-    }
-
-    // Europa
-    if (timeZone.startsWith('Europe/') || ['de', 'fr', 'es', 'it', 'nl', 'pt-pt'].some((l) => userLang.startsWith(l))) {
-      return 'EUR';
-    }
-
-    return 'USD';
-  } catch {
-    return 'BRL';
-  }
-}
-
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, currentTier }) => {
   const { lang, t } = useI18n();
+  const { currency } = useCurrency();
 
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly');
-  const [currency, setCurrency] = useState<SupportedCurrency>(detectDeviceCurrency);
   const [loading, setLoading] = useState(false);
   const [stripeNotice, setStripeNotice] = useState<string | null>(null);
-
-  // Consulta automática da moeda por IP no backend ao abrir o modal
-  useEffect(() => {
-    if (!isOpen) return;
-
-    let isMounted = true;
-    fetch('/api/geo-currency')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data && (data.currency === 'BRL' || data.currency === 'EUR' || data.currency === 'USD')) {
-          setCurrency(data.currency);
-        }
-      })
-      .catch(() => {
-        // Fallback silencioso para detecção do navegador/fuso
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -82,7 +27,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
     setLoading(true);
     setStripeNotice(null);
     try {
-      const res = await api.getCheckoutSession(cycle);
+      const res = await api.getCheckoutSession(cycle, currency);
       if (res.configured && res.checkoutUrl) {
         window.location.href = res.checkoutUrl;
       } else {
@@ -103,9 +48,15 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
   const currentPrices = PLAN_CONFIGS.premium.prices[currency];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="upgrade-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in"
+    >
       <div className="relative w-full max-w-xl rounded-3xl bg-white p-5 sm:p-7 md:p-8 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
         <button
+          type="button"
           onClick={onClose}
           aria-label={t('cancel')}
           className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
@@ -117,7 +68,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           <div className="inline-flex h-13 w-13 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 mb-2.5">
             <Sparkles className="h-6 w-6" />
           </div>
-          <h2 className="text-xl sm:text-2xl font-black text-slate-800 font-heading">
+          <h2 id="upgrade-modal-title" className="text-xl sm:text-2xl font-black text-slate-800 font-heading">
             {t('upgradeModalTitle')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto text-balance">
@@ -125,11 +76,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           </p>
 
           {/* Billing cycle selector */}
-          <div className="mt-4 flex flex-col sm:flex-row w-full max-w-md mx-auto rounded-2xl bg-slate-100 p-1 gap-1">
+          <div className="mt-3 flex flex-col sm:flex-row w-full max-w-md mx-auto rounded-2xl bg-slate-100 p-1 gap-1">
             <button
               type="button"
               onClick={() => setCycle('monthly')}
-              className={`min-h-[42px] sm:min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center text-center ${
+              className={`min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center text-center ${
                 cycle === 'monthly' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -138,7 +89,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             <button
               type="button"
               onClick={() => setCycle('yearly')}
-              className={`min-h-[42px] sm:min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-center ${
+              className={`min-h-[44px] flex-1 py-2 px-3 text-xs font-bold rounded-xl transition flex items-center justify-center gap-1.5 text-center ${
                 cycle === 'yearly' ? 'bg-amber-500 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -227,7 +178,10 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
             : `${t('subscribeBtn')} (${formatCurrencyPrice(currentPrices.monthly, currency)}/${t('perMonth')})`}
         </button>
 
-        <p className="mt-3 text-center text-xs text-slate-400">
+        <p className="mt-2.5 text-center text-[11px] text-slate-400 leading-relaxed">
+          {t('currencyDisclaimer')}
+        </p>
+        <p className="mt-1 text-center text-xs text-slate-400">
           {t('cancelAnytimeNote')}
         </p>
       </div>
