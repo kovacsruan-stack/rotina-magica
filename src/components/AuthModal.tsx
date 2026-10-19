@@ -52,6 +52,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   // Forgot password states
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [devTokenNotice, setDevTokenNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -149,13 +150,29 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleConfirmReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
-    setLoading(true);
     setError(null);
+
+    if (newPassword.length < 8 || newPassword.length > 128 || (!/[\d!@#$%^&*(),.?":{}|<>_\-+=;~/'\\[\]]/.test(newPassword) && !newPassword.includes(String.fromCharCode(96)))) {
+      setError(lang === 'en-US'
+        ? 'Use 8–128 characters and include at least one number or special symbol.'
+        : 'Use de 8 a 128 caracteres e inclua pelo menos um número ou símbolo especial.');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError(lang === 'en-US' ? 'The passwords do not match.' : 'As senhas não coincidem.');
+      return;
+    }
+
+    setLoading(true);
     try {
-      const res = await api.resetPassword(resetToken, newPassword);
+      const res = await api.resetPassword(resetToken.trim(), newPassword);
       setSuccessMsg(res.message);
       setMode('login');
       setPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setResetToken('');
       setDevTokenNotice(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar nova senha.');
@@ -518,9 +535,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="password"
                   required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
                   placeholder={t('newPasswordLabel')}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-amber-500 outline-hidden"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  placeholder={lang === 'en-US' ? 'Confirm new password' : 'Confirme a nova senha'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   className="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 text-xs focus:border-amber-500 outline-hidden"
                 />
                 <button
