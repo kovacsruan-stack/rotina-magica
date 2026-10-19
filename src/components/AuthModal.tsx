@@ -18,6 +18,7 @@ import { api } from '../api.ts';
 import type { FamilySnapshot } from '../domain/types.ts';
 import { useI18n, Language } from '../i18n/index.ts';
 import { LumiMascot } from './LumiMascot.tsx';
+import { validatePasswordStrength } from '../domain/password-policy.ts';
 
 interface AuthModalProps {
   isOpen?: boolean;
@@ -152,10 +153,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (loading) return;
     setError(null);
 
-    if (newPassword.length < 8 || newPassword.length > 128 || (!/[\d!@#$%^&*(),.?":{}|<>_\-+=;~/'\\[\]]/.test(newPassword) && !newPassword.includes(String.fromCharCode(96)))) {
+    const passwordPolicy = validatePasswordStrength(newPassword);
+    if (!passwordPolicy.valid) {
       setError(lang === 'en-US'
         ? 'Use 8–128 characters and include at least one number or special symbol.'
-        : 'Use de 8 a 128 caracteres e inclua pelo menos um número ou símbolo especial.');
+        : (passwordPolicy.reason || 'A senha não atende aos requisitos de segurança.'));
       return;
     }
 

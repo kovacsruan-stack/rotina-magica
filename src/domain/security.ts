@@ -24,29 +24,7 @@ export function validateEmail(email: string): { valid: boolean; normalized: stri
   return { valid: true, normalized };
 }
 
-export function validatePasswordStrength(password: string): { valid: boolean; reason?: string } {
-  if (!password || typeof password !== 'string') {
-    return { valid: false, reason: 'A senha é obrigatória.' };
-  }
-
-  if (password.length < 8) {
-    return { valid: false, reason: 'A senha deve conter no mínimo 8 caracteres.' };
-  }
-
-  if (password.length > 128) {
-    return { valid: false, reason: 'A senha deve conter no máximo 128 caracteres.' };
-  }
-
-  const hasNumberOrSymbol = /[\d!@#$%^&*(),.?":{}|<>_\-+~`[\]\\/='";]/.test(password);
-  if (!hasNumberOrSymbol) {
-    return {
-      valid: false,
-      reason: 'A senha deve conter pelo menos um número ou símbolo especial.'
-    };
-  }
-
-  return { valid: true };
-}
+export { validatePasswordStrength } from './password-policy.ts';
 
 export function hashSecretSecure(secret: string): string {
   const salt = crypto.randomBytes(16);
