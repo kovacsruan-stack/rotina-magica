@@ -1962,6 +1962,11 @@ export async function startServer() {
   }
   console.log(`[Persistência] Modo validado: ${persistenceCheck.mode}`);
 
+  if ('initialize' in dbStore && typeof (dbStore as any).initialize === 'function') {
+    await (dbStore as any).initialize();
+    console.log('[Persistência] Estado Supabase carregado e validado antes de aceitar requisições.');
+  }
+
   const PORT = Number(process.env.PORT) || 3001;
 
   if (process.env.NODE_ENV !== 'production') {

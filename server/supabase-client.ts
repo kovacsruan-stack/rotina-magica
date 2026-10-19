@@ -47,13 +47,15 @@ export function validatePersistenceEnvironment(): { valid: boolean; mode: 'supab
       };
     }
 
-    // Fail closed: SupabaseRestClient exists, but JsonDbStore still reads/writes JSON.
-    // Credentials alone do not mean production persistence is actually wired up.
-    return {
-      valid: false,
-      mode: 'supabase',
-      error: 'CRÍTICO: credenciais Supabase detectadas, mas o armazenamento ativo ainda é JsonDbStore (arquivo JSON). Integre e teste o adaptador Supabase antes de habilitar produção.'
-    };
+    // Credentials alone never bypass the gate: require explicit opt-in to the versioned adapter.
+    if (process.env.ROTINA_MAGICA_PERSISTENCE_ADAPTER !== 'supabase-jsonb-v1') {
+      return {
+        valid: false,
+        mode: 'supabase',
+        error: 'CRÍTICO: adaptador Supabase não habilitado. Após aplicar a migração e validar a persistência, configure ROTINA_MAGICA_PERSISTENCE_ADAPTER=supabase-jsonb-v1.'
+      };
+    }
+    return { valid: true, mode: 'supabase' };
   }
 
   return {
@@ -83,6 +85,26 @@ export class SupabaseRestClient {
     };
   }
 
+  async rpc(functionName: string, args: Record<string, unknown>): Promise<{ data: any | null; error: string | null }> {
+    if (!/^[a-z][a-z0-9_]*$/.test(functionName)) {
+    return { data: null, error: 'Nome de função RPC inválido.' };
+  }
+    try {
+    const res = await fetch(this.config.url + '/rest/v1/rpc/' + functionName, {
+    method: 'POST',
+    headers: { ...this.headers, 'Prefer': 'return=representation' },
+    body: JSON.stringify(args)
+    });
+    if (!res.ok) {
+    const errBody = await res.text();
+    return { data: null, error: 'Supabase RPC HTTP ' + res.status + ': ' + errBody };
+  }
+    const text = await res.text();
+    return { data: text ? JSON.parse(text) : null, error: null };
+    } catch (err: any) {
+    return { data: null, error: err?.message || 'Erro de conexão com Supabase RPC' };
+  }
+  }
   async from(table: string) {
     const baseUrl = `${this.config.url}/rest/v1/${table}`;
     const headers = this.headers;

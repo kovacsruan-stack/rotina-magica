@@ -232,3 +232,13 @@ O projeto **Rotina Mágica** possui uma base SaaS ampla, com testes automatizado
 - Validação local nesta branch: npm ci (0 vulnerabilidades reportadas), npm run lint, npm test (85/85), npm run build, npm audit --omit=dev --audit-level=high (0 vulnerabilidades) e git diff --check — aprovados.
 - O workflow foi adicionado ao código, mas ainda precisa ser executado pelo GitHub Actions após o merge; nenhum status remoto foi presumido.
 - Bloqueios de produção permanecem: adaptador de persistência Supabase ainda não conectado ao store ativo; credenciais e entrega real de e-mail Resend não verificadas; Stripe não homologado com checkout e webhook reais em sandbox; smoke test de navegador ainda cobre apenas a landing page. Não foi feito deploy.
+
+
+## 2026-10-19 — Adaptador de persistência Supabase (pronto para revisão; ainda não ativado)
+
+- Criado o SupabaseDbStore com carregamento obrigatório do snapshot antes de o servidor aceitar tráfego e persistência via JSONB no Supabase.
+- Incluído controle de versão compare-and-swap na função save_app_state para impedir sobrescrita silenciosa por instâncias concorrentes. Conflitos falham explicitamente e atualizam o cache local.
+- Adicionada migração SQL da linha singleton e função RPC, ferramenta de importação explícita do JSON local com confirmação dupla e recusa de sobrescrita de estado remoto já utilizado.
+- A ativação exige NODE_ENV=production, credenciais válidas e ROTINA_MAGICA_PERSISTENCE_ADAPTER=supabase-jsonb-v1. Sem o opt-in, a proteção de produção continua bloqueando a inicialização.
+- Validação local desta branch: lint aprovado; npm test **89/89**; build aprovado; auditoria de dependências de produção com 0 vulnerabilidades de alta gravidade; smoke test Chromium aprovado em desktop e mobile; git diff --check aprovado.
+- Limitações: não foi possível conectar ao projeto Supabase real nem aplicar a migração porque não foi verificada a disponibilidade das credenciais. O armazenamento usa um snapshot JSONB compatível com o modelo atual, não o mapeamento relacional completo. Não habilitar em produção antes de aplicar SQL, importar/verificar os dados existentes e executar testes reais de homologação.

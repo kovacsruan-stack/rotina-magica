@@ -440,6 +440,14 @@ describe('Rotina Mágica — Testes de Integração Full Stack e Segurança de A
     const prodValidCheck = validatePersistenceEnvironment();
     assert.equal(prodValidCheck.valid, false);
     assert.equal(prodValidCheck.mode, 'supabase');
-    assert.match(prodValidCheck.error || '', /JsonDbStore.*arquivo JSON/i);
+    assert.match(prodValidCheck.error || '', /adaptador Supabase não habilitado/i);
+
+    // 4. A opção explícita reconhece o adaptador versionado, mas o startup ainda
+    // precisa carregar a linha remota antes de aceitar requisições.
+    process.env.ROTINA_MAGICA_PERSISTENCE_ADAPTER = 'supabase-jsonb-v1';
+    const optedInCheck = validatePersistenceEnvironment();
+    assert.equal(optedInCheck.valid, true);
+    assert.equal(optedInCheck.mode, 'supabase');
+    delete process.env.ROTINA_MAGICA_PERSISTENCE_ADAPTER;
   });
 });
