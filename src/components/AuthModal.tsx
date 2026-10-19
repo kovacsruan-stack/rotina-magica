@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Sparkles,
   ShieldCheck,
   Mail,
   Lock,
@@ -90,13 +89,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setError(null);
 
     if (!lgpdConsent) {
-      setError('É obrigatório assinalar o consentimento expresso para o tratamento dos dados infantis (LGPD, Art. 14).');
+      setError(
+        lang === 'en-US'
+          ? 'Express guardian consent is required for processing child routine data (LGPD Art. 14).'
+          : 'É obrigatório assinalar o consentimento expresso para o tratamento dos dados infantis (LGPD, Art. 14).'
+      );
       setLoading(false);
       return;
     }
 
     if (!/^\d{4}$/.test(parentPin.trim())) {
-      setError('O PIN parental deve conter exatamente 4 dígitos numéricos.');
+      setError(
+        lang === 'en-US'
+          ? 'Parental PIN must contain exactly 4 numeric digits.'
+          : 'O PIN parental deve conter exatamente 4 dígitos numéricos.'
+      );
       setLoading(false);
       return;
     }
@@ -158,13 +165,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in"
+    >
       <div className="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-2xl border border-slate-100 my-auto">
-        {/* Close Button */}
         {onClose && (
           <button
+            type="button"
             onClick={onClose}
-            aria-label="Fechar"
+            aria-label={t('closeBtn')}
             className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center z-10"
           >
             <X className="h-5 w-5" />
@@ -174,7 +185,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Top Header with Language Switcher */}
         <div className="flex items-center justify-between mb-4 pr-10">
           <div className="flex items-center gap-2">
-            <LumiMascot expression="happy" size="sm" />
+            <LumiMascot expression="happy" size="sm" lang={lang} />
             <span className="font-extrabold text-slate-800 text-sm font-heading">
               {t('appName')}
             </span>
@@ -183,7 +194,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <button
             type="button"
             onClick={toggleLanguage}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 min-h-[40px]"
+            className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1 min-h-[44px]"
           >
             <Globe className="h-3.5 w-3.5" />
             <span>{lang === 'pt-BR' ? 'PT' : 'EN'}</span>
@@ -193,11 +204,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Brand & Purpose Title */}
         <div className="text-center mb-5">
           <h2 className="text-2xl font-black text-slate-800 tracking-tight font-heading">
-            {mode === 'register' ? t('tabRegister') : t('loginTitle')}
+            {mode === 'register'
+              ? t('tabRegister')
+              : mode === 'forgot'
+              ? t('forgotTitle')
+              : t('loginTitle')}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto text-balance">
             {mode === 'register'
-              ? 'Comece gratuitamente com 1 perfil infantil e até 10 missões ativas!'
+              ? t('registerSubtitle')
+              : mode === 'forgot'
+              ? t('forgotSubtitle')
               : t('loginSubtitle')}
           </p>
         </div>
@@ -211,7 +228,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               mode === 'register' ? 'bg-white text-slate-800 shadow-xs' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
-            {t('tabRegister')} (Grátis)
+            {t('tabRegister')} ({t('freeBadgeShort')})
           </button>
           <button
             type="button"
@@ -225,14 +242,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         </div>
 
         {error && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl bg-rose-50 p-3.5 text-xs text-rose-700 font-medium">
+          <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-2xl bg-rose-50 p-3.5 text-xs text-rose-700 font-medium">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {successMsg && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-xs text-emerald-700 font-medium">
+          <div role="status" className="mb-4 flex items-start gap-2.5 rounded-2xl bg-emerald-50 p-3.5 text-xs text-emerald-700 font-medium">
             <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{successMsg}</span>
           </div>
@@ -341,20 +358,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
-                Nome do Primeiro Filho(a) (opcional)
+                {t('firstChildNameLabel')}
               </label>
               <div className="relative">
                 <Smile className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
-                  placeholder="Ex: Arthur, Sofia, Lucas..."
+                  placeholder={t('firstChildNamePlaceholder')}
                   value={childName}
                   onChange={(e) => setChildName(e.target.value)}
                   className="w-full min-h-[44px] pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:border-amber-500 focus:ring-2 focus:ring-amber-200 outline-hidden transition"
                 />
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
-                Criaremos missões diárias prontas para começar a rotina mágica!
+                {t('firstChildNameHint')}
               </p>
             </div>
 
@@ -449,10 +466,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* FORGOT PASSWORD FORM */}
         {mode === 'forgot' && (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">
-              {t('forgotSubtitle')}
-            </p>
-
             <form onSubmit={handleRequestReset} className="space-y-3">
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -482,7 +495,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {devTokenNotice && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
-                <span className="font-bold">Token de Desenvolvimento Gerado:</span>
+                <span className="font-bold">{t('devTokenGenerated')}</span>
                 <p className="font-mono text-[10px] break-all mt-1 bg-white p-1.5 rounded-lg border border-amber-200">
                   {devTokenNotice}
                 </p>
@@ -523,7 +536,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <button
               type="button"
               onClick={() => { setMode('login'); setError(null); }}
-              className="w-full min-h-[40px] text-center text-xs text-slate-500 hover:text-slate-800 font-medium"
+              className="w-full min-h-[44px] text-center text-xs text-slate-500 hover:text-slate-800 font-medium"
             >
               {t('backToLogin')}
             </button>

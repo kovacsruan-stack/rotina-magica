@@ -8,3 +8,16 @@ coverage/
 !.env.example
 .playwright-cli/
 data/*.tmp
+data/*.bak
+data/*.json
+!data/.gitkeep
+.venv/
+tts-kokoro/.venv/
+**/__pycache__/
+*.pyc
+*.wav
+
+# Backups generated during local editing; keep files on disk but out of Git status.
+*.bak
+*.bak.*
+backups/

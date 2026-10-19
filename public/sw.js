@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rotina-magica-shell-v1';
+const CACHE_NAME = 'rotina-magica-shell-v2';
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/icons/lumi.svg'];
 
 self.addEventListener('install', (event) => {
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/images/')) {
     event.respondWith(
       caches.match(request).then(async (cached) => {
         if (cached) return cached;

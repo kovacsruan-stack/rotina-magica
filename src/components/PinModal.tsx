@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Lock, X, AlertCircle } from 'lucide-react';
 import { useI18n } from '../i18n/index.ts';
 
@@ -13,48 +13,93 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
   const { t } = useI18n();
 
   const [pin, setPin] = useState('');
+  const pinRef = useRef('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen) return null;
+  const submitPin = useCallback(
+    async (candidatePin: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        await onVerify(candidatePin);
+        pinRef.current = '';
+        setPin('');
+        onSuccess();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'PIN incorreto.');
+        pinRef.current = '';
+        setPin('');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [onVerify, onSuccess]
+  );
 
-  const handleDigit = (digit: string) => {
-    if (pin.length < 4) {
-      const nextPin = pin + digit;
+  const handleDigit = useCallback(
+    (digit: string) => {
+      if (loading) return;
+      const currentPin = pinRef.current;
+      if (currentPin.length >= 4) return;
+      const nextPin = currentPin + digit;
+      pinRef.current = nextPin;
       setPin(nextPin);
       setError(null);
-      if (nextPin.length === 4) {
-        submitPin(nextPin);
+      // Submit once from the event handler, never from a React state updater.
+      if (nextPin.length === 4) void submitPin(nextPin);
+    },
+    [loading, submitPin]
+  );
+
+  const handleBackspace = useCallback(() => {
+    if (loading) return;
+    const nextPin = pinRef.current.slice(0, -1);
+    pinRef.current = nextPin;
+    setPin(nextPin);
+    setError(null);
+  }, [loading]);
+
+  // Suporte completo a teclado físico (0-9, Backspace, Escape)
+  useEffect(() => {
+    if (!isOpen) {
+      pinRef.current = '';
+      setPin('');
+      setError(null);
+      return;
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        handleDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
       }
-    }
-  };
+    };
 
-  const handleBackspace = () => {
-    setPin((prev) => prev.slice(0, -1));
-    setError(null);
-  };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, handleDigit, handleBackspace, onClose]);
 
-  const submitPin = async (candidatePin: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      await onVerify(candidatePin);
-      setPin('');
-      onSuccess();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'PIN incorreto.');
-      setPin('');
-    } finally {
-      setLoading(false);
-    }
-  };
+  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pin-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+    >
       <div className="relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 text-center">
         <button
+          type="button"
           onClick={onClose}
-          aria-label="Fechar"
+          aria-label={t('closeBtn')}
           className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <X className="h-5 w-5" />
@@ -64,7 +109,7 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
           <Lock className="h-7 w-7" />
         </div>
 
-        <h3 className="text-xl font-bold text-slate-800 font-heading">
+        <h3 id="pin-modal-title" className="text-xl font-bold text-slate-800 font-heading">
           {t('parentAccessTitle')}
         </h3>
         <p className="mt-1 text-xs sm:text-sm text-slate-500 max-w-xs mx-auto">
@@ -72,7 +117,7 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
         </p>
 
         {/* PIN Indicators */}
-        <div className="my-5 flex justify-center gap-3">
+        <div className="my-5 flex justify-center gap-3" aria-live="polite">
           {[0, 1, 2, 3].map((index) => {
             const filled = pin.length > index;
             return (
@@ -89,13 +134,16 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
         </div>
 
         {error && (
-          <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-600">
+          <div
+            role="alert"
+            className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-rose-50 p-3 text-xs font-medium text-rose-600"
+          >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
 
-        {/* Numeric keypad (min 44px touch targets) */}
+        {/* Numeric keypad (min 48px touch targets) */}
         <div className="grid grid-cols-3 gap-2">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
             <button
