@@ -71,7 +71,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <span className="font-extrabold text-sm sm:text-base md:text-lg tracking-tight text-slate-800 font-heading">
+              <span className="font-extrabold text-xs sm:text-base md:text-lg tracking-tight text-slate-800 font-heading truncate max-w-[100px] xs:max-w-none">
                 {t('appName')}
               </span>
               <button
