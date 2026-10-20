@@ -3,6 +3,9 @@ import type {
   ChildProfile,
   DayOfWeek,
   FamilySnapshot,
+  LumiAccessoryId,
+  LumiCustomization,
+  LumiSceneryId,
   Mission,
   MissionCategory,
   MissionFrequency,
@@ -323,6 +326,49 @@ export const api = {
     return request<{ snapshot: FamilySnapshot }>(`/api/redemptions/${redemptionId}/status`, {
       method: 'POST',
       body: JSON.stringify({ nextStatus, responseNote })
+    });
+  },
+
+  // Lumi Shop & Customization
+  async updateLumiCustomization(
+    childId: string,
+    customization: Partial<LumiCustomization>
+  ): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>(`/api/children/${childId}/lumi-customization`, {
+      method: 'POST',
+      body: JSON.stringify(customization)
+    });
+  },
+
+  async buyLumiShopItem(
+    childId: string,
+    itemId: LumiAccessoryId | LumiSceneryId
+  ): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>(`/api/children/${childId}/lumi-shop/buy`, {
+      method: 'POST',
+      body: JSON.stringify({ itemId })
+    });
+  },
+
+  // Ready-Made Templates
+  async applyRoutineTemplatePack(
+    packId: string,
+    targetChildId?: string
+  ): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>('/api/templates/apply-routine', {
+      method: 'POST',
+      body: JSON.stringify({ packId, targetChildId })
+    });
+  },
+
+  async applyRewardTemplate(
+    templateId: string,
+    targetChildId?: string,
+    costStars?: number
+  ): Promise<{ snapshot: FamilySnapshot }> {
+    return request<{ snapshot: FamilySnapshot }>('/api/templates/apply-reward', {
+      method: 'POST',
+      body: JSON.stringify({ templateId, targetChildId, costStars })
     });
   },
 

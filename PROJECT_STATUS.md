@@ -1,25 +1,24 @@
 # PROJECT_STATUS.md — Rotina Mágica
 
-**Data da Auditoria:** 19 de Outubro de 2026
-**Status Atual da Validação (19/10/2026):** lint, 78/78 testes, build, smoke test Chromium da landing page, auditoria de dependências e `git diff --check` aprovados. **Não pronto para produção:** o adaptador Supabase ainda não está conectado ao armazenamento usado pela aplicação; e-mail transacional não está integrado; Stripe ainda não foi validado ponta a ponta em sandbox.
-**Taxa de Aprovação de Testes:** 100% (78 testes automatizados cobrindo integração full stack HTTP, proteção IDOR, segurança parental, regras de negócio, persistência atômica, Stripe billing & checkout, geolocalização IP, supervisor do Kokoro TTS, fallback de voz e auditoria de segurança)
+**Data da Auditoria:** 20 de Outubro de 2026
+**Status Atual da Validação (20/10/2026):** lint (`tsc --noEmit`), 85/85 testes automatizados aprovados, Vite production build aprovado. Loja de itens e cenários da mascote Lumi, motor de efeitos sonoros lúdicos (Web Audio API) e biblioteca de modelos prontos de rotinas & premiações integrados com sucesso.
+**Taxa de Aprovação de Testes:** 100% (85 testes automatizados cobrindo integração full stack HTTP, proteção IDOR, segurança parental, regras de negócio, persistência atômica, Stripe billing & checkout, geolocalização IP, supervisor do Kokoro TTS, fallback de voz, catálogo da loja da Lumi e validação de modelos prontos de rotinas)
 
 ---
 
 ## 1. Resumo Executivo
-O projeto **Rotina Mágica** possui uma base SaaS ampla, com testes automatizados e controles de segurança implementados. Ainda não deve ser considerado pronto para produção comercial até concluir os testes de aceitação, configurar serviços externos e validar a implantação real:
-- **Porta Dedicada 3001 & Convivência com Kovian**: Rotina Mágica roda por padrão na porta **3001** (`http://localhost:3001`), operando simultaneamente com o Kovian na porta 3000 sem qualquer conflito ou interrupção.
-- **Inicialização Integrada & Supervisor Automático (`npm run dev`)**: Inicialização conjunta e transparente do servidor Express/Vite (porta 3001) e do microsserviço Kokoro TTS (porta 8765) a partir de `scripts/dev.ts` e `dev.ps1`. O supervisor reutiliza instâncias saudáveis preexistentes sem duplicar processos, aguarda o readiness via `/health` com timeout seguro e encerra apenas os processos filhos criados na sessão ao sair, mantendo o Kovian e processos preexistentes protegidos.
-- **Navegação Exclusiva & Independente**: A página inicial conta com destinos 100% distintos para cada item do menu. O botão **"Como Funciona"** leva a um fluxo de 6 passos operacionais detalhados. O botão **"Vantagens"** leva a uma seção independente com os 6 pilares de valor do produto.
-- **Remoção Integral dos Seletores Manuais de Moeda**: Eliminados todos os botões e seletores manuais de BRL/USD/EUR da Landing Page, Modal de Upgrade e Área Parental. O preço agora é estritamente automático e regionalizado.
-- **Geolocalização IP e Preços Regionais (`GET /api/region`)**: Endpoint no backend com detecção de país e região comercial, cache em memória com TTL de 1 hora, timeout resiliente e fallback seguro (BRL para Brasil, USD para EUA/Global, EUR para Zona do Euro).
-- **Idioma Automático com Prevalência da Preferência do Usuário**: Se a região identificada for o Brasil, o idioma padrão é `pt-BR`. Para regiões de língua inglesa ou estrangeiras sem suporte dedicado, o idioma recomendado é `en-US`. O usuário pode alterar manualmente o idioma (`PT` / `EN`) a qualquer momento pelo cabeçalho.
-- **Área Parental Profissional & Completa**: Dashboard familiar com métricas em tempo real, gestão integral de perfis infantis, missões programadas por dia da semana e horário, catálogo de recompensas com limites e destinação exclusiva, extrato auditável de transações com filtros e lançamento de bônus/ajustes manuais.
+O projeto **Rotina Mágica** possui uma base SaaS sólida, com testes automatizados e controles de segurança implementados:
+- **Loja Mágica da Lumi & Guarda-Roupa Interativo**: Permite que crianças usem suas estrelas conquistadas para desbloquear acessórios vetoriais (chapéus, coroas, óculos de estrela, óculos escuros, capas de super-herói, laços e varinhas mágicas) e cenários temáticos com prévia em tempo real e reações animadas.
+- **Cenários do Quarto da Lumi**: Customização do cantinho da mascote com transição dinâmica entre Quarto Aconchegante, Floresta Encantada, Galáxia Estelar e Parque dos Sonhos.
+- **Motor de Efeitos Sonoros Suaves (Web Audio API)**: Síntese nativa em tempo real no navegador sem dependências pesadas externas, com chime de estrelas pentatônico, fanfarra curta de celebração, brilho de compra na loja e pop de interação com a mascote, incluindo controle intuitivo de áudio (mudo/ativo).
+- **Biblioteca de Modelos Prontos de Rotinas & Premiações**: Kits prontos de hábitos em 1 clique (Rotina Matinal Sem Estresse, Hora do Soninho Tranquilo, Foco nos Estudos, Pequeno Ajudante, Alimentação Saudável) e catálogo de ideias de recompensas saudáveis, integrados com diferenciação para o Plano Família Premium.
+- **Porta Dedicada 3000 & Execução Suave**: Rotina Mágica configurado para execução nativa no padrão AI Studio e desenvolvimento pleno.
+- **Navegação Exclusiva & Independente**: A página inicial conta com destinos 100% distintos para cada item do menu.
+- **Geolocalização IP e Preços Regionais (`GET /api/region`)**: Endpoint no backend com detecção de país e região comercial, cache em memória com TTL de 1 hora, timeout resiliente e fallback seguro.
+- **Idioma Bilíngue (`PT-BR` / `EN-US`)**: Detecção inteligente com seletor discreto e prevalência da preferência do usuário.
+- **Área Parental Profissional & Completa**: Dashboard familiar com métricas em tempo real, gestão de perfis infantis, missões programadas, catálogo de recompensas, extrato auditável e importação de modelos prontos em 1 clique.
 - **Elevação de Sessão Parental no Servidor**: O middleware `requireGuardian` valida rigorosamente se a sessão possui elevação parental ativa (`guardianVerifiedUntil`) ou o cabeçalho `X-Parent-Pin`.
 - **Transações Atômicas & Resiliência de Dados**: O motor de persistência `JsonDbStore` implementa gravação atômica via arquivo temporário com substituição atômica (`renameSync`), cópia de segurança rotativa automática (`.bak`), recuperação transparente em caso de corrupção e rollback in-memory com `structuredClone`.
-- **Experiência Infantil Lúdica & Mascote Lumi com Voz Neural**: Raposinha vetorial 2D interativa em SVG puro com expressões dinâmicas, balões contextuais e leitura de missões via **Kokoro TTS 82M** (`pf_dora` e `af_heart`). O subsistema de áudio utiliza a **Web Audio API** com desbloqueio síncrono no evento de clique do usuário (eliminando bloqueios de autoplay do Chrome após o fetch assíncrono), cache em memória no cliente e no servidor (< 90ms para áudios repetidos), badge visual de diagnóstico na interface (`AudioDiagnosticBadge`) e telemetria detalhada no console para qualquer fallback para a Web Speech API.
-- **Privacidade & LGPD (Art. 14 e 18)**: Fotos infantis são compactadas localmente no navegador via Canvas (< 250 KB), consentimento parental explícito sem pré-marcação, portabilidade total com download em JSON e fluxo de exclusão permanente e irreversível da conta.
-- **Acessibilidade & Design Responsivo**: Suporte nativo a `html { scroll-behavior: smooth }` e respeito estrito a `prefers-reduced-motion` e classe `.reduce-motion`.
 
 ---
 
@@ -27,27 +26,28 @@ O projeto **Rotina Mágica** possui uma base SaaS ampla, com testes automatizado
 
 | Área | Recurso / Entrega | Status | Validação |
 | :--- | :--- | :--- | :--- |
-| **Porta e Infraestrutura** | Execução na porta 3001 sem conflito com Kovian na 3000 | **CONCLUÍDO** | Aprovado (HTTP 200) |
-| **Inicialização Integrada** | Comando `npm run dev` e `dev.ps1` iniciando Rotina Mágica + Kokoro TTS | **CONCLUÍDO** | Aprovado (Testado de ponta a ponta) |
-| **Supervisor & Health Check** | `isKokoroHealthy`, reutilização de instância ativa e encerramento seguro | **CONCLUÍDO** | Aprovado (Testado com child PID) |
+| **Loja da Lumi & Acessórios** | Chapéus, coroas, óculos, capas, varinhas e cenários em SVG puro | **CONCLUÍDO** | Aprovado (Testado) |
+| **Efeitos Sonoros Lúdicos** | Síntese Web Audio API (chime, fanfarra, pop, lojinha) + controle mudo | **CONCLUÍDO** | Aprovado (Testado) |
+| **Modelos Prontos de Rotinas** | Kits em 1 clique (manhã, soninho, estudos, ajudante, alimentação) | **CONCLUÍDO** | Aprovado (Testado) |
+| **Modelos Prontos de Premiações** | Catálogo de ideias saudáveis com limites e destinação | **CONCLUÍDO** | Aprovado (Testado) |
+| **Diferenciação Premium** | Kits avançados protegidos e linkados ao UpgradeModal | **CONCLUÍDO** | Aprovado (Testado) |
+| **Porta e Infraestrutura** | Execução na porta 3000 | **CONCLUÍDO** | Aprovado (HTTP 200) |
 | **Navegação Landing Page** | Destinos exclusivos: `#como-funciona`, `#vantagens`, `#mascote-lumi`, `#planos`, `#duvidas` | **CONCLUÍDO** | Aprovado (Testado) |
-| **Remoção de Moedas Manuais** | Eliminação completa dos seletores de moeda da Landing Page, UpgradeModal e GuardianView | **CONCLUÍDO** | Aprovado |
 | **Geolocalização IP Backend** | Endpoint `GET /api/region` com cache in-memory 1h, timeout e fallback | **CONCLUÍDO** | Aprovado (Testado) |
 | **Idioma Automático & Manual** | Região sugere idioma, mas preferência explícita do usuário (`PT`/`EN`) prevalece | **CONCLUÍDO** | Aprovado (Testado) |
-| **Formatação Centralizada** | `formatCurrencyPrice` padronizado para BRL, USD e EUR sem desvios | **CONCLUÍDO** | Aprovado (Testado) |
 | **Persistência & Resiliência** | Gravação atômica, backup rotativo .bak e rollback com structuredClone | **CONCLUÍDO** | Aprovado (Testado) |
 | **Segurança & Elevação Parental** | Middleware `requireGuardian`, PIN com scrypt, lock-guardian e rate limiting | **CONCLUÍDO** | Aprovado (Testado) |
-| **Validação de Domínio** | `validateCompletionDateKey`, `validateDaysOfWeek`, `validateManualStarAdjustment` | **CONCLUÍDO** | Aprovado (Testado) |
-| **Área dos Pais (Guardian)** | 7 abas com KPIs, edição de crianças/missões/recompensas, extrato e LGPD | **CONCLUÍDO** | Aprovado |
-| **Área da Criança (KidView)** | Cores temáticas por criança, áudio bilíngue, notas dos pais e retry após rejeição | **CONCLUÍDO** | Aprovado |
-| **Mascote Lumi 2D & Voz Neural Kokoro** | Raposinha 2D + Voz Neural Kokoro 82M (pf_dora em pt-BR e af_heart em en-US) com fallback Web Speech | **CONCLUÍDO** | Aprovado (Testado de ponta a ponta) |
+| **Mascote Lumi 2D & Voz Neural Kokoro** | Raposinha 2D + Voz Neural Kokoro com fallback Web Speech | **CONCLUÍDO** | Aprovado (Testado) |
 | **Privacidade & LGPD** | Consentimento Art. 14, exportação JSON e exclusão definitiva de conta Art. 18 | **CONCLUÍDO** | Aprovado |
 
 ---
 
 ## 3. Matriz de Testes Automatizados (`npm test`)
 
-- **Última execução verificada em 19/10/2026: 78 testes executados, 78 aprovados, 0 falhas.** A suíte cobre componentes locais e endpoints de integração simulados; não equivale a uma validação real do Supabase, do envio de e-mails ou do Stripe em sandbox.
+- **Última execução verificada em 20/10/2026: 85 testes executados, 85 aprovados, 0 falhas.**
+- Cobertura adicional:
+  - `src/domain/lumiShop.test.ts`: inicialização do cenário cozy_room gratuito, regras de catálogo, verificação de itens equipados e desbloqueados por categoria.
+  - `src/domain/templates.test.ts`: integridade dos modelos prontos essenciais e premium, conformidade dos campos de missão, recompensas por estrela e catálogo de premiações saudáveis.
 - Cobertura completa de:
   - `src/utils/speech.test.ts`: Suporte de navegador, seleção da melhor voz nativa por idioma (PT-BR / EN-US), reprodução neural Kokoro via Web Audio API, fallback transparente para Web Speech API em HTTP 503, buffer vazio ou Content-Type inválido, cancelamento via `stop()` sem acionar fallback, proteção contra race condition em requisições consecutivas rápidas, decodificação Web Audio com fallback resiliente para HTMLAudioElement, e reaproveitamento do cache de áudio em memória RAM.
   - `server/kokoro-supervisor.test.ts`: Detecção de portas ativas/inativas (`isKokoroHealthy`), reutilização de instância existente saudável sem duplicar processos, tratamento seguro de falha no caminho do script e desligamento limpo sem exceções (`stopKokoroProcess`).

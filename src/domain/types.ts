@@ -41,6 +41,37 @@ export type RedemptionStatus =
   | 'rejected'
   | 'cancelled';
 
+export type LumiAccessoryId =
+  | 'wizard_hat'
+  | 'star_crown'
+  | 'party_hat'
+  | 'flower_wreath'
+  | 'adventurer_cap'
+  | 'star_glasses'
+  | 'cool_shades'
+  | 'reading_glasses'
+  | 'magic_cape'
+  | 'cozy_scarf'
+  | 'hero_badge'
+  | 'bowtie'
+  | 'magic_wand'
+  | 'star_lantern';
+
+export type LumiSceneryId =
+  | 'cozy_room'
+  | 'enchanted_forest'
+  | 'space_galaxy'
+  | 'dream_park';
+
+export interface LumiCustomization {
+  equippedHead?: LumiAccessoryId;
+  equippedFace?: LumiAccessoryId;
+  equippedNeck?: LumiAccessoryId;
+  equippedHand?: LumiAccessoryId;
+  equippedScenery: LumiSceneryId;
+  unlockedItems: Array<LumiAccessoryId | LumiSceneryId>;
+}
+
 export interface ChildProfile {
   id: string;
   familyId: string;
@@ -51,6 +82,7 @@ export interface ChildProfile {
   photoUrl?: string; // Optional child profile photo (sanitized compressed raster data URL)
   themeColor: ThemeColor;
   status: 'active' | 'archived';
+  lumiCustomization?: LumiCustomization;
   createdAt: string;
 }
 
@@ -89,12 +121,52 @@ export interface StarTransaction {
   id: string;
   familyId: string;
   childId: string;
-  type: 'mission_reward' | 'reward_redemption' | 'redemption_refund' | 'manual_adjustment';
+  type: 'mission_reward' | 'reward_redemption' | 'redemption_refund' | 'manual_adjustment' | 'lumi_shop_purchase';
   amount: number;
   description: string;
   referenceId?: string;
   idempotencyKey?: string;
   createdAt: string;
+}
+
+export interface TemplateMissionItem {
+  title: string;
+  titleEn?: string;
+  description?: string;
+  descriptionEn?: string;
+  category: MissionCategory;
+  icon: string;
+  starsReward: number;
+  daysOfWeek: DayOfWeek[];
+  scheduledTime?: string;
+  frequency: MissionFrequency;
+  requiresApproval: boolean;
+}
+
+export interface RoutineTemplatePack {
+  id: string;
+  title: string;
+  titleEn: string;
+  description: string;
+  descriptionEn: string;
+  icon: string;
+  category: MissionCategory;
+  targetAgeRange: string;
+  isPremiumOnly: boolean;
+  badge?: string;
+  missions: TemplateMissionItem[];
+}
+
+export interface RewardTemplateItem {
+  id: string;
+  title: string;
+  titleEn: string;
+  description: string;
+  descriptionEn: string;
+  icon: string;
+  suggestedCostStars: number;
+  category: 'experience' | 'privilege' | 'treat' | 'activity';
+  isPremiumOnly: boolean;
 }
 
 export interface Reward {

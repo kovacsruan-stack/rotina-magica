@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AudioDiagnosticBadge } from './AudioDiagnosticBadge.tsx';
+import type { LumiCustomization } from '../domain/types.ts';
 
 export type LumiExpression =
   | 'happy'
@@ -22,6 +23,7 @@ interface LumiMascotProps {
   onClick?: () => void;
   interactive?: boolean;
   lang?: 'pt-BR' | 'en-US';
+  customization?: LumiCustomization;
 }
 
 export const LumiMascot: React.FC<LumiMascotProps> = ({
@@ -31,7 +33,8 @@ export const LumiMascot: React.FC<LumiMascotProps> = ({
   className = '',
   onClick,
   interactive = false,
-  lang = 'pt-BR'
+  lang = 'pt-BR',
+  customization
 }) => {
   const [isTapped, setIsTapped] = useState(false);
   const [isWaving, setIsWaving] = useState(false);
@@ -154,6 +157,25 @@ export const LumiMascot: React.FC<LumiMascotProps> = ({
               fill="#FFFFFF"
             />
           </g>
+
+          {/* Accessory: Magic Cape (behind body) */}
+          {customization?.equippedNeck === 'magic_cape' && (
+            <g className="lumi-cape-flutter">
+              <path
+                d="M31 58C22 66 18 84 22 92C32 94 40 92 48 90C40 82 36 68 35 58Z"
+                fill="#DC2626"
+              />
+              <path
+                d="M69 58C78 66 82 84 78 92C68 94 60 92 52 90C60 82 64 68 65 58Z"
+                fill="#DC2626"
+              />
+              <path
+                d="M26 88C32 91 42 89 48 88C42 82 38 72 36 64C28 72 25 82 26 88Z"
+                fill="#B91C1C"
+                opacity="0.6"
+              />
+            </g>
+          )}
 
           {/* Ears with dark chocolate tips and soft creamy fluff */}
           <g>
@@ -420,15 +442,137 @@ export const LumiMascot: React.FC<LumiMascotProps> = ({
             />
           )}
 
-          {/* Star Necklace / Magic Pendant */}
-          <g transform="translate(50, 68)">
-            <path d="M-7 -3Q0 1 7 -3" stroke="#D97706" strokeWidth="1.2" fill="none" strokeLinecap="round" />
-            <circle cx="0" cy="0" r="3.4" fill="#F59E0B" stroke="#B45309" strokeWidth="0.8" />
-            <polygon
-              points="0,-2.3 0.7,-0.7 2.4,-0.7 1,0.4 1.5,2 0,1 -1.5,2 -1,0.4 -2.4,-0.7 -0.7,-0.7"
-              fill="#FEF3C7"
-            />
-          </g>
+          {/* Star Necklace / Magic Pendant (default when no special neckwear) */}
+          {(!customization?.equippedNeck || customization.equippedNeck === 'magic_cape') && (
+            <g transform="translate(50, 68)">
+              <path d="M-7 -3Q0 1 7 -3" stroke="#D97706" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+              <circle cx="0" cy="0" r="3.4" fill="#F59E0B" stroke="#B45309" strokeWidth="0.8" />
+              <polygon
+                points="0,-2.3 0.7,-0.7 2.4,-0.7 1,0.4 1.5,2 0,1 -1.5,2 -1,0.4 -2.4,-0.7 -0.7,-0.7"
+                fill="#FEF3C7"
+              />
+            </g>
+          )}
+
+          {/* Neck Accessories */}
+          {customization?.equippedNeck === 'cozy_scarf' && (
+            <g transform="translate(50, 68)">
+              <ellipse cx="0" cy="0" rx="14" ry="4.5" fill="#0284C7" />
+              <path d="M-10 1 Q0 4 10 1" stroke="#38BDF8" strokeWidth="1.2" fill="none" />
+              <path d="M4 2 L6 14 C6 16 11 16 11 14 L9 2 Z" fill="#0369A1" />
+              <line x1="6" y1="14" x2="11" y2="14" stroke="#E0F2FE" strokeWidth="1" strokeDasharray="1,1" />
+            </g>
+          )}
+          {customization?.equippedNeck === 'bowtie' && (
+            <g transform="translate(50, 68)">
+              <polygon points="-8,-4 -1,0 -8,4" fill="#E11D48" />
+              <polygon points="8,-4 1,0 8,4" fill="#E11D48" />
+              <circle cx="0" cy="0" r="2.2" fill="#BE123C" />
+            </g>
+          )}
+          {customization?.equippedNeck === 'hero_badge' && (
+            <g transform="translate(50, 68)">
+              <path d="M-3 0 L-4 6 L0 4 L4 6 L3 0 Z" fill="#2563EB" />
+              <circle cx="0" cy="0" r="3.2" fill="#F59E0B" stroke="#B45309" strokeWidth="0.8" />
+              <polygon points="0,-1.8 0.5,-0.6 1.8,-0.6 0.8,0.3 1.2,1.6 0,0.8 -1.2,1.6 -0.8,0.3 -1.8,-0.6 -0.5,-0.6" fill="#FFFBEB" />
+            </g>
+          )}
+
+          {/* Face Accessories (Glasses) */}
+          {customization?.equippedFace === 'star_glasses' && (
+            <g transform="translate(50, 45)">
+              <g transform="translate(-11, 0) scale(0.95)">
+                <polygon points="0,-7 2,-2 7,-2 3,1 5,6 0,3 -5,6 -3,1 -7,-2 -2,-2" fill="#FEF08A" stroke="#EAB308" strokeWidth="1" opacity="0.9" />
+              </g>
+              <g transform="translate(11, 0) scale(0.95)">
+                <polygon points="0,-7 2,-2 7,-2 3,1 5,6 0,3 -5,6 -3,1 -7,-2 -2,-2" fill="#FEF08A" stroke="#EAB308" strokeWidth="1" opacity="0.9" />
+              </g>
+              <path d="M-4 0 Q0 -2 4 0" stroke="#CA8A04" strokeWidth="1.2" fill="none" />
+            </g>
+          )}
+          {customization?.equippedFace === 'cool_shades' && (
+            <g transform="translate(50, 45)">
+              <path d="M-20 -4 C-12 -5 -4 -4 -3 1 C-2 5 -8 7 -16 6 C-21 5 -22 0 -20 -4 Z" fill="#18181B" stroke="#3F3F46" strokeWidth="0.8" />
+              <path d="M20 -4 C12 -5 4 -4 3 1 C2 5 8 7 16 6 C21 5 22 0 20 -4 Z" fill="#18181B" stroke="#3F3F46" strokeWidth="0.8" />
+              <path d="M-18 -2 L-6 2" stroke="#FFFFFF" strokeWidth="0.8" strokeLinecap="round" opacity="0.6" />
+              <path d="M6 -2 L18 2" stroke="#FFFFFF" strokeWidth="0.8" strokeLinecap="round" opacity="0.6" />
+              <path d="M-3 -2 Q0 -3 3 -2" stroke="#27272A" strokeWidth="1.5" fill="none" />
+            </g>
+          )}
+          {customization?.equippedFace === 'reading_glasses' && (
+            <g transform="translate(50, 45)">
+              <circle cx="-11" cy="0" r="6" fill="#F8FAFC" fillOpacity="0.25" stroke="#78350F" strokeWidth="1.2" />
+              <circle cx="11" cy="0" r="6" fill="#F8FAFC" fillOpacity="0.25" stroke="#78350F" strokeWidth="1.2" />
+              <path d="M-5 -1 Q0 -4 5 -1" stroke="#78350F" strokeWidth="1.2" fill="none" />
+            </g>
+          )}
+
+          {/* Head Accessories (Hats / Crowns) */}
+          {customization?.equippedHead === 'wizard_hat' && (
+            <g transform="translate(50, 22) rotate(-6)">
+              <path d="M-18 6 C-10 4 10 4 18 6 C12 9 -12 9 -18 6 Z" fill="#312E81" />
+              <path d="M-14 5 Q0 -22 8 -24 Q2 -12 14 5 Z" fill="#4338CA" />
+              <path d="M-15 5 C-8 3 8 3 15 5 C10 7 -10 7 -15 5 Z" fill="#F59E0B" />
+              <polygon points="2,-14 3,-10 7,-10 4,-8 5,-4 2,-6 -1,-4 0,-8 -3,-10 1,-10" fill="#FDE68A" />
+              <circle cx="8" cy="-24" r="2.2" fill="#FDE68A" />
+            </g>
+          )}
+          {customization?.equippedHead === 'star_crown' && (
+            <g transform="translate(50, 24)">
+              <path d="M-16 4 L-14 -6 L-7 0 L0 -9 L7 0 L14 -6 L16 4 Z" fill="#F59E0B" stroke="#B45309" strokeWidth="0.8" />
+              <circle cx="0" cy="-9" r="1.5" fill="#EF4444" />
+              <circle cx="-14" cy="-6" r="1.2" fill="#3B82F6" />
+              <circle cx="14" cy="-6" r="1.2" fill="#10B981" />
+              <ellipse cx="0" cy="4" rx="16" ry="2" fill="#D97706" />
+            </g>
+          )}
+          {customization?.equippedHead === 'adventurer_cap' && (
+            <g transform="translate(50, 24) rotate(-4)">
+              <ellipse cx="0" cy="0" rx="15" ry="9" fill="#0D9488" />
+              <path d="M-4 2 C4 2 18 3 24 8 C18 9 6 8 -4 5 Z" fill="#0F766E" />
+              <circle cx="0" cy="-8" r="1.6" fill="#F59E0B" />
+              <path d="M-8 0 Q0 -3 8 0" stroke="#14B8A6" strokeWidth="1.2" fill="none" />
+            </g>
+          )}
+          {customization?.equippedHead === 'flower_wreath' && (
+            <g transform="translate(50, 26)">
+              <path d="M-16 2 Q0 -3 16 2" stroke="#16A34A" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+              <circle cx="-12" cy="0" r="3" fill="#F472B6" />
+              <circle cx="-12" cy="0" r="1" fill="#FEF08A" />
+              <circle cx="-4" cy="-2" r="3.2" fill="#FB7185" />
+              <circle cx="-4" cy="-2" r="1.2" fill="#FEF08A" />
+              <circle cx="4" cy="-2" r="3.2" fill="#A78BFA" />
+              <circle cx="4" cy="-2" r="1.2" fill="#FEF08A" />
+              <circle cx="12" cy="0" r="3" fill="#38BDF8" />
+              <circle cx="12" cy="0" r="1" fill="#FEF08A" />
+            </g>
+          )}
+          {customization?.equippedHead === 'party_hat' && (
+            <g transform="translate(50, 24) rotate(8)">
+              <polygon points="-10,4 0,-24 10,4" fill="#EC4899" />
+              <path d="M-7 -4 L-2 -18 L3 -18 L0 -4 Z" fill="#FBBF24" opacity="0.8" />
+              <path d="M-4 -12 L0 -24 L4 -12 Z" fill="#38BDF8" opacity="0.8" />
+              <circle cx="0" cy="-24" r="2.5" fill="#FDE047" />
+            </g>
+          )}
+
+          {/* Handheld Accessories */}
+          {customization?.equippedHand === 'magic_wand' && (
+            <g transform="translate(68, 76) rotate(18)">
+              <line x1="0" y1="12" x2="0" y2="-6" stroke="#92400E" strokeWidth="1.8" strokeLinecap="round" />
+              <polygon points="0,-12 2.2,-6 8,-6 3.5,-2.5 5.5,3 0,0 -5.5,3 -3.5,-2.5 -8,-6 -2.2,-6" fill="#FBBF24" stroke="#D97706" strokeWidth="0.8" />
+              <circle cx="0" cy="-6" r="1.2" fill="#FFFFFF" />
+            </g>
+          )}
+          {customization?.equippedHand === 'star_lantern' && (
+            <g transform="translate(68, 76)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#475569" strokeWidth="1" />
+              <rect x="-4" y="8" width="8" height="10" rx="2" fill="#FEF08A" stroke="#D97706" strokeWidth="0.8" />
+              <polygon points="0,11 1,13 3,13 1.5,14 2,16 0,14.5 -2,16 -1.5,14 -3,13 -1,13" fill="#F59E0B" />
+              <rect x="-5" y="7" width="10" height="2" fill="#92400E" />
+              <rect x="-4" y="17" width="8" height="2" fill="#92400E" />
+            </g>
+          )}
 
           {/* Front Paws with light toe pads */}
           <g>

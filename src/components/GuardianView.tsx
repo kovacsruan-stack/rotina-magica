@@ -39,6 +39,7 @@ import { api } from '../api.ts';
 import { processChildPhoto } from '../utils/photo.ts';
 import { useI18n, useCurrency, useAccessibility } from '../i18n/index.ts';
 import { formatCurrencyPrice, calculateChildStarBalance } from '../domain/rules.ts';
+import { RoutineTemplatesModal } from './RoutineTemplatesModal.tsx';
 
 interface GuardianViewProps {
   snapshot: FamilySnapshot;
@@ -146,6 +147,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [showDeleteAccountModal, setShowDeleteAccountModal] = useState(false);
   const [deleteConfirmationWord, setDeleteConfirmationWord] = useState('');
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
 
   // Filter pending approvals
   const pendingCompletions = snapshot.completions.filter(
@@ -1533,14 +1535,25 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddMission(!showAddMission)}
-              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Nova Missão</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTemplatesModal(true)}
+                className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs transition flex items-center gap-1.5 shadow-2xs active:scale-95"
+              >
+                <Sparkles className="h-4 w-4 text-indigo-500" />
+                <span>{lang === 'en-US' ? 'Ready-Made Packs' : 'Modelos Prontos'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAddMission(!showAddMission)}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Nova Missão</span>
+              </button>
+            </div>
           </div>
 
           {showAddMission && (
@@ -1971,14 +1984,25 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddReward(!showAddReward)}
-              className="min-h-[44px] py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Nova Recompensa</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowTemplatesModal(true)}
+                className="min-h-[44px] py-2.5 px-3.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs transition flex items-center gap-1.5 shadow-2xs active:scale-95"
+              >
+                <Sparkles className="h-4 w-4 text-indigo-500" />
+                <span>{lang === 'en-US' ? 'Ready-Made Ideas' : 'Modelos Prontos'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowAddReward(!showAddReward)}
+                className="min-h-[44px] py-2.5 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Nova Recompensa</span>
+              </button>
+            </div>
           </div>
 
           {showAddReward && (
@@ -2740,6 +2764,15 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
           )}
         </div>
       )}
+
+      {/* Modal de Modelos Prontos de Rotinas e Premiações */}
+      <RoutineTemplatesModal
+        isOpen={showTemplatesModal}
+        onClose={() => setShowTemplatesModal(false)}
+        snapshot={snapshot}
+        onRefresh={onRefresh}
+        onOpenUpgradeModal={onOpenUpgrade}
+      />
     </div>
   );
 };

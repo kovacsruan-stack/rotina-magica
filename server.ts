@@ -25,6 +25,9 @@ import type {
   ChildProfile,
   DayOfWeek,
   FamilySnapshot,
+  LumiAccessoryId,
+  LumiCustomization,
+  LumiSceneryId,
   Mission,
   MissionCategory,
   MissionCompletion,
@@ -36,6 +39,8 @@ import type {
   SupportedCurrency,
   ThemeColor
 } from './src/domain/types.ts';
+import { LUMI_SHOP_ITEMS, DEFAULT_LUMI_CUSTOMIZATION } from './src/domain/lumiShop.ts';
+import { ROUTINE_TEMPLATE_PACKS, REWARD_TEMPLATES } from './src/domain/templates.ts';
 import {
   calculateChildStarBalance,
   canActivateChildProfile,
@@ -1770,6 +1775,252 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, requireGuardian, 
     res.json({ snapshot: buildFamilySnapshot(familyId) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao atualizar resgate.' });
+  }
+});
+
+// ============================================================================
+// 4.5. LOJA DA LUMI, GUARDA-ROUPA & MODELOS PRONTOS DE ROTINAS E PREMIAÇÕES
+// ============================================================================
+
+app.post('/api/children/:childId/lumi-customization', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { childId } = req.params;
+    const customization = req.body as Partial<LumiCustomization>;
+
+    await dbStore.transact((db) => {
+      const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
+      if (!child) {
+        throw new Error('Perfil infantil não encontrado nesta família.');
+      }
+
+      const current = child.lumiCustomization || { ...DEFAULT_LUMI_CUSTOMIZATION };
+      const unlocked = new Set(current.unlockedItems || ['cozy_room']);
+
+      if (customization.equippedScenery && unlocked.has(customization.equippedScenery)) {
+        current.equippedScenery = customization.equippedScenery;
+      }
+      if (customization.equippedHead !== undefined) {
+        current.equippedHead = customization.equippedHead && unlocked.has(customization.equippedHead) ? customization.equippedHead : undefined;
+      }
+      if (customization.equippedFace !== undefined) {
+        current.equippedFace = customization.equippedFace && unlocked.has(customization.equippedFace) ? customization.equippedFace : undefined;
+      }
+      if (customization.equippedNeck !== undefined) {
+        current.equippedNeck = customization.equippedNeck && unlocked.has(customization.equippedNeck) ? customization.equippedNeck : undefined;
+      }
+      if (customization.equippedHand !== undefined) {
+        current.equippedHand = customization.equippedHand && unlocked.has(customization.equippedHand) ? customization.equippedHand : undefined;
+      }
+
+      current.unlockedItems = Array.from(unlocked);
+      child.lumiCustomization = current;
+    });
+
+    res.json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Falha ao atualizar visual da Lumi.' });
+  }
+});
+
+app.post('/api/children/:childId/lumi-shop/buy', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { childId } = req.params;
+    const { itemId } = req.body as { itemId?: LumiAccessoryId | LumiSceneryId };
+
+    if (!itemId) {
+      res.status(400).json({ error: 'Item não especificado.' });
+      return;
+    }
+
+    const shopItem = LUMI_SHOP_ITEMS.find((it) => it.id === itemId);
+    if (!shopItem) {
+      res.status(400).json({ error: 'Item não existe no catálogo da lojinha.' });
+      return;
+    }
+
+    await dbStore.transact((db) => {
+      const child = db.children.find((c) => c.id === childId && c.familyId === familyId);
+      if (!child) {
+        throw new Error('Perfil infantil não encontrado.');
+      }
+
+      const current = child.lumiCustomization || { ...DEFAULT_LUMI_CUSTOMIZATION };
+      const unlocked = new Set(current.unlockedItems || ['cozy_room']);
+
+      if (unlocked.has(itemId)) {
+        throw new Error('Você já possui este item no seu guarda-roupa!');
+      }
+
+      const currentBalance = calculateChildStarBalance(db.transactions, child.id, familyId);
+      if (currentBalance < shopItem.costStars) {
+        throw new Error(`Estrelas insuficientes! Você tem ${currentBalance} estrelas e precisa de ${shopItem.costStars}.`);
+      }
+
+      const now = new Date().toISOString();
+      if (shopItem.costStars > 0) {
+        const tx: StarTransaction = {
+          id: `tx-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId: child.id,
+          type: 'lumi_shop_purchase',
+          amount: -shopItem.costStars,
+          description: `Lojinha da Lumi: ${shopItem.name}`,
+          referenceId: `lumi-item-${itemId}`,
+          createdAt: now
+        };
+        db.transactions.push(tx);
+      }
+
+      unlocked.add(itemId);
+      current.unlockedItems = Array.from(unlocked);
+
+      // Auto-equip item recém-comprado
+      if (shopItem.category === 'scenery') {
+        current.equippedScenery = itemId as LumiSceneryId;
+      } else if (shopItem.category === 'head') {
+        current.equippedHead = itemId as LumiAccessoryId;
+      } else if (shopItem.category === 'face') {
+        current.equippedFace = itemId as LumiAccessoryId;
+      } else if (shopItem.category === 'neck') {
+        current.equippedNeck = itemId as LumiAccessoryId;
+      } else if (shopItem.category === 'hand') {
+        current.equippedHand = itemId as LumiAccessoryId;
+      }
+
+      child.lumiCustomization = current;
+    });
+
+    res.json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Falha ao comprar item na lojinha.' });
+  }
+});
+
+app.post('/api/templates/apply-routine', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { packId, targetChildId } = req.body as { packId?: string; targetChildId?: string };
+
+    const pack = ROUTINE_TEMPLATE_PACKS.find((p) => p.id === packId);
+    if (!pack) {
+      res.status(404).json({ error: 'Pacote de rotina não encontrado.' });
+      return;
+    }
+
+    const currentFam = dbStore.read((db) => db.families.find((f) => f.id === familyId));
+    if (!currentFam) {
+      res.status(404).json({ error: 'Família não encontrada.' });
+      return;
+    }
+
+    if (pack.isPremiumOnly && currentFam.planTier !== 'premium') {
+      res.status(403).json({ error: 'Este pacote de rotina avançado é exclusivo para assinantes do Plano Família Premium.' });
+      return;
+    }
+
+    await dbStore.transact((db) => {
+      const fam = db.families.find((f) => f.id === familyId);
+      if (!fam) throw new Error('Família não encontrada.');
+
+      if (targetChildId && targetChildId !== 'all') {
+        const childExists = db.children.some((c) => c.id === targetChildId && c.familyId === familyId);
+        if (!childExists) throw new Error('Criança selecionada não encontrada.');
+      }
+
+      const assignedChildId = targetChildId || 'all';
+      const now = new Date().toISOString();
+
+      for (const tpl of pack.missions) {
+        const limitCheck = canActivateMission(db.missions, familyId, fam.planTier);
+        if (!limitCheck.allowed) {
+          throw new Error(`Limite de missões do seu plano atingido ao tentar adicionar "${tpl.title}". Faça upgrade para Premium para ter até 100 missões ativas.`);
+        }
+
+        const newMission: Mission = {
+          id: `m-${crypto.randomUUID().slice(0, 8)}`,
+          familyId,
+          childId: assignedChildId,
+          title: tpl.title,
+          description: tpl.description,
+          category: tpl.category,
+          icon: tpl.icon,
+          starsReward: tpl.starsReward,
+          daysOfWeek: tpl.daysOfWeek,
+          scheduledTime: tpl.scheduledTime,
+          frequency: tpl.frequency,
+          requiresApproval: tpl.requiresApproval,
+          status: 'active',
+          createdAt: now
+        };
+        db.missions.push(newMission);
+      }
+    });
+
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Falha ao aplicar pacote de rotina.' });
+  }
+});
+
+app.post('/api/templates/apply-reward', requireAuth, requireGuardian, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const familyId = req.familyId!;
+    const { templateId, targetChildId, costStars } = req.body as {
+      templateId?: string;
+      targetChildId?: string;
+      costStars?: number;
+    };
+
+    const tpl = REWARD_TEMPLATES.find((r) => r.id === templateId);
+    if (!tpl) {
+      res.status(404).json({ error: 'Modelo de recompensa não encontrado.' });
+      return;
+    }
+
+    const currentFam = dbStore.read((db) => db.families.find((f) => f.id === familyId));
+    if (!currentFam) {
+      res.status(404).json({ error: 'Família não encontrada.' });
+      return;
+    }
+
+    if (tpl.isPremiumOnly && currentFam.planTier !== 'premium') {
+      res.status(403).json({ error: 'Este modelo de recompensa exclusivo requer o Plano Família Premium.' });
+      return;
+    }
+
+    await dbStore.transact((db) => {
+      const fam = db.families.find((f) => f.id === familyId);
+      if (!fam) throw new Error('Família não encontrada.');
+
+      const assignedChildId = targetChildId && targetChildId !== 'all' ? targetChildId : 'all';
+      if (assignedChildId !== 'all') {
+        const childExists = db.children.some((c) => c.id === assignedChildId && c.familyId === familyId);
+        if (!childExists) throw new Error('Criança selecionada não encontrada.');
+      }
+
+      const finalCost = costStars && Number(costStars) > 0 ? Math.round(Number(costStars)) : tpl.suggestedCostStars;
+      const now = new Date().toISOString();
+
+      const newReward: Reward = {
+        id: `rew-${crypto.randomUUID().slice(0, 8)}`,
+        familyId,
+        authorizedChildId: assignedChildId,
+        title: tpl.title,
+        description: tpl.description,
+        icon: tpl.icon,
+        costStars: finalCost,
+        available: true,
+        redemptionsCount: 0,
+        createdAt: now
+      };
+      db.rewards.push(newReward);
+    });
+
+    res.status(201).json({ snapshot: buildFamilySnapshot(familyId) });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Falha ao adicionar recompensa pronta.' });
   }
 });
 

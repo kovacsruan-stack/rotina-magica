@@ -10,7 +10,9 @@ import {
   Volume2,
   VolumeX,
   MessageCircleHeart,
-  Lock
+  Lock,
+  Shirt,
+  ShoppingBag
 } from 'lucide-react';
 import type {
   ChildProfile,
@@ -22,7 +24,9 @@ import { calculateChildStarBalance, hasDuplicateCompletionForDate } from '../dom
 import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
+import { LumiShopModal } from './LumiShopModal.tsx';
 import { speechManager } from '../utils/speech.ts';
+import { sfx } from '../utils/sfx.ts';
 import { AudioDiagnosticBadge } from './AudioDiagnosticBadge.tsx';
 import { useI18n } from '../i18n/index.ts';
 
@@ -74,6 +78,8 @@ export const KidView: React.FC<KidViewProps> = ({
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const [lumiCustomBubble, setLumiCustomBubble] = useState<string | null>(null);
   const [lumiTipIndex, setLumiTipIndex] = useState<number>(0);
+  const [isShopModalOpen, setIsShopModalOpen] = useState(false);
+  const [isSfxMuted, setIsSfxMuted] = useState(() => sfx.isMuted());
 
   // Stop any active speech on unmount or child switch
   useEffect(() => {
@@ -176,6 +182,7 @@ export const KidView: React.FC<KidViewProps> = ({
     : playingAudioId === 'lumi-cheer';
 
   const handleTapLumi = () => {
+    sfx.playLumiPop();
     const tapExpressions: LumiExpression[] = ['curious', 'surprised', 'encouraging', 'happy'];
     const nextExp = tapExpressions[lumiTipIndex % tapExpressions.length];
     setLumiTapExpression(nextExp);
@@ -209,6 +216,8 @@ export const KidView: React.FC<KidViewProps> = ({
     const idempotencyKey = `comp:${activeChild.id}:${mission.id}:${dateKey}:${todayCompletions.length}`;
     try {
       const res = await api.completeMission(mission.id, activeChild.id, dateKey, idempotencyKey);
+      sfx.playCelebrationFanfare();
+      sfx.playStarChime();
       onRefresh(res.snapshot);
       const loc = getLocalizedMission(mission, lang);
       setCelebration({
@@ -344,6 +353,7 @@ export const KidView: React.FC<KidViewProps> = ({
     const idempotencyKey = `red:${activeChild.id}:${reward.id}:${snapshot.redemptions.length}`;
     try {
       const res = await api.redeemReward(reward.id, activeChild.id, idempotencyKey);
+      sfx.playPurchaseMagic();
       onRefresh(res.snapshot);
       const loc = getLocalizedReward(reward, lang);
       setLumiCustomBubble(
@@ -404,69 +414,136 @@ export const KidView: React.FC<KidViewProps> = ({
         </div>
       )}
 
-      {/* Hero — Lumi protagonista alinhada com o cartão e progresso diário integrado */}
-      <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#FFF9EE] via-[#FFF4DB] to-[#FFEAB8] shadow-lg shadow-amber-200/50 border border-amber-100">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-yellow-200/25 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 left-1/4 h-52 w-52 rounded-full bg-orange-300/30 blur-3xl pointer-events-none" />
-          <Sparkles className="absolute left-[48%] top-8 h-5 w-5 text-yellow-100/70 pointer-events-none" />
-          <Sparkles className="absolute right-8 top-1/3 h-4 w-4 text-yellow-100/60 pointer-events-none" />
-        </div>
+      {/* Hero — Lumi protagonista alinhada com o cartão, cenário customizado e progresso diário integrado */}
+      {(() => {
+        const sceneryId = activeChild.lumiCustomization?.equippedScenery || 'cozy_room';
+        const sceneryTheme =
+          sceneryId === 'enchanted_forest'
+            ? {
+                bg: 'bg-gradient-to-br from-[#ECFDF5] via-[#D1FAE5] to-[#A7F3D0] shadow-emerald-200/50 border-emerald-200',
+                blur1: 'bg-emerald-300/30',
+                blur2: 'bg-teal-300/30',
+                badge: 'bg-emerald-100 text-emerald-800'
+              }
+            : sceneryId === 'space_galaxy'
+            ? {
+                bg: 'bg-gradient-to-br from-[#0F172A] via-[#1E1B4B] to-[#312E81] shadow-indigo-950/50 border-indigo-500/30',
+                blur1: 'bg-purple-600/30',
+                blur2: 'bg-indigo-600/30',
+                badge: 'bg-indigo-900/60 text-indigo-200 border border-indigo-400/40'
+              }
+            : sceneryId === 'dream_park'
+            ? {
+                bg: 'bg-gradient-to-br from-[#FEF9C3] via-[#E0F2FE] to-[#FCE7F3] shadow-pink-200/50 border-sky-200',
+                blur1: 'bg-pink-300/30',
+                blur2: 'bg-sky-300/30',
+                badge: 'bg-pink-100 text-pink-800'
+              }
+            : {
+                bg: 'bg-gradient-to-br from-[#FFF9EE] via-[#FFF4DB] to-[#FFEAB8] shadow-amber-200/50 border-amber-100',
+                blur1: 'bg-yellow-200/25',
+                blur2: 'bg-orange-300/30',
+                badge: 'bg-amber-100 text-amber-800'
+              };
 
-        <div className="relative grid items-center gap-3 px-4 pt-3 sm:px-6 sm:pt-5 lg:grid-cols-[0.95fr_1.05fr] lg:gap-6 lg:px-8 lg:pt-5">
-          {/* Mascote 2D vetorial da Lumi: alinhamento equilibrado sem espaço vazio excessivo */}
-          <div className="relative flex min-h-[190px] items-center justify-center sm:min-h-[230px] lg:min-h-[280px] p-1">
-            <div aria-hidden="true" className="absolute bottom-2 h-3/4 w-3/4 rounded-full bg-yellow-200/30 blur-2xl pointer-events-none" />
-            <div className="relative z-10 flex items-center justify-center">
-              <LumiMascot
-                expression={lumiExpression}
-                size="hero"
-                lang={lang}
-                interactive
-                onClick={handleTapLumi}
-                className="drop-shadow-[0_12px_18px_rgba(124,45,18,0.15)]"
-              />
+        return (
+          <section className={`relative isolate overflow-hidden rounded-[2rem] shadow-lg border transition-all duration-500 ${sceneryTheme.bg}`}>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className={`absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur1}`} />
+              <div className={`absolute -bottom-20 left-1/4 h-52 w-52 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur2}`} />
+              <Sparkles className="absolute left-[48%] top-8 h-5 w-5 text-yellow-100/70 pointer-events-none" />
+              <Sparkles className="absolute right-8 top-1/3 h-4 w-4 text-yellow-100/60 pointer-events-none" />
             </div>
-            {/* Sombra de contato sutil aos pés da Lumi */}
-            <div aria-hidden="true" className="absolute bottom-1 h-4 w-40 sm:w-52 lg:w-60 rounded-[50%] bg-amber-950/15 blur-sm pointer-events-none" />
-          </div>
 
-          {/* Cartão de boas-vindas */}
-          <div className="relative z-10 pb-3 sm:pb-4 lg:py-3">
-            <div className="rounded-[1.75rem] border border-white/70 bg-white/95 p-4 shadow-md shadow-orange-900/10 sm:p-6">
-              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-800">
-                <Sparkles className="h-3.5 w-3.5" />
-                {t('kidMode')}
+            <div className="relative grid items-center gap-3 px-4 pt-3 sm:px-6 sm:pt-5 lg:grid-cols-[0.95fr_1.05fr] lg:gap-6 lg:px-8 lg:pt-5">
+              {/* Mascote 2D vetorial da Lumi: alinhamento equilibrado sem espaço vazio excessivo */}
+              <div className="relative flex min-h-[190px] items-center justify-center sm:min-h-[230px] lg:min-h-[280px] p-1">
+                <div aria-hidden="true" className="absolute bottom-2 h-3/4 w-3/4 rounded-full bg-yellow-200/30 blur-2xl pointer-events-none" />
+                <div className="relative z-10 flex items-center justify-center">
+                  <LumiMascot
+                    expression={lumiExpression}
+                    size="hero"
+                    lang={lang}
+                    customization={activeChild.lumiCustomization}
+                    interactive
+                    onClick={handleTapLumi}
+                    className="drop-shadow-[0_12px_18px_rgba(124,45,18,0.15)]"
+                  />
+                </div>
+                {/* Sombra de contato sutil aos pés da Lumi */}
+                <div aria-hidden="true" className="absolute bottom-1 h-4 w-40 sm:w-52 lg:w-60 rounded-[50%] bg-amber-950/15 blur-sm pointer-events-none" />
               </div>
-              <h2 className="font-heading text-2xl font-black leading-tight tracking-tight text-orange-800 sm:text-3xl">
-                {t('hello')}, {activeChild.name}! <span aria-hidden="true">✨</span>
-              </h2>
-              <p aria-live="polite" className="mt-2.5 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-base">
-                {activeDialogue}
-              </p>
 
-              <button
-                type="button"
-                onClick={handlePlayNextMission}
-                className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition active:scale-[0.98] ${
-                  isPlayingNextTask
-                    ? 'bg-amber-200 text-amber-950'
-                    : 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-amber-200 hover:from-amber-500 hover:to-orange-600'
-                }`}
-              >
-                {isPlayingNextTask ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-                <span>{isPlayingNextTask ? t('listeningToLumi') : t('askLumiNextMission')}</span>
-              </button>
+              {/* Cartão de boas-vindas */}
+              <div className="relative z-10 pb-3 sm:pb-4 lg:py-3">
+                <div className="rounded-[1.75rem] border border-white/70 bg-white/95 p-4 shadow-md shadow-orange-900/10 sm:p-6">
+                  <div className={`mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide ${sceneryTheme.badge}`}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {t('kidMode')}
+                  </div>
+                  <h2 className="font-heading text-2xl font-black leading-tight tracking-tight text-orange-800 sm:text-3xl">
+                    {t('hello')}, {activeChild.name}! <span aria-hidden="true">✨</span>
+                  </h2>
+                  <p aria-live="polite" className="mt-2.5 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-base">
+                    {activeDialogue}
+                  </p>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <button type="button" onClick={handleTapLumi} className="font-semibold text-orange-700 underline-offset-4 hover:underline">
-                  {t('lumiTapHint')}
-                </button>
-                <AudioDiagnosticBadge />
+                  <button
+                    type="button"
+                    onClick={handlePlayNextMission}
+                    className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition active:scale-[0.98] ${
+                      isPlayingNextTask
+                        ? 'bg-amber-200 text-amber-950'
+                        : 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-amber-200 hover:from-amber-500 hover:to-orange-600'
+                    }`}
+                  >
+                    {isPlayingNextTask ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                    <span>{isPlayingNextTask ? t('listeningToLumi') : t('askLumiNextMission')}</span>
+                  </button>
+
+                  {/* Botoes da Lojinha da Lumi e Guarda-Roupa */}
+                  <div className="mt-3.5 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsShopModalOpen(true)}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 px-3 py-2 text-xs font-bold transition active:scale-95 shadow-2xs"
+                    >
+                      <ShoppingBag className="h-4 w-4 text-amber-700" />
+                      <span>{lang === 'en-US' ? 'Lumi Shop' : 'Loja da Lumi'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsShopModalOpen(true)}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-2xl bg-orange-100 hover:bg-orange-200 text-orange-900 px-3 py-2 text-xs font-bold transition active:scale-95 shadow-2xs"
+                    >
+                      <Shirt className="h-4 w-4 text-orange-700" />
+                      <span>{lang === 'en-US' ? 'Wardrobe' : 'Guarda-Roupa'}</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
+                    <button type="button" onClick={handleTapLumi} className="font-semibold text-orange-700 underline-offset-4 hover:underline">
+                      {t('lumiTapHint')}
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = sfx.toggleMute();
+                          setIsSfxMuted(next);
+                        }}
+                        title={isSfxMuted ? (lang === 'en-US' ? 'Unmute' : 'Ativar Sons') : (lang === 'en-US' ? 'Mute' : 'Silenciar Sons')}
+                        className="flex items-center gap-1 text-[11px] font-bold text-slate-600 hover:text-amber-700 transition"
+                      >
+                        {isSfxMuted ? <VolumeX className="h-3.5 w-3.5 text-slate-400" /> : <Volume2 className="h-3.5 w-3.5 text-amber-600" />}
+                        <span>{isSfxMuted ? (lang === 'en-US' ? 'Muted' : 'Mudo') : (lang === 'en-US' ? 'SFX On' : 'Sons')}</span>
+                      </button>
+                      <AudioDiagnosticBadge />
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
 
         {/* Progresso diário integrado ao rodapé do card da hero */}
         <div className="relative z-10 mx-3 mb-3 rounded-2xl border border-amber-100 bg-amber-50/95 p-3.5 shadow-xs sm:mx-6 sm:mb-4 sm:p-4">
@@ -490,6 +567,8 @@ export const KidView: React.FC<KidViewProps> = ({
           </div>
         </div>
       </section>
+        );
+      })()}
 
       {actionError && (
         <div
@@ -882,6 +961,15 @@ export const KidView: React.FC<KidViewProps> = ({
           <span>{t('guardianMode')}</span>
         </button>
       </div>
+
+      {/* Modal da Loja e Guarda-Roupa da Lumi */}
+      <LumiShopModal
+        isOpen={isShopModalOpen}
+        onClose={() => setIsShopModalOpen(false)}
+        activeChild={activeChild}
+        snapshot={snapshot}
+        onRefresh={onRefresh}
+      />
     </div>
   );
 };
