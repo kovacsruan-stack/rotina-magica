@@ -3,6 +3,7 @@
   "appName": "Rotina Mágica",
   "webDir": "dist",
   "server": {
-    "androidScheme": "https"
+    "androidScheme": "https",
+    "url": "https://rotina-magica-api.onrender.com"
   }
 }
