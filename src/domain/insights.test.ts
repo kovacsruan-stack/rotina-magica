@@ -7,6 +7,7 @@ import {
   evaluateChildBadges,
   formatDateKey
 } from './insights.ts';
+import { PLAN_CONFIGS } from './types.ts';
 import type { ChildProfile, FamilySnapshot, Mission, MissionCompletion } from './types.ts';
 
 describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
@@ -23,9 +24,9 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
 
   test('calculateChildStreak: calcula streak de 3 dias consecutivos corretamente', () => {
     const completions: MissionCompletion[] = [
-      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', completedAt: '2026-10-18T10:00:00Z' },
-      { id: 'c2', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: yesterdayKey, status: 'approved', completedAt: '2026-10-19T10:00:00Z' },
-      { id: 'c3', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', completedAt: '2026-10-20T10:00:00Z' }
+      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-18T10:00:00Z' },
+      { id: 'c2', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: yesterdayKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-19T10:00:00Z' },
+      { id: 'c3', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-20T10:00:00Z' }
     ];
 
     const streak = calculateChildStreak('ch1', completions, refDate);
@@ -36,8 +37,8 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
 
   test('calculateChildStreak: mantém streak ativo se cumpriu ontem e ainda não hoje', () => {
     const completions: MissionCompletion[] = [
-      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', completedAt: '2026-10-18T10:00:00Z' },
-      { id: 'c2', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: yesterdayKey, status: 'approved', completedAt: '2026-10-19T10:00:00Z' }
+      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-18T10:00:00Z' },
+      { id: 'c2', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: yesterdayKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-19T10:00:00Z' }
     ];
 
     const streak = calculateChildStreak('ch1', completions, refDate);
@@ -47,7 +48,7 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
 
   test('calculateChildStreak: zera streak se passou mais de 1 dia sem atividade', () => {
     const completions: MissionCompletion[] = [
-      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', completedAt: '2026-10-18T10:00:00Z' }
+      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: twoDaysAgoKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-18T10:00:00Z' }
     ];
 
     const streak = calculateChildStreak('ch1', completions, refDate);
@@ -63,6 +64,7 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
         familyId: 'f1',
         childId: 'all',
         title: 'Escovar dentes',
+        icon: 'sparkles',
         category: 'Higiene',
         starsReward: 5,
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
@@ -74,7 +76,7 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
     ];
 
     const completions: MissionCompletion[] = [
-      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', completedAt: '2026-10-20' }
+      { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-20' }
     ];
 
     const activity = calculateWeeklyActivity('ch1', missions, completions, 'pt-BR', refDate);
@@ -102,15 +104,15 @@ describe('Rotina Mágica — Insights, Sequências e Conquistas', () => {
     };
 
     const mockSnapshot: FamilySnapshot = {
-      family: { id: 'f1', familyName: 'Família Silva', guardianName: 'Mãe', email: 'silva@exemplo.com', planTier: 'free', createdAt: '2026-10-01' },
-      planConfig: { name: 'Gratuito', maxActiveChildren: 1, maxActiveMissions: 5, priceMonthlyBRL: 0, priceYearlyBRL: 0, allowsOfflineSync: true, allowsMultipleGuardians: false, prioritySupport: false },
+      family: { id: 'f1', familyName: 'Família Silva', guardianName: 'Mãe', email: 'silva@exemplo.com', planTier: 'free', stripeSubscriptionStatus: 'inactive', createdAt: '2026-10-01' },
+      planConfig: PLAN_CONFIGS.free,
       stripeConfigured: false,
       children: [child],
       missions: [
-        { id: 'm1', familyId: 'f1', childId: 'ch1', title: 'Banho', category: 'Higiene', starsReward: 5, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], frequency: 'daily', requiresApproval: false, status: 'active', createdAt: '2026-10-01' }
+        { id: 'm1', familyId: 'f1', childId: 'ch1', title: 'Banho', icon: 'sparkles', category: 'Higiene', starsReward: 5, daysOfWeek: [0, 1, 2, 3, 4, 5, 6], frequency: 'daily', requiresApproval: false, status: 'active', createdAt: '2026-10-01' }
       ],
       completions: [
-        { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', completedAt: '2026-10-20' }
+        { id: 'c1', missionId: 'm1', childId: 'ch1', familyId: 'f1', dateKey: todayKey, status: 'approved', starsAwarded: 5, completedAt: '2026-10-20' }
       ],
       transactions: [
         { id: 't1', familyId: 'f1', childId: 'ch1', type: 'mission_reward', amount: 10, description: 'Missão', createdAt: '2026-10-20' }
