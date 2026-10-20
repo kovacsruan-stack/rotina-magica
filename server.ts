@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { dbStore } from './server/store.ts';
+import { dbStore, SupabaseSnapshotStore } from './server/store.ts';
 import { handleGetRegion } from './server/region.ts';
 import {
   createStripeCheckoutSession,
@@ -69,6 +69,24 @@ import {
 
 export const app = express();
 app.disable('x-powered-by');
+
+// CORS mínimo para o APK Capacitor e origens explicitamente autorizadas.
+const configuredCorsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean);
+const allowedCorsOrigins = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost', ...configuredCorsOrigins]);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedCorsOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Parent-Pin, Idempotency-Key');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(origin && allowedCorsOrigins.has(origin) ? 204 : 403).end();
+    return;
+  }
+  next();
+});
 
 // Cabeçalhos defensivos. HSTS só é emitido em produção, onde HTTPS deve estar configurado no proxy.
 app.use((_req, res, next) => {
@@ -2212,6 +2230,11 @@ export async function startServer() {
     throw new Error(persistenceCheck.error);
   }
   console.log(`[Persistência] Modo validado: ${persistenceCheck.mode}`);
+
+  if (dbStore instanceof SupabaseSnapshotStore) {
+    await dbStore.initialize();
+    console.log('[Persistência] Estado inicial carregado do Supabase.');
+  }
 
   const PORT = Number(process.env.PORT) || 3000;
 

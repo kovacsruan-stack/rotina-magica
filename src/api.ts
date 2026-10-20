@@ -17,6 +17,7 @@ import type {
 
 const TOKEN_KEY = 'rotina_magica_token';
 const DEFAULT_TIMEOUT_MS = 15_000;
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 export const GUARDIAN_PIN_REQUIRED_EVENT = 'rotina_magica_pin_required';
 
 export function getStoredToken(): string | null {
@@ -46,7 +47,7 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const timeoutId = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS);
 
   try {
-    const res = await fetch(endpoint, {
+    const res = await fetch(`${API_BASE_URL}${endpoint}`, {
       ...options,
       headers,
       signal: controller.signal
