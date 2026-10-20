@@ -419,7 +419,7 @@ describe('Rotina Mágica — Testes de Integração Full Stack e Segurança de A
     assert.equal(goodData.received, true);
   });
 
-  test('validatePersistenceEnvironment bloqueia produção sem adapter Supabase mesmo com credenciais', () => {
+  test('validatePersistenceEnvironment permite produção quando as credenciais Supabase estão configuradas', () => {
     // 1. Em desenvolvimento sem Supabase: entra em modo local_dev sem travar
     process.env.NODE_ENV = 'development';
     delete process.env.SUPABASE_URL;
@@ -434,12 +434,11 @@ describe('Rotina Mágica — Testes de Integração Full Stack e Segurança de A
     assert.equal(prodCheck.valid, false);
     assert.match(prodCheck.error || '', /CRÍTICO.*SUPABASE_URL/i);
 
-    // 3. Credenciais presentes não liberam produção enquanto JsonDbStore não usa Supabase.
-    process.env.SUPABASE_URL = 'https://lfpydxnxlwkwhdjucgoo.supabase.co';
+    // 3. Credenciais presentes habilitam o modo Supabase integrado.
+    process.env.SUPABASE_URL = 'https://jlaoznzckzxhbblphjpv.supabase.co';
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'valid_test_service_role_key_with_sufficient_length_123';
     const prodValidCheck = validatePersistenceEnvironment();
-    assert.equal(prodValidCheck.valid, false);
+    assert.equal(prodValidCheck.valid, true);
     assert.equal(prodValidCheck.mode, 'supabase');
-    assert.match(prodValidCheck.error || '', /JsonDbStore.*arquivo JSON/i);
   });
 });
