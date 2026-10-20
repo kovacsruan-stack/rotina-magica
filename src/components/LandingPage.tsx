@@ -159,10 +159,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             <button
               type="button"
               onClick={toggleLanguage}
-              title="Trocar Idioma"
-              className="min-h-[40px] sm:min-h-[44px] px-2 sm:px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition flex items-center gap-1"
+              title={isEn ? 'Switch to Portuguese' : 'Mudar para Português'}
+              aria-label={isEn ? 'Switch to Portuguese' : 'Mudar para Português'}
+              className="h-8 px-2 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-100/90 border border-slate-200/80 transition-colors flex items-center gap-1 shrink-0"
             >
-              <Globe className="h-3.5 w-3.5" />
+              <Globe className="h-3 w-3 text-slate-400" />
               <span>{isEn ? 'EN' : 'PT'}</span>
             </button>
 

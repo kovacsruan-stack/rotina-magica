@@ -1793,7 +1793,7 @@ app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: text.trim(), lang }),
-      signal: AbortSignal.timeout(45_000)
+      signal: AbortSignal.timeout(3_000)
     });
     if (!upstream.ok) {
       const errText = await upstream.text().catch(() => '');
@@ -1962,7 +1962,7 @@ export async function startServer() {
   }
   console.log(`[Persistência] Modo validado: ${persistenceCheck.mode}`);
 
-  const PORT = Number(process.env.PORT) || 3001;
+  const PORT = Number(process.env.PORT) || 3000;
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

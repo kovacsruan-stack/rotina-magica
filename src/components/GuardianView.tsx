@@ -686,7 +686,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     <div className="space-y-6 pb-20">
       {/* Top Banner */}
       <div className="rounded-3xl bg-slate-800 p-5 md:p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="flex h-12 w-12 md:h-14 md:w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-slate-900 shadow-md">
               <Shield className="h-6 w-6 md:h-7 md:w-7" />
@@ -707,12 +707,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2 md:pt-0 w-full md:w-auto">
+          <div className="flex flex-row flex-wrap items-center gap-2.5 pt-2 lg:pt-0 w-full lg:w-auto">
             {snapshot.planConfig.tier === 'free' && (
               <button
                 type="button"
                 onClick={onOpenUpgrade}
-                className="w-full sm:w-auto min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 text-center"
+                className="flex-1 sm:flex-initial min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-xs shadow-md transition flex items-center justify-center gap-1.5 text-center"
               >
                 <Sparkles className="h-4 w-4 shrink-0" />
                 <span>{t('upgradePremium')}</span>
@@ -722,7 +722,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             <button
               type="button"
               onClick={onReturnToKidMode}
-              className="w-full sm:w-auto min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs transition flex items-center justify-center gap-2 text-center"
+              className="flex-1 sm:flex-initial min-h-[44px] py-2.5 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-xs transition flex items-center justify-center gap-2 text-center"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" />
               <span>{t('returnToKidMode')}</span>
@@ -789,12 +789,12 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
-      {/* Responsive Navigation Tabs */}
-      <div className="flex overflow-x-auto lg:grid lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs scrollbar-none -mx-2 px-2 sm:mx-0 sm:px-1.5">
+      {/* Responsive Navigation Tabs (Full visibility on tablet and mobile) */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200 text-xs">
         <button
           type="button"
           onClick={() => setActiveTab('approvals')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'approvals'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
@@ -811,46 +811,46 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('children')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'children'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Users className="h-3.5 w-3.5 text-sky-500 shrink-0" />
-          <span>{t('tabChildren')} ({snapshot.children.length})</span>
+          <span className="truncate">{t('tabChildren')} ({snapshot.children.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('missions')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'missions'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Award className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-          <span>{t('tabMissions')} ({snapshot.missions.length})</span>
+          <span className="truncate">{t('tabMissions')} ({snapshot.missions.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('rewards')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'rewards'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <Gift className="h-3.5 w-3.5 text-orange-500 shrink-0" />
-          <span>{t('tabRewards')} ({snapshot.rewards.length})</span>
+          <span className="truncate">{t('tabRewards')} ({snapshot.rewards.length})</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('ledger')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'ledger'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
@@ -863,20 +863,20 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('plans')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'plans'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
           <CreditCard className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-          <span>Plano & Moedas</span>
+          <span className="truncate">Plano & Moedas</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('settings')}
-          className={`shrink-0 lg:shrink min-h-[44px] py-2 px-3 sm:px-3.5 rounded-xl font-bold whitespace-nowrap transition flex items-center justify-center gap-1.5 text-center ${
+          className={`col-span-2 sm:col-span-2 lg:col-span-1 w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
             activeTab === 'settings'
               ? 'bg-white text-slate-900 shadow-sm'
               : 'text-slate-600 hover:text-slate-900'
