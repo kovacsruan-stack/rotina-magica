@@ -1951,6 +1951,14 @@ app.post('/api/templates/apply-routine', requireAuth, requireGuardian, async (re
       const now = new Date().toISOString();
 
       for (const tpl of pack.missions) {
+        // Reapplying a routine pack must not create duplicate missions.
+        const normalizedTitle = tpl.title.trim().toLocaleLowerCase('pt-BR');
+        const alreadyExists = db.missions.some((mission) =>
+          mission.familyId === familyId && mission.childId === assignedChildId &&
+          mission.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle
+        );
+        if (alreadyExists) continue;
+
         const limitCheck = canActivateMission(db.missions, familyId, fam.planTier);
         if (!limitCheck.allowed) {
           throw new Error(`Limite de missões do seu plano atingido ao tentar adicionar "${tpl.title}". Faça upgrade para Premium para ter até 100 missões ativas.`);
@@ -2017,6 +2025,13 @@ app.post('/api/templates/apply-reward', requireAuth, requireGuardian, async (req
         const childExists = db.children.some((c) => c.id === assignedChildId && c.familyId === familyId);
         if (!childExists) throw new Error('Criança selecionada não encontrada.');
       }
+
+      const normalizedTitle = tpl.title.trim().toLocaleLowerCase('pt-BR');
+      const alreadyExists = db.rewards.some((reward) =>
+        reward.familyId === familyId && reward.authorizedChildId === assignedChildId &&
+        reward.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle
+      );
+      if (alreadyExists) return;
 
       const finalCost = costStars && Number(costStars) > 0 ? Math.round(Number(costStars)) : tpl.suggestedCostStars;
       const now = new Date().toISOString();
