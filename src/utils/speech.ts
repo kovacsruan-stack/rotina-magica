@@ -1,4 +1,6 @@
 import type { Mission, Reward } from '../domain/types.ts';
+import { Capacitor } from '@capacitor/core';
+import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { getLocalizedMission, getLocalizedReward } from '../domain/localization.ts';
 
 export type SpeechEngine = 'kokoro' | 'native' | null;
@@ -194,6 +196,10 @@ export class SpeechManager {
       } catch {
         /* Safe ignore */
       }
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      void TextToSpeech.stop().catch(() => { /* Safe ignore */ });
     }
 
     if (this.currentAudio) {
@@ -707,6 +713,54 @@ export class SpeechManager {
    * Executa a síntese nativa Web Speech API como alternativa, com diagnóstico e telemetria claros.
    */
   private executeNativeFallback(
+    id: string,
+    text: string,
+    lang: 'pt-BR' | 'en-US',
+    reason: string,
+    onStart?: () => void,
+    onEnd?: () => void,
+    onError?: () => void
+  ): void {
+    // Android WebView nem sempre exp?e window.speechSynthesis. Use o mecanismo
+    // TTS do pr?prio Android antes de tentar a API do navegador.
+    if (Capacitor.isNativePlatform()) {
+      this.activeId = id;
+      this.activeEngine = 'native';
+      this.playbackState = 'playing';
+      this.updateDiagnostic({
+        engine: 'native',
+        state: 'playing',
+        statusText: 'Voz do dispositivo ? Lumi',
+        activeId: id,
+        lang,
+        fallbackReason: reason
+      });
+      onStart?.();
+      void TextToSpeech.speak({ text, lang, pitch: 1.25, rate: 0.95, volume: 1.0, queueStrategy: 0 })
+        .then(() => {
+          if (this.activeId !== id) return;
+          this.activeId = null;
+          this.activeEngine = null;
+          this.playbackState = 'completed';
+          this.updateDiagnostic({ engine: null, state: 'completed', statusText: 'Reprodu??o conclu?da', activeId: null });
+          onEnd?.();
+        })
+        .catch((error: unknown) => {
+          if (this.activeId !== id) return;
+          const nativeReason = `${reason}; Android TTS: ${error instanceof Error ? error.message : String(error)}`;
+          console.warn('[Lumi Speech] Android TTS indispon?vel; tentando Web Speech API.', nativeReason);
+          this.activeId = null;
+          this.activeEngine = null;
+          this.playbackState = 'error';
+          this.executeWebSpeechFallback(id, text, lang, nativeReason, onStart, onEnd, onError);
+        });
+      return;
+    }
+    this.executeWebSpeechFallback(id, text, lang, reason, onStart, onEnd, onError);
+  }
+
+  private executeWebSpeechFallback(
+
     id: string,
     text: string,
     lang: 'pt-BR' | 'en-US',
