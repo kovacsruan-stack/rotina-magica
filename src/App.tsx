@@ -10,6 +10,7 @@ import { PinModal } from './components/PinModal.tsx';
 import { UpgradeModal } from './components/UpgradeModal.tsx';
 import { useI18n, useAccessibility } from './i18n/index.ts';
 import { Sparkles } from 'lucide-react';
+import { ConnectivityBanner } from './components/ConnectivityBanner.tsx';
 
 export const App: React.FC = () => {
   const { t } = useI18n();
@@ -130,6 +131,7 @@ export const App: React.FC = () => {
   if (!snapshot) {
     return (
       <>
+        <ConnectivityBanner />
         <LandingPage
           onOpenAuth={(targetMode) => {
             setAuthModalMode(targetMode);
@@ -154,6 +156,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
+      <ConnectivityBanner />
       <Navbar
         snapshot={snapshot}
         activeChild={activeChild}
