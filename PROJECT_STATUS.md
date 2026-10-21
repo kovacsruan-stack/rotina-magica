@@ -232,3 +232,12 @@ O projeto **Rotina Mágica** possui uma base SaaS sólida, com testes automatiza
 - Validação local nesta branch: npm ci (0 vulnerabilidades reportadas), npm run lint, npm test (85/85), npm run build, npm audit --omit=dev --audit-level=high (0 vulnerabilidades) e git diff --check — aprovados.
 - O workflow foi adicionado ao código, mas ainda precisa ser executado pelo GitHub Actions após o merge; nenhum status remoto foi presumido.
 - Bloqueios de produção permanecem: adaptador de persistência Supabase ainda não conectado ao store ativo; credenciais e entrega real de e-mail Resend não verificadas; Stripe não homologado com checkout e webhook reais em sandbox; smoke test de navegador ainda cobre apenas a landing page. Não foi feito deploy.
+
+
+## Revalidação do pipeline remoto — 19/10/2026
+
+- O commit 2c5d4204fe8372bc6696366e9d1fb4dfb1494527 está em main e contém o smoke test sobre o build de produção servido por vite preview, evitando depender do WebSocket HMR do servidor de desenvolvimento.
+- A validação local do smoke test em Chromium passou em desktop (1440×900) e mobile (390×844), sem overflow horizontal ou erros de navegador.
+- O workflow do GitHub Actions foi disparado no push de main, mas a execução 39278734784 terminou como falha antes de iniciar os passos do job (job concluído em cerca de 3 segundos, sem runner atribuído e sem passos registrados). Isso não demonstra falha de testes da aplicação; a execução remota permanece não validada e exige investigação da disponibilidade/configuração do runner do GitHub Actions.
+- Validação local da branch de hardening: npm ci, npm run lint, npm test (85/85), npm run build, npm audit --omit=dev --audit-level=high (0 vulnerabilidades) e git diff --check aprovados.
+- Não declarar o pipeline remoto como aprovado até haver execução com passos concluídos. Permanecem os bloqueios de produção: adaptador Supabase não conectado ao store ativo; credenciais/domínio e entrega real de Resend não verificados; checkout/webhooks Stripe sem homologação ponta a ponta em sandbox; ausência de implantação de produção.
