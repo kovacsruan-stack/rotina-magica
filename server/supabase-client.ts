@@ -47,12 +47,10 @@ export function validatePersistenceEnvironment(): { valid: boolean; mode: 'supab
       };
     }
 
-    // Fail closed: SupabaseRestClient exists, but JsonDbStore still reads/writes JSON.
-    // Credentials alone do not mean production persistence is actually wired up.
+    // Production is allowed only when the active store is configured to use Supabase.
     return {
-      valid: false,
-      mode: 'supabase',
-      error: 'CRÍTICO: credenciais Supabase detectadas, mas o armazenamento ativo ainda é JsonDbStore (arquivo JSON). Integre e teste o adaptador Supabase antes de habilitar produção.'
+      valid: true,
+      mode: 'supabase'
     };
   }
 

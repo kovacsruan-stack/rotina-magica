@@ -63,6 +63,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const [activeTab, setActiveTab] = useState<
     'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
   >('approvals');
+  const [pointsChildFilter, setPointsChildFilter] = useState<string>('all');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2105,6 +2106,38 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
               </div>
             </form>
           )}
+
+          {/* Child star balances and reward affordability */}
+          <section className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 md:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-slate-800 flex items-center gap-2"><Star className="h-4 w-4 fill-amber-400 text-amber-500" /> Pontua??o das crian?as</h4>
+                <p className="text-xs text-slate-600 mt-1">Confira quantas estrelas cada crian?a tem e compare com o custo das premia??es.</p>
+              </div>
+              <select value={pointsChildFilter} onChange={(e) => setPointsChildFilter(e.target.value)} className="min-h-[40px] rounded-xl border border-amber-200 bg-white px-3 text-sm text-slate-700">
+                <option value="all">Todas as crian?as</option>
+                {snapshot.children.map((child) => <option key={child.id} value={child.id}>{child.name}</option>)}
+              </select>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              {snapshot.children.filter((child) => pointsChildFilter === 'all' || child.id === pointsChildFilter).map((child) => {
+                const points = calculateChildStarBalance(snapshot.transactions, child.id, snapshot.family.id);
+                const eligibleRewards = snapshot.rewards.filter((reward) => reward.available && (reward.authorizedChildId === 'all' || reward.authorizedChildId === child.id));
+                const affordableCount = eligibleRewards.filter((reward) => points >= reward.costStars).length;
+                const nextReward = eligibleRewards.filter((reward) => points < reward.costStars).sort((a, b) => a.costStars - b.costStars)[0];
+                return (
+                  <div key={child.id} className="rounded-xl border border-white bg-white p-4 shadow-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-slate-800 truncate">{child.name}</span>
+                      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-sm font-black text-amber-700">? {points}</span>
+                    </div>
+                    <p className="mt-2 text-xs text-slate-600">Pode resgatar {affordableCount} de {eligibleRewards.length} premia??es dispon?veis.</p>
+                    {nextReward ? <p className="mt-1 text-xs text-slate-500">Pr?xima: {nextReward.title} ? faltam {Math.max(0, nextReward.costStars - points)} estrelas.</p> : eligibleRewards.length > 0 ? <p className="mt-1 text-xs font-semibold text-emerald-700">J? tem pontos para todas as premia??es dispon?veis!</p> : <p className="mt-1 text-xs text-slate-500">Cadastre premia??es para calcular o progresso.</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Rewards List */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

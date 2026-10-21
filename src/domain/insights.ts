@@ -82,7 +82,7 @@ export function calculateChildStreak(
   referenceDate: Date = new Date()
 ): ChildStreak {
   const validCompletions = completions.filter(
-    (c) => c.childId === childId && (c.status === 'approved' || c.status === 'completed')
+    (c) => c.childId === childId && c.status === 'approved'
   );
 
   const activeDates = new Set<string>();
@@ -181,7 +181,7 @@ export function calculateWeeklyActivity(
       (c) =>
         c.childId === childId &&
         c.dateKey === dateKey &&
-        (c.status === 'approved' || c.status === 'completed')
+        c.status === 'approved'
     );
 
     const totalMissions = Math.max(scheduledMissions.length, completedOnDay.length);
@@ -212,18 +212,12 @@ export function calculateCategoryBreakdown(
   }
 
   const validCompletions = completions.filter(
-    (c) => c.childId === childId && (c.status === 'approved' || c.status === 'completed')
+    (c) => c.childId === childId && c.status === 'approved'
   );
 
-  const categoryCounts: Record<MissionCategory, number> = {
-    Higiene: 0,
-    Alimentação: 0,
-    Estudos: 0,
-    Organização: 0,
-    Autonomia: 0,
-    Saúde: 0,
-    Convivência: 0
-  };
+  const categoryCounts = Object.fromEntries(
+    MISSION_CATEGORIES.map((category) => [category, 0])
+  ) as Record<MissionCategory, number>;
 
   for (const c of validCompletions) {
     const mission = missionMap.get(c.missionId);
@@ -256,7 +250,7 @@ export function evaluateChildBadges(
 ): HabitBadge[] {
   const childId = child.id;
   const childCompletions = snapshot.completions.filter(
-    (c) => c.childId === childId && (c.status === 'approved' || c.status === 'completed')
+    (c) => c.childId === childId && c.status === 'approved'
   );
   const childTx = snapshot.transactions.filter((tx) => tx.childId === childId);
   const streak = calculateChildStreak(childId, snapshot.completions, referenceDate);

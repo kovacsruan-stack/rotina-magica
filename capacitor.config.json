@@ -1,0 +1,9 @@
+{
+  "appId": "com.kovacsruan.rotinamagica",
+  "appName": "Rotina Mágica",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "url": "https://rotina-magica-api.onrender.com"
+  }
+}

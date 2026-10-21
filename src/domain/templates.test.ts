@@ -18,6 +18,7 @@ describe('Ready-Made Routine and Reward Templates', () => {
 
       for (const mission of pack.missions) {
         assert.ok(mission.title.length >= 3);
+        assert.equal(mission.requiresApproval, true, `Mission ${mission.title} must require guardian approval`);
         assert.ok(mission.starsReward >= 1 && mission.starsReward <= 50);
         assert.ok(Array.isArray(mission.daysOfWeek) && mission.daysOfWeek.length > 0);
       }

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSchema } from '../src/domain/types.ts';
+import { getSupabaseConfig, SupabaseRestClient } from './supabase-client.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DB_FILE = process.env.ROTINA_MAGICA_DB_FILE || path.join(DATA_DIR, 'rotina-magica-db.json');
@@ -38,8 +39,8 @@ function normalizeSchema(parsed: any): DatabaseSchema {
 }
 
 export class JsonDbStore {
-  private memoryDb: DatabaseSchema;
-  private queue: Promise<any> = Promise.resolve();
+  protected memoryDb: DatabaseSchema;
+  protected queue: Promise<any> = Promise.resolve();
   private readonly filePath: string;
   private readonly tmpPath: string;
   private readonly bakPath: string;
@@ -156,4 +157,68 @@ export class JsonDbStore {
   }
 }
 
-export const dbStore = new JsonDbStore();
+export class SupabaseSnapshotStore extends JsonDbStore {
+  private readonly client: SupabaseRestClient;
+  private revision = 0;
+
+  constructor(config: NonNullable<ReturnType<typeof getSupabaseConfig>>) {
+    super({ persistToDisk: false });
+    this.client = new SupabaseRestClient({ ...config, schema: 'public' });
+  }
+
+  async initialize(): Promise<void> {
+    const table = await this.client.from('rotina_magica_app_state');
+    const result = await table.select('*');
+    if (result.error) throw new Error(`Supabase read failed: ${result.error}`);
+    const row = result.data?.[0];
+    if (row) {
+      if (!row.data || typeof row.data !== 'object') {
+        throw new Error('Supabase app_state row has invalid data.');
+      }
+      this.memoryDb = row.data as DatabaseSchema;
+      this.revision = Number(row.revision) || 0;
+    } else {
+      const seed = createInitialDatabase();
+      const inserted = await table.upsert({
+        id: 1,
+        revision: 0,
+        data: seed,
+        updated_at: new Date().toISOString()
+      }, 'id');
+      if (inserted.error) throw new Error(`Supabase initialization failed: ${inserted.error}`);
+      this.memoryDb = seed;
+      this.revision = 0;
+    }
+  }
+
+  override transact<T>(fn: (db: DatabaseSchema) => Promise<T> | T): Promise<T> {
+    const task = this.queue.then(async () => {
+      const snapshotBefore = structuredClone(this.memoryDb);
+      const revisionBefore = this.revision;
+      try {
+        const result = await fn(this.memoryDb);
+        const table = await this.client.from('rotina_magica_app_state');
+        const saved = await table.upsert({
+          id: 1,
+          revision: revisionBefore + 1,
+          data: this.memoryDb,
+          updated_at: new Date().toISOString()
+        }, 'id');
+        if (saved.error) throw new Error(`Supabase write failed: ${saved.error}`);
+        this.revision = revisionBefore + 1;
+        return result;
+      } catch (err) {
+        this.memoryDb = snapshotBefore;
+        this.revision = revisionBefore;
+        throw err;
+      }
+    });
+    this.queue = task.catch(() => null);
+    return task;
+  }
+}
+
+const supabaseConfig = getSupabaseConfig();
+export const dbStore = supabaseConfig
+  ? new SupabaseSnapshotStore(supabaseConfig)
+  : new JsonDbStore();

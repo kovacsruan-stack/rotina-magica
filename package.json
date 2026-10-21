@@ -12,10 +12,14 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "node --test src/domain/rules.test.ts src/domain/security.test.ts src/domain/audit_security.test.ts src/utils/speech.test.ts server/store.test.ts server/region.test.ts server/kokoro-supervisor.test.ts server/stripe-billing.test.ts server/email.test.ts server/integration.test.ts server/lumi-templates.test.ts src/domain/password-policy.test.ts",
+    "test": "node --test --test-concurrency=1 src/domain/rules.test.ts src/domain/security.test.ts src/domain/audit_security.test.ts src/utils/speech.test.ts server/store.test.ts server/region.test.ts server/kokoro-supervisor.test.ts server/stripe-billing.test.ts server/email.test.ts server/integration.test.ts server/lumi-templates.test.ts src/domain/password-policy.test.ts src/domain/insights.test.ts",
     "test:browser-smoke": "node scripts/browser-smoke.cjs"
   },
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^6.1.0",
+    "@capacitor/android": "^7.6.9",
+    "@capacitor/cli": "^7.6.9",
+    "@capacitor/core": "^7.6.9",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",

@@ -24,12 +24,12 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '08:00',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Trocar o pijama pela roupa do dia',
         titleEn: 'Change out of pajamas into day clothes',
-        description: 'Colocar a roupa limpinha para começar as brincadeiras ou a escola.',
+        description: 'Colocar a roupa limpa para começar as brincadeiras ou a escola.',
         descriptionEn: 'Put on clean clothes to start play or school.',
         category: 'Autonomia',
         icon: '👕',
@@ -37,7 +37,7 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [1, 2, 3, 4, 5],
         scheduledTime: '08:15',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Tomar um café da manhã gostoso',
@@ -50,12 +50,12 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '08:30',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
-        title: 'Arrumar a caminha',
+        title: 'Arrumar a cama',
         titleEn: 'Make the bed',
-        description: 'Esticar o lençol e deixar os bichinhos ou almofadas organizados.',
+        description: 'Esticar o lençol e deixar os brinquedos ou almofadas organizados.',
         descriptionEn: 'Straighten sheets and arrange plushies or pillows.',
         category: 'Organização',
         icon: '🛏️',
@@ -63,13 +63,13 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '08:45',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       }
     ]
   },
   {
     id: 'pack_bedtime_calm',
-    title: 'Hora do Soninho Tranquilo',
+    title: 'Hora de Dormir com Tranquilidade',
     titleEn: 'Peaceful Bedtime Routine',
     description: 'Desacelere as telas, guarde os brinquedos e prepare um sono reparador.',
     descriptionEn: 'Wind down from screens, pack up toys, and prepare for restful sleep.',
@@ -90,12 +90,12 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '20:00',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
-        title: 'Banho quentinho e pijama',
+        title: 'Tomar banho e vestir o pijama',
         titleEn: 'Warm bath and pajamas',
-        description: 'Relaxar o corpinho e colocar um pijama bem confortável.',
+        description: 'Relaxar o corpo e colocar um pijama bem confortável.',
         descriptionEn: 'Relax body and put on cozy pajamas.',
         category: 'Higiene',
         icon: '🛁',
@@ -103,7 +103,7 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '20:30',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Escovar os dentes para dormir',
@@ -116,12 +116,12 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '21:00',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Momento de leitura na cama',
         titleEn: 'Bedtime story reading',
-        description: 'Ler um livrinho ou ouvir uma história mágica com a família.',
+        description: 'Ler um livro ou ouvir uma história mágica com a família.',
         descriptionEn: 'Read a book or listen to a magical story with family.',
         category: 'Estudos',
         icon: '📖',
@@ -129,7 +129,7 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         scheduledTime: '21:15',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       }
     ]
   },
@@ -169,7 +169,7 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [0, 1, 2, 3, 4],
         scheduledTime: '19:30',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: '20 minutos de leitura prazerosa',
@@ -182,13 +182,13 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         daysOfWeek: [1, 2, 3, 4, 5, 6],
         scheduledTime: '17:00',
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       }
     ]
   },
   {
     id: 'pack_helper_house',
-    title: 'Pequeno Ajudante da Casa',
+    title: 'Ajuda nas Tarefas de Casa',
     titleEn: 'Little Household Helper',
     description: 'Incentiva a cooperação familiar, empatia e senso de responsabilidade coletiva.',
     descriptionEn: 'Encourages family cooperation, empathy, and collective responsibility.',
@@ -208,7 +208,7 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         starsReward: 2,
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Colocar roupas sujas no cesto',
@@ -220,19 +220,19 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         starsReward: 2,
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
-        title: 'Ajudar a cuidar do pet ou regar as plantinhas',
+        title: 'Ajudar a cuidar do pet ou regar as plantas',
         titleEn: 'Help care for pet or water plants',
-        description: 'Colocar ração fresquinha com supervisão ou aguar as plantinhas da casa.',
+        description: 'Colocar ração fresquinha com supervisão ou aguar as plantas da casa.',
         descriptionEn: 'Put fresh food with supervision or water family plants.',
         category: 'Autonomia',
         icon: '🐾',
         starsReward: 4,
         daysOfWeek: [0, 2, 4, 6],
         frequency: 'weekly',
-        requiresApproval: false
+        requiresApproval: true
       }
     ]
   },
@@ -258,32 +258,66 @@ export const ROUTINE_TEMPLATE_PACKS: RoutineTemplatePack[] = [
         starsReward: 3,
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Comer frutas coloridas no lanche',
         titleEn: 'Eat colorful fruits as snack',
-        description: 'Saborear maçã, banana, morango ou melancia no lanchinho.',
+        description: 'Saborear maçã, banana, morango ou melancia no lanche.',
         descriptionEn: 'Enjoy apples, bananas, strawberries, or watermelon.',
         category: 'Saúde',
         icon: '🍓',
         starsReward: 3,
         daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       },
       {
         title: 'Experimentar um vegetal ou legume no almoço',
         titleEn: 'Try a vegetable or green at lunch',
-        description: 'Dar uma mordidinha corajosa para descobrir novos sabores!',
+        description: 'Dar uma pequena por??o para experimentar para descobrir novos sabores!',
         descriptionEn: 'Take a brave bite to discover delicious new flavors!',
         category: 'Saúde',
         icon: '🥕',
         starsReward: 4,
         daysOfWeek: [1, 2, 3, 4, 5],
         frequency: 'daily',
-        requiresApproval: false
+        requiresApproval: true
       }
+    ]
+  }
+
+  ,{
+    id: 'pack_after_school', title: 'Volta da Escola Organizada', titleEn: 'Organized After-School Routine',
+    description: 'Um passo a passo tranquilo para organizar o restante do dia.', descriptionEn: 'A calm routine to organize the rest of the day.',
+    icon: '??', category: 'Autonomia', targetAgeRange: '5 a 12 anos', isPremiumOnly: true, badge: 'Premium',
+    missions: [
+      { title: 'Guardar mochila e lancheira', titleEn: 'Put away backpack and lunchbox', description: 'Deixe mochila e lancheira no lugar combinado.', descriptionEn: 'Put your backpack and lunchbox away.', category: 'Autonomia', icon: '??', starsReward: 3, daysOfWeek: [1,2,3,4,5], scheduledTime: '13:30', frequency: 'daily', requiresApproval: true },
+      { title: 'Lavar as m?os e fazer um lanche', titleEn: 'Wash hands and have a snack', description: 'Cuide da higiene e fa?a uma pausa para comer.', descriptionEn: 'Wash your hands and take a snack break.', category: 'Higiene', icon: '??', starsReward: 3, daysOfWeek: [1,2,3,4,5], scheduledTime: '13:40', frequency: 'daily', requiresApproval: true },
+      { title: 'Contar algo legal do dia', titleEn: 'Share one good thing about your day', description: 'Compartilhe algo que aprendeu ou gostou.', descriptionEn: 'Share something you learned or enjoyed.', category: 'Autonomia', icon: '??', starsReward: 4, daysOfWeek: [1,2,3,4,5], scheduledTime: '14:00', frequency: 'daily', requiresApproval: true },
+      { title: 'Preparar o cantinho de estudos', titleEn: 'Prepare your study space', description: 'Separe os materiais antes de come?ar a li??o.', descriptionEn: 'Get your supplies ready before homework.', category: 'Estudos', icon: '??', starsReward: 4, daysOfWeek: [1,2,3,4,5], scheduledTime: '14:15', frequency: 'daily', requiresApproval: true }
+    ]
+  },
+  {
+    id: 'pack_weekend_independence', title: 'Pequenas Conquistas do Fim de Semana', titleEn: 'Little Weekend Wins',
+    description: 'Autonomia, colabora??o e tempo de qualidade em fam?lia.', descriptionEn: 'Independence, teamwork, and quality family time.',
+    icon: '??', category: 'Autonomia', targetAgeRange: '4 a 12 anos', isPremiumOnly: true, badge: 'Premium',
+    missions: [
+      { title: 'Escolher uma brincadeira em fam?lia', titleEn: 'Choose a family activity', description: 'Sugira uma atividade divertida para fazerem juntos.', descriptionEn: 'Suggest a fun activity to do together.', category: 'Autonomia', icon: '??', starsReward: 4, daysOfWeek: [0,6], scheduledTime: '10:00', frequency: 'daily', requiresApproval: true },
+      { title: 'Ajudar a p?r a mesa', titleEn: 'Help set the table', description: 'Organize itens seguros com ajuda de um adulto.', descriptionEn: 'Set out safe items with an adult.', category: 'Autonomia', icon: '???', starsReward: 3, daysOfWeek: [0,6], scheduledTime: '11:30', frequency: 'daily', requiresApproval: true },
+      { title: 'Cuidar dos livros e brinquedos', titleEn: 'Care for books and toys', description: 'Guarde tudo para encontrar facilmente depois.', descriptionEn: 'Put everything away so it is easy to find.', category: 'Autonomia', icon: '??', starsReward: 3, daysOfWeek: [0,6], scheduledTime: '16:00', frequency: 'daily', requiresApproval: true },
+      { title: 'Escolher uma hist?ria para compartilhar', titleEn: 'Choose a story to share', description: 'Leia ou conte uma hist?ria para algu?m da fam?lia.', descriptionEn: 'Read or tell a story to someone in your family.', category: 'Estudos', icon: '??', starsReward: 4, daysOfWeek: [0,6], scheduledTime: '19:00', frequency: 'daily', requiresApproval: true }
+    ]
+  },
+  {
+    id: 'pack_emotions_and_calm', title: 'Emo??es em Equil?brio', titleEn: 'Balanced Emotions',
+    description: 'H?bitos para reconhecer sentimentos e praticar a calma.', descriptionEn: 'Habits to name feelings and practice calm.',
+    icon: '??', category: 'Higiene', targetAgeRange: '4 a 12 anos', isPremiumOnly: true, badge: 'Premium',
+    missions: [
+      { title: 'Dar nome ao sentimento de hoje', titleEn: 'Name today?s feeling', description: 'Conte como est? se sentindo sem medo de julgamento.', descriptionEn: 'Share how you feel without fear of judgment.', category: 'Higiene', icon: '??', starsReward: 3, daysOfWeek: [0,1,2,3,4,5,6], scheduledTime: '17:00', frequency: 'daily', requiresApproval: true },
+      { title: 'Fazer cinco respira??es tranquilas', titleEn: 'Take five calm breaths', description: 'Respire devagar, com ajuda de um adulto se precisar.', descriptionEn: 'Breathe slowly, with an adult if needed.', category: 'Higiene', icon: '???', starsReward: 3, daysOfWeek: [0,1,2,3,4,5,6], scheduledTime: '17:05', frequency: 'daily', requiresApproval: true },
+      { title: 'Pedir ajuda quando precisar', titleEn: 'Ask for help when needed', description: 'Pedir ajuda ? uma atitude corajosa.', descriptionEn: 'Asking for help is brave.', category: 'Autonomia', icon: '??', starsReward: 4, daysOfWeek: [0,1,2,3,4,5,6], scheduledTime: '17:10', frequency: 'daily', requiresApproval: true },
+      { title: 'Compartilhar uma gratid?o', titleEn: 'Share one thing you are grateful for', description: 'Conte uma coisa boa pela qual agradece hoje.', descriptionEn: 'Share one good thing you are grateful for today.', category: 'Autonomia', icon: '?', starsReward: 3, daysOfWeek: [0,1,2,3,4,5,6], scheduledTime: '19:30', frequency: 'daily', requiresApproval: true }
     ]
   }
 ];
@@ -315,7 +349,7 @@ export const REWARD_TEMPLATES: RewardTemplateItem[] = [
     id: 'rew_tpl_pizza_night',
     title: 'Noite da Pizza Feita em Casa',
     titleEn: 'Homemade Pizza Chef Night',
-    description: 'Ser o chef mirim e montar sua própria pizza com os recheios favoritos!',
+    description: 'Ser o chef da fam?lia e montar sua própria pizza com os recheios favoritos!',
     descriptionEn: 'Be the junior chef and build your own pizza with favorite toppings!',
     icon: '🍕',
     suggestedCostStars: 30,
@@ -354,6 +388,46 @@ export const REWARD_TEMPLATES: RewardTemplateItem[] = [
     suggestedCostStars: 35,
     category: 'treat',
     isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_art_afternoon', title: 'Tarde de Arte e Criatividade', titleEn: 'Arts and Crafts Afternoon',
+    description: 'Escolha um projeto de desenho, pintura ou artesanato em fam?lia.', descriptionEn: 'Choose an art or craft project to make with family.',
+    icon: '??', suggestedCostStars: 28, category: 'activity', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_choose_dinner', title: 'Escolher o Jantar Especial', titleEn: 'Choose a Special Dinner',
+    description: 'Escolha entre op??es combinadas para preparar uma refei??o juntos.', descriptionEn: 'Choose from agreed options for a special meal together.',
+    icon: '??', suggestedCostStars: 32, category: 'privilege', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_family_game', title: 'Noite de Jogos em Fam?lia', titleEn: 'Family Game Night',
+    description: 'Escolha o jogo de tabuleiro ou a brincadeira da noite.', descriptionEn: 'Choose the board game or activity for the evening.',
+    icon: '??', suggestedCostStars: 24, category: 'experience', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_science_experiment', title: 'Experimento Cient?fico Divertido', titleEn: 'Fun Science Experiment',
+    description: 'Fa?a uma experi?ncia simples e segura com um adulto.', descriptionEn: 'Try a simple, safe experiment with an adult.',
+    icon: '??', suggestedCostStars: 30, category: 'activity', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_special_outing', title: 'Passeio Escolhido pela Crian?a', titleEn: 'Child-Picked Outing',
+    description: 'Escolha em fam?lia um passeio acess?vel para o fim de semana.', descriptionEn: 'Pick an affordable family outing for the weekend.',
+    icon: '???', suggestedCostStars: 40, category: 'experience', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_building_kit', title: 'Montar um Kit de Constru??o', titleEn: 'Build a Construction Kit',
+    description: 'Escolha um desafio de montar ou construir com materiais dispon?veis.', descriptionEn: 'Choose a building challenge using available materials.',
+    icon: '??', suggestedCostStars: 35, category: 'treat', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_music_time', title: 'Escolher a M?sica da Fam?lia', titleEn: 'Choose the Family Music',
+    description: 'Monte uma playlist e fa?a uma pausa musical juntos.', descriptionEn: 'Make a short playlist and enjoy a music break together.',
+    icon: '??', suggestedCostStars: 18, category: 'privilege', isPremiumOnly: true
+  },
+  {
+    id: 'rew_tpl_book_night', title: 'Noite de Hist?ria Especial', titleEn: 'Special Story Night',
+    description: 'Escolha o livro ou a hist?ria para lerem juntos.', descriptionEn: 'Choose the book or story to read together.',
+    icon: '??', suggestedCostStars: 22, category: 'experience', isPremiumOnly: true
   },
   {
     id: 'rew_tpl_cook_treat',

@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { dbStore } from './server/store.ts';
+import { dbStore, SupabaseSnapshotStore } from './server/store.ts';
 import { handleGetRegion } from './server/region.ts';
 import {
   createStripeCheckoutSession,
@@ -69,6 +69,24 @@ import {
 
 export const app = express();
 app.disable('x-powered-by');
+
+// CORS mínimo para o APK Capacitor e origens explicitamente autorizadas.
+const configuredCorsOrigins = (process.env.CORS_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean);
+const allowedCorsOrigins = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost', ...configuredCorsOrigins]);
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && allowedCorsOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Parent-Pin, Idempotency-Key');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
+  }
+  if (req.method === 'OPTIONS') {
+    res.status(origin && allowedCorsOrigins.has(origin) ? 204 : 403).end();
+    return;
+  }
+  next();
+});
 
 // Cabeçalhos defensivos. HSTS só é emitido em produção, onde HTTPS deve estar configurado no proxy.
 app.use((_req, res, next) => {
@@ -1933,6 +1951,14 @@ app.post('/api/templates/apply-routine', requireAuth, requireGuardian, async (re
       const now = new Date().toISOString();
 
       for (const tpl of pack.missions) {
+        // Reapplying a routine pack must not create duplicate missions.
+        const normalizedTitle = tpl.title.trim().toLocaleLowerCase('pt-BR');
+        const alreadyExists = db.missions.some((mission) =>
+          mission.familyId === familyId && mission.childId === assignedChildId &&
+          mission.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle
+        );
+        if (alreadyExists) continue;
+
         const limitCheck = canActivateMission(db.missions, familyId, fam.planTier);
         if (!limitCheck.allowed) {
           throw new Error(`Limite de missões do seu plano atingido ao tentar adicionar "${tpl.title}". Faça upgrade para Premium para ter até 100 missões ativas.`);
@@ -2000,6 +2026,13 @@ app.post('/api/templates/apply-reward', requireAuth, requireGuardian, async (req
         if (!childExists) throw new Error('Criança selecionada não encontrada.');
       }
 
+      const normalizedTitle = tpl.title.trim().toLocaleLowerCase('pt-BR');
+      const alreadyExists = db.rewards.some((reward) =>
+        reward.familyId === familyId && reward.authorizedChildId === assignedChildId &&
+        reward.title.trim().toLocaleLowerCase('pt-BR') === normalizedTitle
+      );
+      if (alreadyExists) return;
+
       const finalCost = costStars && Number(costStars) > 0 ? Math.round(Number(costStars)) : tpl.suggestedCostStars;
       const now = new Date().toISOString();
 
@@ -2037,24 +2070,32 @@ app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
   if (lang !== 'pt-BR' && lang !== 'en-US') {
     res.status(400).json({ error: 'Idioma não suportado.' }); return;
   }
-  const serviceUrl = (process.env.KOKORO_TTS_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+  const useAira = process.env.LUMI_TTS_PROVIDER === 'aira' && lang === 'pt-BR';
+  const provider = useAira ? 'aira' : 'kokoro';
+  const serviceUrl = useAira
+    ? (process.env.LUMI_TTS_AIRA_URL || 'https://plataformastops-kokoro-tts-aira.hf.space').replace(/\/+$/, '')
+    : (process.env.KOKORO_TTS_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
   const startTime = Date.now();
   try {
-    const upstream = await fetch(serviceUrl + '/synthesize', {
+    const upstream = await fetch(useAira ? serviceUrl + '/v1/audio/speech' : serviceUrl + '/synthesize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.trim(), lang }),
-      signal: AbortSignal.timeout(3_000)
+      body: JSON.stringify(useAira ? { input: text.trim(), voice: process.env.LUMI_TTS_AIRA_VOICE || 'pf_dora', speed: 1.0 } : { text: text.trim(), lang }),
+      signal: AbortSignal.timeout(useAira ? 12_000 : 3_000)
     });
     if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => '');
-      console.warn(`[TTS Bridge] Kokoro retornou status ${upstream.status}: ${errText}`);
-      res.status(502).json({ error: 'Serviço Kokoro indisponível.' });
+      console.warn(`[TTS Bridge] Provedor ${provider} retornou status ${upstream.status}.`);
+      res.status(502).json({ error: 'Serviço de voz indisponível.' });
       return;
     }
     const audio = Buffer.from(await upstream.arrayBuffer());
+    if (useAira && (audio.length < 12 || audio.toString('ascii', 0, 4) !== 'RIFF' || audio.toString('ascii', 8, 12) !== 'WAVE')) {
+      console.warn('[TTS Bridge] O provedor AIRA retornou áudio WAV inválido.');
+      res.status(502).json({ error: 'Formato de áudio inválido.' });
+      return;
+    }
     if (!audio.length || audio.length > 15 * 1024 * 1024) {
-      console.warn('[TTS Bridge] Resposta de áudio vazia ou excessiva do Kokoro.');
+      console.warn(`[TTS Bridge] Resposta de áudio vazia ou excessiva do provedor ${provider}.`);
       res.status(502).json({ error: 'Resposta de áudio inválida.' });
       return;
     }
@@ -2073,8 +2114,8 @@ app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
     res.send(audio);
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn(`[TTS Bridge] Falha ao comunicar com Kokoro em ${serviceUrl} (${errMsg}). Utilizando fallback Web Speech.`);
-    res.status(503).json({ error: 'Kokoro não está iniciado ou demorou a responder; usando voz do navegador.' });
+    console.warn(`[TTS Bridge] Falha no provedor ${provider} em ${serviceUrl} (${errMsg}). Utilizando fallback Web Speech.`);
+    res.status(503).json({ error: 'Provedor de voz indisponível ou demorou a responder; usando voz do navegador.' });
   }
 });
 
@@ -2212,6 +2253,11 @@ export async function startServer() {
     throw new Error(persistenceCheck.error);
   }
   console.log(`[Persistência] Modo validado: ${persistenceCheck.mode}`);
+
+  if (dbStore instanceof SupabaseSnapshotStore) {
+    await dbStore.initialize();
+    console.log('[Persistência] Estado inicial carregado do Supabase.');
+  }
 
   const PORT = Number(process.env.PORT) || 3000;
 
