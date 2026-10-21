@@ -449,10 +449,26 @@ export const KidView: React.FC<KidViewProps> = ({
         return (
           <section className={`relative isolate overflow-hidden rounded-[2rem] shadow-lg border transition-all duration-500 ${sceneryTheme.bg}`}>
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-              <div className={`absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur1}`} />
-              <div className={`absolute -bottom-20 left-1/4 h-52 w-52 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur2}`} />
-              <Sparkles className="absolute left-[48%] top-8 h-5 w-5 text-yellow-100/70 pointer-events-none" />
-              <Sparkles className="absolute right-8 top-1/3 h-4 w-4 text-yellow-100/60 pointer-events-none" />
+              {sceneryId === 'enchanted_forest' ? (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-b from-sky-200/75 via-emerald-100/55 to-emerald-800/30" />
+                  <div className="absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-emerald-950/35 to-emerald-700/10" />
+                  <div className="absolute -left-5 bottom-[12%] text-[6rem] leading-none opacity-70 sm:text-[8rem]">??</div>
+                  <div className="absolute left-[13%] bottom-[8%] text-[4.5rem] leading-none opacity-60 sm:text-[6rem]">??</div>
+                  <div className="absolute right-[12%] bottom-[9%] text-[5rem] leading-none opacity-65 sm:text-[7rem]">??</div>
+                  <div className="absolute -right-4 bottom-[10%] text-[6rem] leading-none opacity-75 sm:text-[8rem]">??</div>
+                  <div className="absolute left-[30%] top-[12%] h-2 w-2 rounded-full bg-yellow-200 shadow-[0_0_16px_6px_rgba(253,224,71,0.65)]" />
+                  <div className="absolute right-[30%] top-[25%] h-1.5 w-1.5 rounded-full bg-yellow-100 shadow-[0_0_14px_5px_rgba(254,240,138,0.65)]" />
+                  <div className="absolute left-[60%] top-[18%] h-2 w-2 rounded-full bg-amber-200 shadow-[0_0_16px_6px_rgba(253,224,71,0.55)]" />
+                </>
+              ) : (
+                <>
+                  <div className={`absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur1}`} />
+                  <div className={`absolute -bottom-20 left-1/4 h-52 w-52 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur2}`} />
+                  <Sparkles className="absolute left-[48%] top-8 h-5 w-5 text-yellow-100/70 pointer-events-none" />
+                  <Sparkles className="absolute right-8 top-1/3 h-4 w-4 text-yellow-100/60 pointer-events-none" />
+                </>
+              )}
             </div>
 
             <div className="relative grid items-center gap-3 px-4 pt-3 sm:px-6 sm:pt-5 lg:grid-cols-[0.95fr_1.05fr] lg:gap-6 lg:px-8 lg:pt-5">
