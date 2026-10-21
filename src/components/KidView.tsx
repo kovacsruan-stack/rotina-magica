@@ -461,6 +461,32 @@ export const KidView: React.FC<KidViewProps> = ({
                   <div className="absolute right-[30%] top-[25%] h-1.5 w-1.5 rounded-full bg-yellow-100 shadow-[0_0_14px_5px_rgba(254,240,138,0.65)]" />
                   <div className="absolute left-[60%] top-[18%] h-2 w-2 rounded-full bg-amber-200 shadow-[0_0_16px_6px_rgba(253,224,71,0.55)]" />
                 </>
+              ) : sceneryId === 'space_galaxy' ? (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-b from-slate-950 via-indigo-950 to-violet-900" />
+                  <div className="absolute right-[14%] top-[12%] h-16 w-16 rounded-full bg-gradient-to-br from-indigo-100 via-violet-200 to-slate-300 shadow-[0_0_35px_12px_rgba(196,181,253,0.35)] sm:h-20 sm:w-20" />
+                  <div className="absolute left-[12%] top-[18%] h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_10px_3px_rgba(255,255,255,0.8)]" />
+                  <div className="absolute left-[42%] top-[10%] h-1 w-1 rounded-full bg-amber-200 shadow-[0_0_8px_2px_rgba(253,230,138,0.8)]" />
+                  <div className="absolute left-[67%] top-[38%] h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_10px_3px_rgba(255,255,255,0.7)]" />
+                  <div className="absolute left-[20%] top-[52%] h-1 w-1 rounded-full bg-violet-100 shadow-[0_0_8px_2px_rgba(221,214,254,0.8)]" />
+                  <div className="absolute right-[22%] top-[62%] h-1.5 w-1.5 rounded-full bg-amber-100 shadow-[0_0_10px_3px_rgba(254,243,199,0.7)]" />
+                  <Sparkles className="absolute left-[48%] top-[28%] h-5 w-5 text-white/90" />
+                  <Sparkles className="absolute left-[75%] top-[18%] h-4 w-4 text-violet-100/90" />
+                </>
+              ) : sceneryId === 'dream_park' ? (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-100" />
+                  <div className="absolute right-[12%] top-[10%] h-12 w-12 rounded-full bg-amber-200 shadow-[0_0_28px_10px_rgba(253,230,138,0.45)] sm:h-16 sm:w-16" />
+                  <div className="absolute left-[8%] top-[18%] h-8 w-24 rounded-full bg-white/90 blur-[1px] sm:w-32" />
+                  <div className="absolute left-[14%] top-[14%] h-8 w-16 rounded-full bg-white/90 blur-[1px] sm:w-20" />
+                  <div className="absolute right-[30%] top-[30%] h-6 w-20 rounded-full bg-white/85 blur-[1px] sm:w-28" />
+                  <div className="absolute inset-x-0 bottom-0 h-[35%] rounded-t-[50%] bg-gradient-to-t from-emerald-500/65 to-lime-300/45" />
+                  <div className="absolute left-[12%] bottom-[18%] text-4xl sm:text-5xl">??</div>
+                  <div className="absolute right-[15%] bottom-[16%] text-4xl sm:text-5xl">??</div>
+                  <div className="absolute left-[42%] bottom-[12%] text-3xl sm:text-4xl">??</div>
+                  <div className="absolute left-[40%] top-[28%] h-14 w-24 rounded-t-full border-t-[7px] border-l-[7px] border-r-[7px] border-pink-400/80 sm:h-20 sm:w-32" />
+                  <div className="absolute left-[44%] top-[35%] h-10 w-16 rounded-t-full border-t-[6px] border-l-[6px] border-r-[6px] border-yellow-300/90 sm:h-14 sm:w-24" />
+                </>
               ) : (
                 <>
                   <div className={`absolute -right-16 -top-20 h-64 w-64 rounded-full blur-3xl pointer-events-none ${sceneryTheme.blur1}`} />
