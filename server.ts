@@ -2070,24 +2070,32 @@ app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
   if (lang !== 'pt-BR' && lang !== 'en-US') {
     res.status(400).json({ error: 'Idioma não suportado.' }); return;
   }
-  const serviceUrl = (process.env.KOKORO_TTS_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+  const useAira = process.env.LUMI_TTS_PROVIDER === 'aira' && lang === 'pt-BR';
+  const provider = useAira ? 'aira' : 'kokoro';
+  const serviceUrl = useAira
+    ? (process.env.LUMI_TTS_AIRA_URL || 'https://plataformastops-kokoro-tts-aira.hf.space').replace(/\/+$/, '')
+    : (process.env.KOKORO_TTS_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
   const startTime = Date.now();
   try {
-    const upstream = await fetch(serviceUrl + '/synthesize', {
+    const upstream = await fetch(useAira ? serviceUrl + '/v1/audio/speech' : serviceUrl + '/synthesize', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: text.trim(), lang }),
-      signal: AbortSignal.timeout(3_000)
+      body: JSON.stringify(useAira ? { input: text.trim(), voice: process.env.LUMI_TTS_AIRA_VOICE || 'pf_dora', speed: 1.0 } : { text: text.trim(), lang }),
+      signal: AbortSignal.timeout(useAira ? 12_000 : 3_000)
     });
     if (!upstream.ok) {
-      const errText = await upstream.text().catch(() => '');
-      console.warn(`[TTS Bridge] Kokoro retornou status ${upstream.status}: ${errText}`);
-      res.status(502).json({ error: 'Serviço Kokoro indisponível.' });
+      console.warn(`[TTS Bridge] Provedor ${provider} retornou status ${upstream.status}.`);
+      res.status(502).json({ error: 'Serviço de voz indisponível.' });
       return;
     }
     const audio = Buffer.from(await upstream.arrayBuffer());
+    if (useAira && (audio.length < 12 || audio.toString('ascii', 0, 4) !== 'RIFF' || audio.toString('ascii', 8, 12) !== 'WAVE')) {
+      console.warn('[TTS Bridge] O provedor AIRA retornou áudio WAV inválido.');
+      res.status(502).json({ error: 'Formato de áudio inválido.' });
+      return;
+    }
     if (!audio.length || audio.length > 15 * 1024 * 1024) {
-      console.warn('[TTS Bridge] Resposta de áudio vazia ou excessiva do Kokoro.');
+      console.warn(`[TTS Bridge] Resposta de áudio vazia ou excessiva do provedor ${provider}.`);
       res.status(502).json({ error: 'Resposta de áudio inválida.' });
       return;
     }
@@ -2106,8 +2114,8 @@ app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
     res.send(audio);
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : String(err);
-    console.warn(`[TTS Bridge] Falha ao comunicar com Kokoro em ${serviceUrl} (${errMsg}). Utilizando fallback Web Speech.`);
-    res.status(503).json({ error: 'Kokoro não está iniciado ou demorou a responder; usando voz do navegador.' });
+    console.warn(`[TTS Bridge] Falha no provedor ${provider} em ${serviceUrl} (${errMsg}). Utilizando fallback Web Speech.`);
+    res.status(503).json({ error: 'Provedor de voz indisponível ou demorou a responder; usando voz do navegador.' });
   }
 });
 
