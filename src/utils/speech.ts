@@ -476,6 +476,21 @@ export class SpeechManager {
     }
 
     // 1. Desbloqueia o áudio de forma síncrona dentro do evento de clique do usuário
+    // Android APK: use o TTS do sistema como caminho principal. O Kokoro remoto est?
+    // indispon?vel no Render e a tentativa de rede s? atrasa a fala. Na vers?o web,
+    // mantemos Kokoro como principal e usamos a voz do navegador como fallback.
+    if (Capacitor.isNativePlatform()) {
+      this.requestGeneration++;
+      this.currentAbortController?.abort();
+      this.currentAbortController = null;
+      try { this.currentBufferSource?.stop(); } catch { /* ?udio j? encerrado */ }
+      this.currentBufferSource = null;
+      this.currentUtterance = null;
+      this.activeId = id;
+      this.executeNativeFallback(id, text, lang, 'TTS nativo do Android como voz principal', onStart, onEnd, onError);
+      return true;
+    }
+
     const audioCtx = this.unlockAudio();
     const generation = ++this.requestGeneration;
     this.activeId = id;
