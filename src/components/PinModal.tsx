@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Lock, X, AlertCircle } from 'lucide-react';
 import { useI18n } from '../i18n/index.ts';
 
@@ -13,6 +13,7 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
   const { t } = useI18n();
 
   const [pin, setPin] = useState('');
+  const pinRef = useRef('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -22,10 +23,12 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
       setError(null);
       try {
         await onVerify(candidatePin);
+        pinRef.current = '';
         setPin('');
         onSuccess();
       } catch (err) {
         setError(err instanceof Error ? err.message : 'PIN incorreto.');
+        pinRef.current = '';
         setPin('');
       } finally {
         setLoading(false);
@@ -37,28 +40,30 @@ export const PinModal: React.FC<PinModalProps> = ({ isOpen, onClose, onSuccess, 
   const handleDigit = useCallback(
     (digit: string) => {
       if (loading) return;
-      setPin((prev) => {
-        if (prev.length >= 4) return prev;
-        const nextPin = prev + digit;
-        setError(null);
-        if (nextPin.length === 4) {
-          submitPin(nextPin);
-        }
-        return nextPin;
-      });
+      const currentPin = pinRef.current;
+      if (currentPin.length >= 4) return;
+      const nextPin = currentPin + digit;
+      pinRef.current = nextPin;
+      setPin(nextPin);
+      setError(null);
+      // Submit once from the event handler, never from a React state updater.
+      if (nextPin.length === 4) void submitPin(nextPin);
     },
     [loading, submitPin]
   );
 
   const handleBackspace = useCallback(() => {
     if (loading) return;
-    setPin((prev) => prev.slice(0, -1));
+    const nextPin = pinRef.current.slice(0, -1);
+    pinRef.current = nextPin;
+    setPin(nextPin);
     setError(null);
   }, [loading]);
 
   // Suporte completo a teclado físico (0-9, Backspace, Escape)
   useEffect(() => {
     if (!isOpen) {
+      pinRef.current = '';
       setPin('');
       setError(null);
       return;

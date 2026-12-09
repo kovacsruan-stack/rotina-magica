@@ -3,9 +3,9 @@ import path from 'node:path';
 import type { DatabaseSchema } from '../src/domain/types.ts';
 
 const DATA_DIR = path.join(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'rotina-magica-db.json');
-const DB_TMP_FILE = path.join(DATA_DIR, 'rotina-magica-db.json.tmp');
-const DB_BAK_FILE = path.join(DATA_DIR, 'rotina-magica-db.json.bak');
+const DB_FILE = process.env.ROTINA_MAGICA_DB_FILE || path.join(DATA_DIR, 'rotina-magica-db.json');
+const DB_TMP_FILE = `${DB_FILE}.tmp`;
+const DB_BAK_FILE = `${DB_FILE}.bak`;
 
 export function createInitialDatabase(): DatabaseSchema {
   return {
@@ -17,7 +17,8 @@ export function createInitialDatabase(): DatabaseSchema {
     completions: [],
     transactions: [],
     rewards: [],
-    redemptions: []
+    redemptions: [],
+    billingEvents: []
   };
 }
 
@@ -31,7 +32,8 @@ function normalizeSchema(parsed: any): DatabaseSchema {
     completions: Array.isArray(parsed?.completions) ? parsed.completions : [],
     transactions: Array.isArray(parsed?.transactions) ? parsed.transactions : [],
     rewards: Array.isArray(parsed?.rewards) ? parsed.rewards : [],
-    redemptions: Array.isArray(parsed?.redemptions) ? parsed.redemptions : []
+    redemptions: Array.isArray(parsed?.redemptions) ? parsed.redemptions : [],
+    billingEvents: Array.isArray(parsed?.billingEvents) ? parsed.billingEvents : []
   };
 }
 
@@ -47,8 +49,16 @@ export class JsonDbStore {
     this.filePath = options?.filePath || DB_FILE;
     this.tmpPath = `${this.filePath}.tmp`;
     this.bakPath = `${this.filePath}.bak`;
-    this.persistToDisk = options?.persistToDisk ?? true;
+    this.persistToDisk = options?.persistToDisk ?? (process.env.DB_PERSIST_TO_DISK !== 'false');
     this.memoryDb = this.persistToDisk ? this.loadFromDisk() : createInitialDatabase();
+  }
+
+  public resetForTesting(initial?: DatabaseSchema): void {
+    this.memoryDb = initial ? JSON.parse(JSON.stringify(initial)) : createInitialDatabase();
+  }
+
+  public getSnapshot(): DatabaseSchema {
+    return JSON.parse(JSON.stringify(this.memoryDb));
   }
 
   private loadFromDisk(): DatabaseSchema {
@@ -111,7 +121,10 @@ export class JsonDbStore {
       // Substituição atômica
       fs.renameSync(this.tmpPath, this.filePath);
     } catch (err) {
+      // Never report a transaction as successful when durable persistence failed.
+      // Let transact() roll back the in-memory snapshot and return the failure to the caller.
       console.error('[DbStore] Erro ao persistir dados em disco de forma atômica:', err);
+      throw err;
     }
   }
 

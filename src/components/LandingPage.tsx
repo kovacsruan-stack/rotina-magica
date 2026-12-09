@@ -20,6 +20,7 @@ import {
 import { LumiMascot } from './LumiMascot.tsx';
 import { useI18n, useCurrency, Language } from '../i18n/index.ts';
 import { speechManager } from '../utils/speech.ts';
+import { AudioDiagnosticBadge } from './AudioDiagnosticBadge.tsx';
 import { PLAN_CONFIGS, SupportedCurrency } from '../domain/types.ts';
 import { formatCurrencyPrice } from '../domain/rules.ts';
 
@@ -29,7 +30,7 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
   const { lang, changeLanguage } = useI18n();
-  const { currency, setCurrency } = useCurrency();
+  const { currency } = useCurrency();
 
   // Interactive sample mission state in Hero
   const [sampleDone, setSampleDone] = useState(false);
@@ -184,6 +185,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
             </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Links */}
+        <div className="lg:hidden border-t border-slate-100 bg-white/95 overflow-x-auto py-2 px-4 flex items-center gap-2 text-xs font-bold text-slate-600 no-scrollbar">
+          <a href="#como-funciona" className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-amber-50 hover:text-amber-700 whitespace-nowrap transition">
+            {isEn ? 'How It Works' : 'Como Funciona'}
+          </a>
+          <a href="#vantagens" className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-amber-50 hover:text-amber-700 whitespace-nowrap transition">
+            {isEn ? 'Features' : 'Vantagens'}
+          </a>
+          <a href="#mascote-lumi" className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-amber-50 hover:text-amber-700 whitespace-nowrap transition">
+            {isEn ? 'Lumi' : 'Mascote Lumi'}
+          </a>
+          <a href="#planos" className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-amber-50 hover:text-amber-700 whitespace-nowrap transition">
+            {isEn ? 'Plans' : 'Planos'}
+          </a>
+          <a href="#duvidas" className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-amber-50 hover:text-amber-700 whitespace-nowrap transition">
+            {isEn ? 'FAQ' : 'Dúvidas'}
+          </a>
+        </div>
       </header>
 
       {/* 2. HERO SECTION */}
@@ -296,19 +316,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                     </span>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-slate-200/60 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={handleTestSpeech}
-                      className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                        sampleSpeaking
-                          ? 'bg-amber-500 text-white animate-pulse'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      <span>{sampleSpeaking ? (isEn ? 'Speaking...' : 'Ouvindo...') : (isEn ? 'Listen task' : 'Ouvir tarefa')}</span>
-                    </button>
+                  <div className="mt-4 pt-3 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleTestSpeech}
+                        className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
+                          sampleSpeaking
+                            ? 'bg-amber-500 text-white animate-pulse'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span>{sampleSpeaking ? (isEn ? 'Speaking...' : 'Ouvindo...') : (isEn ? 'Listen task' : 'Ouvir tarefa')}</span>
+                      </button>
+                      <AudioDiagnosticBadge />
+                    </div>
 
                     <button
                       type="button"
@@ -337,58 +360,282 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
         </div>
       </section>
 
-      {/* 3. BENEFITS SECTION */}
+      {/* 3. HOW IT WORKS (COMO FUNCIONA) - DEDICATED STEP-BY-STEP WORKFLOW */}
+      <section id="como-funciona" className="py-16 md:py-24 bg-slate-50 border-b border-slate-200/60">
+        <div className="max-w-6xl mx-auto px-4">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+              {isEn ? 'Step-by-Step Guide' : 'Passo a Passo Descomplicado'}
+            </span>
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 font-heading mt-3 text-balance">
+              {isEn ? 'How Magic Routine Works in Practice' : 'Como Funciona o Rotina Mágica na Prática'}
+            </h2>
+            <p className="text-sm md:text-base text-slate-500 mt-2 text-balance">
+              {isEn
+                ? 'From creating your family account to celebrating healthy habits, see how simple daily routines become with Lumi.'
+                : 'Da criação da conta até a comemoração das conquistas, veja como a rotina familiar se torna leve e divertida com a Lumi.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {/* Step 1 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700 bg-amber-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 1' : 'Passo 1'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Family Account & Security PIN' : 'Conta Familiar e PIN Seguro'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Parents sign up in under a minute and define a 4-digit parental PIN. This protects mission creation, reward rules, and star approvals.'
+                    : 'O responsável cria a conta gratuita em menos de 1 minuto e define seu PIN de 4 dígitos. Esse código protege regras, novas missões e aprovação de estrelas.'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-amber-700">
+                {isEn ? '✓ Safe isolation between parents and kids' : '✓ Isolamento seguro entre pais e crianças'}
+              </div>
+            </div>
+
+            {/* Step 2 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-sky-700 bg-sky-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 2' : 'Passo 2'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                    <Users className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Child Profiles & Avatars' : 'Perfis Infantis Personalizados'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Add child profiles with name, age, and choose a cheerful avatar or optional secure photo (locally compressed with strict LGPD Art. 14 privacy).'
+                    : 'Cadastre cada filho(a) com nome, idade e escolha um avatar acolhedor ou foto segura (com compressão local privada e total conformidade com a LGPD).'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-sky-700">
+                {isEn ? '✓ Custom space for each sibling' : '✓ Espaço exclusivo para cada irmão(ã)'}
+              </div>
+            </div>
+
+            {/* Step 3 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-700 bg-indigo-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 3' : 'Passo 3'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-100 text-indigo-700">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Missions, Schedule & Days' : 'Configuração de Missões e Horários'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Create daily habits (brushing teeth, tidying toys, reading, homework) selecting days of the week, suggested hours, and star reward amounts.'
+                    : 'Crie hábitos do dia a dia (escovar os dentes, guardar brinquedos, lição, banho) escolhendo dias da semana, horário sugerido e o valor em estrelas.'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-indigo-700">
+                {isEn ? '✓ Instant or parental approval options' : '✓ Aprovação parental ou imediata'}
+              </div>
+            </div>
+
+            {/* Step 4 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 4' : 'Passo 4'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                    <Volume2 className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Kid Mode & Lumi Audio Read-Aloud' : 'Modo Criança e Leitura por Voz'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Children view their daily missions independently. Pre-readers (3-6 yrs) can tap the voice button to hear Lumi read instructions, then mark tasks done!'
+                    : 'A criança acessa seu espaço autônomo. Quem ainda não sabe ler pode tocar no botão de voz para a Lumi ler a tarefa, marcando a conclusão com orgulho!'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-emerald-700">
+                {isEn ? '✓ Real autonomy for ages 3 to 12' : '✓ Autonomia real dos 3 aos 12 anos'}
+              </div>
+            </div>
+
+            {/* Step 5 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-purple-700 bg-purple-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 5' : 'Passo 5'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-100 text-purple-700">
+                    <Heart className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Parental Review & Encouragement Notes' : 'Aprovação dos Pais e Recados com Afeto'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Parents unlock the approvals tab with their PIN, check finished tasks, approve stars, and send positive feedback notes directly to the child\'s screen.'
+                    : 'Os pais entram com o PIN, conferem as missões concluídas, aprovam as estrelas e podem deixar bilhetinhos de carinho e incentivo positivo na tela da criança.'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-purple-700">
+                {isEn ? '✓ Constructive guidance without friction' : '✓ Reforço afetivo e sem discussões'}
+              </div>
+            </div>
+
+            {/* Step 6 */}
+            <div className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3 relative overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-700 bg-amber-100/70 px-2.5 py-1 rounded-lg">
+                    {isEn ? 'Step 6' : 'Passo 6'}
+                  </span>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+                    <Gift className="h-5 w-5" />
+                  </div>
+                </div>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                  {isEn ? 'Reward Redemption & Auditable Ledger' : 'Resgate de Recompensas e Extrato de Estrelas'}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                  {isEn
+                    ? 'Kids exchange their hard-earned stars in the Family Reward Store for combined real-world prizes (movie night, park trip), with every transaction auditable.'
+                    : 'As crianças trocam suas estrelas na Loja Mágica por experiências combinadas em família (sessão de pipoca, parquinho, gibi novo), com extrato auditável completo.'}
+                </p>
+              </div>
+              <div className="pt-2 text-[11px] font-semibold text-amber-700">
+                {isEn ? '✓ Meaningful non-monetary rewards' : '✓ Recompensas afetivas e saudáveis'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. BENEFITS SECTION (VANTAGENS) - INDEPENDENT VALUE PILLARS */}
       <section id="vantagens" className="py-16 md:py-24 bg-white border-b border-slate-200/60">
         <div className="max-w-6xl mx-auto px-4">
           <div className="text-center max-w-2xl mx-auto mb-14">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
-              {isEn ? 'Smart Benefits' : 'Vantagens Exclusivas'}
+              {isEn ? 'Why Magic Routine' : 'Vantagens Exclusivas'}
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-slate-900 font-heading mt-3 text-balance">
-              {isEn ? 'Everything your family needs to thrive' : 'Tudo o que sua família precisa para crescer unida'}
+              {isEn ? 'Transforming Routine Into Healthy Family Connection' : 'Benefícios Reais para a Vida e o Futuro dos Seus Filhos'}
             </h2>
+            <p className="text-sm md:text-base text-slate-500 mt-2 text-balance">
+              {isEn
+                ? 'Discover why thousands of guardians choose Magic Routine over traditional sticker charts or stressful reminders.'
+                : 'Entenda por que o Rotina Mágica substitui quadros de adesivos cansativos e acaba com o desgaste emocional das ordens repetitivas.'}
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {/* Pillar 1 */}
             <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400 text-slate-900 shadow-md">
-                <Volume2 className="h-6 w-6" />
+                <Smile className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-800">
-                {isEn ? 'Pre-reader Voice Read-Aloud' : 'Leitura por Voz para Pré-Leitores'}
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? 'Child Autonomy & Independence' : 'Autonomia e Independência Infantil'}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {isEn
-                  ? 'Children aged 3-6 can listen to tasks aloud, developing autonomy without asking parents every minute.'
-                  : 'Crianças de 3 a 6 anos podem ouvir suas tarefas com um toque, desenvolvendo autonomia sem depender dos pais para ler cada item.'}
+                  ? 'Children learn to manage their daily commitments without parents nagging. The visual cards and read-aloud voice give them confidence and pride.'
+                  : 'A criança assume o controle das próprias tarefas diárias sem depender de cobrança constante. O estímulo visual e a voz da Lumi geram orgulho e autoconfiança.'}
               </p>
             </div>
 
+            {/* Pillar 2 */}
             <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-400 text-slate-900 shadow-md">
-                <Shield className="h-6 w-6" />
+                <Heart className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-800">
-                {isEn ? '4-Digit Parental Security PIN' : 'Proteção Parental com PIN Seguro'}
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? 'Family Harmony Without Shouting' : 'Harmonia Familiar sem Birras ou Gritaria'}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {isEn
-                  ? 'Settings, approvals, and star balances stay protected behind the parent PIN so kids cannot alter rules.'
-                  : 'Configurações, aprovações e o saldo de estrelas ficam protegidos atrás do PIN dos pais, impedindo fraudes ou alterações indesejadas.'}
+                  ? 'Replace daily negotiations and evening friction with clear, agreed-upon expectations that children eagerly anticipate completing.'
+                  : 'Substitua discussões desgastantes e o estresse do final do dia por combinados claros que as crianças cumprem com entusiasmo e motivação natural.'}
               </p>
             </div>
 
+            {/* Pillar 3 */}
+            <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-400 text-slate-900 shadow-md">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? 'Positive Reinforcement & Healthy Gamification' : 'Incentivo Positivo e Gamificação Saudável'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isEn
+                  ? 'Educational psychology proven: acknowledging effort through stars and shared experiences builds long-lasting habits rather than entitlement.'
+                  : 'Fundamentado em psicologia do desenvolvimento: o reconhecimento pelo esforço com estrelas e afeto constrói hábitos sólidos para toda a vida.'}
+              </p>
+            </div>
+
+            {/* Pillar 4 */}
+            <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-purple-400 text-slate-900 shadow-md">
+                <Shield className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? '4-Digit Parental Security & Guardian Center' : 'Proteção Parental com PIN de 4 Dígitos'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isEn
+                  ? 'Children cannot alter rules, give themselves stars, or access adult settings. The 4-digit PIN ensures complete parental oversight.'
+                  : 'A criança nunca tem acesso a alterar regras, inflacionar saldos ou mudar configurações familiares. O PIN numérico garante total controle aos pais.'}
+              </p>
+            </div>
+
+            {/* Pillar 5 */}
+            <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-400 text-slate-900 shadow-md">
+                <Lock className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? 'Privacy by Design (LGPD Art. 14 / GDPR)' : 'Privacidade e LGPD por Padrão'}
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {isEn
+                  ? 'No commercial ads, no public profile indexes, client-side photo compression, and complete 1-click JSON export and account deletion rights.'
+                  : 'Sem propagandas invasivas, sem rastreadores comerciais. Fotos processadas localmente, isolamento rigoroso por família e direito de exclusão total.'}
+              </p>
+            </div>
+
+            {/* Pillar 6 */}
             <div className="p-6 rounded-3xl bg-slate-50 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-400 text-slate-900 shadow-md">
-                <Gift className="h-6 w-6" />
+                <Clock className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-800">
-                {isEn ? 'Custom Family Reward Store' : 'Loja de Recompensas Combinadas'}
+              <h3 className="text-lg font-bold text-slate-900">
+                {isEn ? 'Time Savings & Daily Peace of Mind' : 'Economia de Tempo e Rotinas Flexíveis'}
               </h3>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                 {isEn
-                  ? 'Park outings, movie nights, or book choices. Positive reinforcement without constant financial purchases.'
-                  : 'Passeio no parque, sessão de cinema ou tempo extra de desenho. Reforço positivo saudável com recompensas vivenciais em família.'}
+                  ? 'Set it up once, schedule days of the week, and save hours every single week. More quality family time for play, storytelling, and smiles.'
+                  : 'Configure uma única vez por dias da semana e economize horas preciosas de desgaste. Mais tempo de qualidade em família para brincar, conversar e sorrir.'}
               </p>
             </div>
           </div>
@@ -451,24 +698,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenAuth }) => {
                 ? 'No hidden fees, no automatic surprises, and no card needed for the free tier.'
                 : 'Sem pegadinhas, sem cobranças automáticas invisíveis e sem necessidade de cartão no plano grátis.'}
             </p>
-
-            {/* Currency Selector Pill */}
-            <div className="mt-5 inline-flex items-center gap-1.5 p-1 rounded-2xl bg-white border border-slate-200 shadow-xs">
-              {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
-                <button
-                  key={cur}
-                  type="button"
-                  onClick={() => setCurrency(cur)}
-                  className={`min-h-[38px] px-4 py-1.5 rounded-xl text-xs font-bold transition ${
-                    currency === cur
-                      ? 'bg-amber-500 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {cur}
-                </button>
-              ))}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">

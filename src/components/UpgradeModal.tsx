@@ -15,7 +15,7 @@ interface UpgradeModalProps {
 
 export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, currentTier }) => {
   const { lang, t } = useI18n();
-  const { currency, setCurrency } = useCurrency();
+  const { currency } = useCurrency();
 
   const [cycle, setCycle] = useState<'monthly' | 'yearly'>('yearly');
   const [loading, setLoading] = useState(false);
@@ -74,27 +74,6 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({ isOpen, onClose, cur
           <p className="text-xs sm:text-sm text-slate-500 mt-1 max-w-md mx-auto text-balance">
             {t('upgradeModalSubtitle')}
           </p>
-
-          {/* Regional Currency Switcher */}
-          <div className="mt-3 flex items-center justify-center gap-2">
-            <span className="text-[11px] font-bold text-slate-500">{t('currencySelectorLabel')}</span>
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-              {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
-                <button
-                  key={cur}
-                  type="button"
-                  onClick={() => setCurrency(cur)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition min-h-[32px] ${
-                    currency === cur
-                      ? 'bg-white text-slate-800 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {cur}
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Billing cycle selector */}
           <div className="mt-3 flex flex-col sm:flex-row w-full max-w-md mx-auto rounded-2xl bg-slate-100 p-1 gap-1">

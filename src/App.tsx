@@ -17,8 +17,22 @@ export const App: React.FC = () => {
 
   const [snapshot, setSnapshot] = useState<FamilySnapshot | null>(null);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<'kid' | 'guardian'>('kid');
+  const [mode, setMode] = useState<'kid' | 'guardian'>(() => {
+    try {
+      const saved = sessionStorage.getItem('rotina_magica_mode');
+      return saved === 'guardian' ? 'guardian' : 'kid';
+    } catch {
+      return 'kid';
+    }
+  });
   const [activeChildId, setActiveChildId] = useState<string | null>(null);
+
+  const changeMode = (newMode: 'kid' | 'guardian') => {
+    setMode(newMode);
+    try {
+      sessionStorage.setItem('rotina_magica_mode', newMode);
+    } catch {}
+  };
 
   // Modals
   const [isPinModalOpen, setIsPinModalOpen] = useState(false);
@@ -62,7 +76,7 @@ export const App: React.FC = () => {
   const handleAuthSuccess = (newSnapshot: FamilySnapshot) => {
     setSnapshot(newSnapshot);
     setIsAuthModalOpen(false);
-    setMode('kid');
+    changeMode('kid');
     const firstActive = newSnapshot.children.find((c) => c.status === 'active') || newSnapshot.children[0];
     if (firstActive) {
       setActiveChildId(firstActive.id);
@@ -83,18 +97,21 @@ export const App: React.FC = () => {
 
   const handleReturnToKidMode = () => {
     api.lockGuardian().catch(() => {});
-    setMode('kid');
+    changeMode('kid');
   };
 
   const handleLogout = async () => {
     await api.logout();
     setSnapshot(null);
-    setMode('kid');
+    changeMode('kid');
     setActiveChildId(null);
   };
 
   const handleVerifyParentPin = async (pin: string) => {
-    await api.verifyPin(pin);
+    const res = await api.verifyPin(pin);
+    if (res.snapshot) {
+      setSnapshot(res.snapshot);
+    }
   };
 
   if (loading) {
@@ -193,7 +210,7 @@ export const App: React.FC = () => {
         onVerify={handleVerifyParentPin}
         onSuccess={() => {
           setIsPinModalOpen(false);
-          setMode('guardian');
+          changeMode('guardian');
         }}
       />
 

@@ -99,3 +99,28 @@ test('JsonDbStore executes atomic file persistence with .bak backup and restores
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+
+test('JsonDbStore rolls back in-memory mutations when durable persistence fails', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rotina-magica-persist-failure-'));
+  const testDbFile = path.join(tmpDir, 'db.json');
+
+  try {
+    const store = new JsonDbStore({ filePath: testDbFile, persistToDisk: true });
+    // Make the parent path unusable only after initialization succeeded.
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.writeFileSync(tmpDir, 'now a file, not a directory', 'utf-8');
+    await assert.rejects(
+      store.transact((db) => {
+        db.families.push({
+          id: 'fam-persist-failure', familyName: 'Não persistida', guardianName: 'Teste',
+          email: 'persist-failure@example.test', passwordHash: 'hash', parentPinHash: 'hash',
+          planTier: 'free', stripeSubscriptionStatus: 'inactive', createdAt: '2026-10-17T00:00:00Z'
+        });
+      })
+    );
+    assert.equal(store.read((db) => db.families.length), 0, 'transação sem persistência deve ser revertida');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

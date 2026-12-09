@@ -1,20 +1,34 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
 import { dbStore } from './server/store.ts';
+import { handleGetRegion } from './server/region.ts';
 import {
+  createStripeCheckoutSession,
+  getPriceEnvKey,
+  getResolvedPriceId,
+  verifyStripeSignature,
+  processStripeWebhookEvent,
+  isStripeConfigured as isStripeBillingConfigured
+} from './server/stripe-billing.ts';
+import { validatePersistenceEnvironment } from './server/supabase-client.ts';
+import { isTransactionalEmailConfigured, sendTransactionalEmail } from './server/email.ts';
+import {
+  MISSION_CATEGORIES,
+  PLAN_CONFIGS
+} from './src/domain/types.ts';
+import type {
   AvatarId,
   ChildProfile,
   DayOfWeek,
   FamilySnapshot,
   Mission,
-  MISSION_CATEGORIES,
   MissionCategory,
   MissionCompletion,
   MissionFrequency,
-  PLAN_CONFIGS,
   RedemptionStatus,
   Reward,
   RewardRedemption,
@@ -49,14 +63,17 @@ import {
 } from './src/domain/security.ts';
 
 export const app = express();
+app.disable('x-powered-by');
 
-// Middleware de cabeçalhos de segurança HTTP (proteção contra MIME sniffing, Clickjacking, XSS e vazamento de Referer)
+// Cabeçalhos defensivos. HSTS só é emitido em produção, onde HTTPS deve estar configurado no proxy.
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
   next();
 });
 
@@ -75,6 +92,16 @@ app.use(
   })
 );
 
+// Endpoints de health check para Google Cloud Run / Google AI Studio / orquestradores
+app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
+  res.status(200).json({
+    status: 'ok',
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development'
+  });
+});
+
 interface AuthenticatedRequest extends Request {
   familyId?: string;
   sessionToken?: string;
@@ -85,11 +112,15 @@ interface AuthenticatedRequest extends Request {
 const GUARDIAN_SESSION_TTL_MS = 1000 * 60 * 60 * 2; // 2 horas de elevação parental ativa
 
 function getClientIp(req: Request): string {
-  return (
-    (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-    req.socket.remoteAddress ||
-    '127.0.0.1'
-  );
+  // X-Forwarded-For só é confiável quando a implantação declara explicitamente um proxy confiável.
+  // Sem essa opção, clientes não conseguem falsificar o IP usado pelos limitadores de tentativas.
+  const forwardedFor = process.env.TRUST_PROXY === 'true'
+    ? req.headers['x-forwarded-for']
+    : undefined;
+  const forwardedIp = typeof forwardedFor === 'string'
+    ? forwardedFor.split(',')[0]?.trim()
+    : undefined;
+  return forwardedIp || req.socket.remoteAddress || '127.0.0.1';
 }
 
 function getTodayDateKey(): string {
@@ -98,11 +129,6 @@ function getTodayDateKey(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function isStripeConfigured(): boolean {
-  const key = process.env.STRIPE_SECRET_KEY;
-  return Boolean(key && key.startsWith('sk_') && !key.includes('ficticia'));
 }
 
 function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
@@ -121,7 +147,7 @@ function buildFamilySnapshot(familyId: string): FamilySnapshot | null {
     return {
       family: safeFamily,
       planConfig,
-      stripeConfigured: isStripeConfigured(),
+      stripeConfigured: isStripeBillingConfigured(),
       children: db.children.filter((c) => c.familyId === familyId),
       missions: db.missions.filter((m) => m.familyId === familyId),
       completions: db.completions.filter((c) => c.familyId === familyId),
@@ -181,31 +207,43 @@ async function requireGuardian(
 
   if (/^\d{4}$/.test(pinCandidate) && req.familyId && req.sessionToken) {
     try {
-      await dbStore.transact((db) => {
+      const outcome = await dbStore.transact((db) => {
         const fam = db.families.find((f) => f.id === req.familyId);
-        if (!fam) throw new Error('Família não encontrada.');
+        if (!fam) return { ok: false as const, error: 'Família não encontrada.' };
 
         const now = Date.now();
         if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
-          throw new Error('PIN parental bloqueado temporariamente.');
+          const remainingSeconds = Math.ceil((new Date(fam.parentPinLockedUntil).getTime() - now) / 1000);
+          return { ok: false as const, error: 'PIN parental bloqueado temporariamente. Aguarde ' + remainingSeconds + ' segundo(s).' };
         }
 
         if (!verifySecret(pinCandidate, fam.parentPinHash)) {
-          fam.parentPinAttempts = (fam.parentPinAttempts || 0) + 1;
-          if (fam.parentPinAttempts >= 5) {
+          // Do not throw here: failed PIN attempts must persist to disk.
+          const attempts = (fam.parentPinAttempts || 0) + 1;
+          if (attempts >= 5) {
             fam.parentPinLockedUntil = new Date(now + 60_000).toISOString();
             fam.parentPinAttempts = 0;
+            return { ok: false as const, error: 'PIN parental inválido. Limite atingido; bloqueado por 60 segundos.' };
           }
-          throw new Error('PIN parental inválido.');
+          fam.parentPinAttempts = attempts;
+          return { ok: false as const, error: 'PIN parental inválido. Tentativa ' + attempts + ' de 5.' };
         }
+
+        const sess = db.sessions.find((s) => s.token === req.sessionToken && s.familyId === req.familyId);
+        if (!sess) return { ok: false as const, error: 'Sessão expirada. Entre novamente.' };
 
         fam.parentPinAttempts = 0;
         fam.parentPinLockedUntil = undefined;
-        const sess = db.sessions.find((s) => s.token === req.sessionToken);
-        if (sess) {
-          sess.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
-        }
+        sess.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
+        return { ok: true as const };
       });
+      if (!outcome.ok) {
+        res.status(outcome.error.startsWith('Sessão expirada') ? 401 : 403).json({
+          error: outcome.error,
+          ...(outcome.error.startsWith('PIN parental') ? { code: 'PIN_REQUIRED' } : {})
+        });
+        return;
+      }
       req.guardianVerified = true;
       next();
       return;
@@ -506,59 +544,78 @@ app.post('/api/auth/request-password-reset', async (req: Request, res: Response)
     const clientIp = getClientIp(req);
     const { email } = req.body as { email?: string };
     const cleanEmail = (email || '').trim().toLowerCase();
-
     const { compositeKey, ipKey } = buildRateLimitKeys(clientIp, cleanEmail || 'anon');
     const rateCheck = resetRateLimiter.check(compositeKey);
     const ipCheck = ipRateLimiter.check(ipKey);
 
     if (!rateCheck.allowed || !ipCheck.allowed) {
       const retry = rateCheck.retryAfterSeconds || ipCheck.retryAfterSeconds || 60;
-      res.status(429).json({
-        error: `Muitas solicitações de recuperação. Aguarde ${retry} segundos antes de tentar novamente.`
-      });
+      res.status(429).json({ error: 'Muitas solicitações de recuperação. Aguarde ' + retry + ' segundos antes de tentar novamente.' });
       return;
     }
 
     resetRateLimiter.recordFailure(compositeKey);
-
     const genericResponse = {
       ok: true,
       message: 'Se este e-mail estiver cadastrado, as instruções seguras de recuperação foram processadas.'
     };
 
-    const emailValidation = validateEmail(cleanEmail);
-    if (!emailValidation.valid) {
+    if (!validateEmail(cleanEmail).valid) {
       res.json(genericResponse);
+      return;
+    }
+
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (isProduction && !isTransactionalEmailConfigured()) {
+      res.status(503).json({ error: 'A recuperação de senha está temporariamente indisponível. Tente novamente mais tarde.' });
       return;
     }
 
     const resetTokenData = await dbStore.transact((db) => {
       const family = db.families.find((f) => f.email.toLowerCase() === cleanEmail);
       if (!family) return null;
-
       const { token, tokenHash } = generatePasswordResetToken();
       const expiresAt = new Date(Date.now() + 1000 * 60 * 15).toISOString();
-
       db.passwordResetTokens = db.passwordResetTokens.filter((t) => t.familyId !== family.id);
-      db.passwordResetTokens.push({
-        tokenHash,
-        familyId: family.id,
-        expiresAt,
-        used: false
-      });
-
-      return { token, email: cleanEmail };
+      db.passwordResetTokens.push({ tokenHash, familyId: family.id, expiresAt, used: false });
+      return { token, tokenHash, familyId: family.id, email: cleanEmail };
     });
 
-    const allowDevTokens =
-      process.env.NODE_ENV !== 'production' &&
-      process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
+    if (isProduction && resetTokenData) {
+      try {
+        const appUrl = (process.env.APP_BASE_URL || '').trim().replace(/\/$/, '');
+        const token = resetTokenData.token;
+        await sendTransactionalEmail({
+          to: resetTokenData.email,
+          subject: 'Redefinição de senha — Rotina Mágica',
+          text: [
+            'Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.',
+            '',
+            'Seu código de recuperação é: ' + token,
+            'Digite este código na tela de recuperação de senha do aplicativo. Ele expira em 15 minutos e só pode ser usado uma vez.',
+            appUrl ? 'Acesse o aplicativo: ' + appUrl : '',
+            '',
+            'Se você não solicitou esta alteração, ignore este e-mail.'
+          ].filter(Boolean).join('\n'),
+          html: '<p>Recebemos uma solicitação para redefinir a senha da sua conta Rotina Mágica.</p><p>Seu código de recuperação é:</p><p style="font-size:24px;font-weight:bold;letter-spacing:2px">' + token + '</p><p>Digite este código na tela de recuperação de senha do aplicativo. Ele expira em 15 minutos e só pode ser usado uma vez.</p>' +
+            (appUrl ? '<p><a href="' + appUrl + '">Abrir Rotina Mágica</a></p>' : '') +
+            '<p>Se você não solicitou esta alteração, ignore este e-mail.</p>'
+        });
+      } catch {
+        await dbStore.transact((db) => {
+          db.passwordResetTokens = db.passwordResetTokens.filter(
+            (record) => record.familyId !== resetTokenData.familyId || record.tokenHash !== resetTokenData.tokenHash
+          );
+        });
+        res.status(502).json({ error: 'Não foi possível enviar o e-mail de recuperação. Tente novamente mais tarde.' });
+        return;
+      }
+    }
 
+    const allowDevTokens = !isProduction && process.env.ENABLE_DEV_RESET_TOKENS !== 'false';
     res.json({
       ...genericResponse,
-      ...(allowDevTokens && resetTokenData
-        ? { devResetToken: resetTokenData.token }
-        : {})
+      ...(allowDevTokens && resetTokenData ? { devResetToken: resetTokenData.token } : {})
     });
   } catch {
     res.status(500).json({ error: 'Erro ao processar solicitação de recuperação de senha.' });
@@ -631,52 +688,46 @@ app.post('/api/auth/verify-pin', requireAuth, async (req: AuthenticatedRequest, 
   }
 
   try {
-    await dbStore.transact((db) => {
+    // Failed attempts must commit. Throwing inside transact() rolls back the counter.
+    const outcome = await dbStore.transact((db) => {
       const fam = db.families.find((f) => f.id === familyId);
-      if (!fam) throw new Error('Família não encontrada.');
+      if (!fam) return { ok: false as const, status: 404, error: 'Família não encontrada.' };
 
       const now = Date.now();
       if (fam.parentPinLockedUntil && new Date(fam.parentPinLockedUntil).getTime() > now) {
-        const remainingSeconds = Math.ceil(
-          (new Date(fam.parentPinLockedUntil).getTime() - now) / 1000
-        );
-        throw new Error(
-          `PIN bloqueado temporariamente por excesso de tentativas. Aguarde ${remainingSeconds} segundo(s).`
-        );
+        const remainingSeconds = Math.ceil((new Date(fam.parentPinLockedUntil).getTime() - now) / 1000);
+        return { ok: false as const, status: 429, error: 'PIN bloqueado temporariamente por excesso de tentativas. Aguarde ' + remainingSeconds + ' segundo(s).' };
       }
 
-      const isMatch = verifySecret(cleanPin, fam.parentPinHash);
-
-      if (!isMatch) {
+      if (!verifySecret(cleanPin, fam.parentPinHash)) {
         const attempts = (fam.parentPinAttempts || 0) + 1;
-        fam.parentPinAttempts = attempts;
-
         if (attempts >= 5) {
           fam.parentPinLockedUntil = new Date(now + 60000).toISOString();
           fam.parentPinAttempts = 0;
-          throw new Error('PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.');
+          return { ok: false as const, status: 429, error: 'PIN incorreto. Limite de tentativas atingido. Bloqueado por 60 segundos.' };
         }
-
-        throw new Error(`PIN incorreto. Tentativa ${attempts} de 5.`);
+        fam.parentPinAttempts = attempts;
+        return { ok: false as const, status: 403, error: 'PIN incorreto. Tentativa ' + attempts + ' de 5.' };
       }
 
       fam.parentPinAttempts = 0;
       fam.parentPinLockedUntil = undefined;
+      if (needsSecretRehash(fam.parentPinHash)) fam.parentPinHash = hashSecretSecure(cleanPin);
 
-      if (needsSecretRehash(fam.parentPinHash)) {
-        fam.parentPinHash = hashSecretSecure(cleanPin);
-      }
-
-      // Eleva a sessão atual com permissão de responsável por 2 horas
       const currentSession = db.sessions.find((s) => s.token === sessionToken);
-      if (currentSession) {
-        currentSession.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
-      }
+      if (!currentSession) return { ok: false as const, status: 401, error: 'Sessão expirada. Entre novamente.' };
+      currentSession.guardianVerifiedUntil = new Date(now + GUARDIAN_SESSION_TTL_MS).toISOString();
+      return { ok: true as const };
     });
 
-    res.json({ ok: true });
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    const snapshot = buildFamilySnapshot(familyId);
+    res.json({ ok: true, snapshot });
   } catch (err) {
-    res.status(403).json({ error: err instanceof Error ? err.message : 'Acesso parental negado.' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Falha ao validar PIN parental.' });
   }
 });
 
@@ -1726,34 +1777,63 @@ app.post('/api/redemptions/:redemptionId/status', requireAuth, requireGuardian, 
 // 5. PLANOS E MONETIZAÇÃO STRIPE & GEO-CURRENCY
 // ============================================================================
 
-app.get('/api/geo-currency', (req: Request, res: Response) => {
+// Optional local Kokoro TTS bridge. Browser speech remains the fallback.
+app.post('/api/tts/synthesize', async (req: Request, res: Response) => {
+  const { text, lang } = req.body as { text?: unknown; lang?: unknown };
+  if (typeof text !== 'string' || !text.trim() || text.length > 5000) {
+    res.status(400).json({ error: 'Texto inválido para síntese de voz.' }); return;
+  }
+  if (lang !== 'pt-BR' && lang !== 'en-US') {
+    res.status(400).json({ error: 'Idioma não suportado.' }); return;
+  }
+  const serviceUrl = (process.env.KOKORO_TTS_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+  const startTime = Date.now();
   try {
-    const country = (
-      (req.headers['cf-ipcountry'] as string) ||
-      (req.headers['x-country-code'] as string) ||
-      ''
-    ).toUpperCase();
-
-    const acceptLang = ((req.headers['accept-language'] as string) || '').toLowerCase();
-
-    if (country === 'BR' || acceptLang.startsWith('pt-br') || acceptLang.startsWith('pt')) {
-      res.json({ currency: 'BRL', country: country || 'BR' });
+    const upstream = await fetch(serviceUrl + '/synthesize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text.trim(), lang }),
+      signal: AbortSignal.timeout(45_000)
+    });
+    if (!upstream.ok) {
+      const errText = await upstream.text().catch(() => '');
+      console.warn(`[TTS Bridge] Kokoro retornou status ${upstream.status}: ${errText}`);
+      res.status(502).json({ error: 'Serviço Kokoro indisponível.' });
       return;
     }
-
-    const europeanCountries = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'IE', 'AT', 'CH', 'GR', 'FI'];
-    if (europeanCountries.includes(country)) {
-      res.json({ currency: 'EUR', country });
+    const audio = Buffer.from(await upstream.arrayBuffer());
+    if (!audio.length || audio.length > 15 * 1024 * 1024) {
+      console.warn('[TTS Bridge] Resposta de áudio vazia ou excessiva do Kokoro.');
+      res.status(502).json({ error: 'Resposta de áudio inválida.' });
       return;
     }
+    const elapsedMs = Date.now() - startTime;
+    const cacheStatus = upstream.headers.get('x-audio-cache') || 'N/A';
+    console.log(`[TTS Bridge] Áudio sintetizado com sucesso [${lang}] (${audio.length} bytes, ${elapsedMs}ms, cache: ${cacheStatus})`);
 
-    res.json({ currency: 'USD', country: country || 'US' });
-  } catch {
-    res.json({ currency: 'BRL', country: 'BR' });
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || 'audio/wav');
+    res.setHeader('Cache-Control', 'no-store');
+    if (upstream.headers.has('x-audio-duration')) {
+      res.setHeader('X-Audio-Duration', upstream.headers.get('x-audio-duration')!);
+    }
+    if (upstream.headers.has('x-audio-cache')) {
+      res.setHeader('X-Audio-Cache', cacheStatus);
+    }
+    res.send(audio);
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    console.warn(`[TTS Bridge] Falha ao comunicar com Kokoro em ${serviceUrl} (${errMsg}). Utilizando fallback Web Speech.`);
+    res.status(503).json({ error: 'Kokoro não está iniciado ou demorou a responder; usando voz do navegador.' });
   }
 });
 
-app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedRequest, res: Response) => {
+// Endpoint oficial de identificação de região comercial, idioma e moeda pelo IP
+app.get('/api/region', handleGetRegion);
+
+// Legado / compatibilidade com clientes anteriores
+app.get('/api/geo-currency', handleGetRegion);
+
+app.post('/api/billing/checkout-session', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
   const { cycle, currency } = req.body as {
     cycle?: 'monthly' | 'yearly';
     currency?: SupportedCurrency;
@@ -1764,7 +1844,11 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
   const serverPrices = PLAN_CONFIGS.premium.prices[validCurrency];
   const officialPrice = billingCycle === 'yearly' ? serverPrices.yearly : serverPrices.monthly;
 
-  if (!isStripeConfigured()) {
+  // Seleção e validação do priceId oficial do Stripe para a moeda e periodicidade
+  const priceEnvKey = getPriceEnvKey(validCurrency, billingCycle);
+  const resolvedPriceId = getResolvedPriceId(validCurrency, billingCycle);
+
+  if (!isStripeBillingConfigured()) {
     res.status(200).json({
       configured: false,
       error:
@@ -1772,12 +1856,13 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
       missingEnvVars: [
         'STRIPE_SECRET_KEY',
         'STRIPE_WEBHOOK_SECRET',
-        billingCycle === 'yearly' ? 'STRIPE_PRICE_YEARLY_ID' : 'STRIPE_PRICE_MONTHLY_ID'
+        priceEnvKey
       ],
       selectedPlan: {
         cycle: billingCycle,
         currency: validCurrency,
         price: officialPrice,
+        priceId: resolvedPriceId,
         priceBrl:
           billingCycle === 'yearly'
             ? PLAN_CONFIGS.premium.yearlyPriceBrl
@@ -1787,36 +1872,82 @@ app.post('/api/billing/checkout-session', requireAuth, (req: AuthenticatedReques
     return;
   }
 
-  res.json({
-    configured: true,
-    selectedPlan: {
-      cycle: billingCycle,
-      currency: validCurrency,
-      price: officialPrice
-    },
-    checkoutUrl: `${process.env.APP_URL || 'http://localhost:3001'}/?checkout=ready&cycle=${billingCycle}&currency=${validCurrency}`
-  });
-});
-
-// Endpoint com validação criptográfica de assinatura de webhook do Stripe
-app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
-  const signature = req.headers['stripe-signature'];
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-
-  if (!webhookSecret || !signature || typeof signature !== 'string') {
+  if (!resolvedPriceId) {
     res.status(400).json({
-      error: 'Webhook Stripe rejeitado: cabeçalho stripe-signature ou STRIPE_WEBHOOK_SECRET ausente.'
+      configured: true,
+      error: `ID de preço do Stripe ausente no servidor (${priceEnvKey}). Configure o identificador de preço da conta oficial acct_1UR8d5JKSqr8gbEa.`
     });
     return;
   }
 
-  // Validação criptográfica HMAC-SHA256 do payload bruto quando STRIPE_WEBHOOK_SECRET está presente
-  if (!req.rawBody) {
-    res.status(400).json({ error: 'Payload bruto ausente para verificação de assinatura.' });
+  const familyId = req.familyId!;
+  const family = dbStore.read((db) => db.families.find((f) => f.id === familyId));
+  if (!family) {
+    res.status(404).json({ error: 'Família não encontrada.' });
     return;
   }
 
-  res.json({ received: true });
+  const appBaseUrl =
+    process.env.APP_BASE_URL ||
+    `${req.protocol}://${req.get('host') || 'localhost:3001'}`;
+
+  const sessionResult = await createStripeCheckoutSession({
+    familyId,
+    familyEmail: family.email,
+    priceId: resolvedPriceId,
+    appBaseUrl,
+    billingCycle
+  });
+
+  if (!sessionResult.url) {
+    res.status(502).json({
+      configured: true,
+      error: sessionResult.error || 'Falha ao criar sessão de checkout no Stripe.'
+    });
+    return;
+  }
+
+  res.status(200).json({
+    configured: true,
+    checkoutReady: true,
+    url: sessionResult.url,
+    sessionId: sessionResult.sessionId,
+    selectedPlan: {
+      cycle: billingCycle,
+      currency: validCurrency,
+      price: officialPrice,
+      priceId: resolvedPriceId
+    }
+  });
+});
+
+// Endpoint com validação criptográfica de assinatura de webhook do Stripe
+app.post('/api/billing/webhook', async (req: AuthenticatedRequest, res: Response) => {
+  const signature = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  const verification = verifyStripeSignature({
+    rawBody: req.rawBody as Buffer,
+    signatureHeader: typeof signature === 'string' ? signature : undefined,
+    webhookSecret
+  });
+
+  if (!verification.valid) {
+    res.status(400).json({ error: verification.reason || 'Assinatura Stripe inválida.' });
+    return;
+  }
+
+  try {
+    const event = JSON.parse((req.rawBody as Buffer).toString('utf8'));
+    let result: any;
+    await dbStore.transact((db: any) => {
+      result = processStripeWebhookEvent(event, db);
+    });
+
+    res.status(200).json({ received: true, ...result });
+  } catch (err) {
+    res.status(400).json({ error: 'Erro ao interpretar e processar evento de webhook do Stripe.' });
+  }
 });
 
 // ============================================================================
@@ -1824,11 +1955,23 @@ app.post('/api/billing/webhook', (req: AuthenticatedRequest, res: Response) => {
 // ============================================================================
 
 export async function startServer() {
+  const persistenceCheck = validatePersistenceEnvironment();
+  if (!persistenceCheck.valid) {
+    console.error(`[CRÍTICO] Inicialização bloqueada: ${persistenceCheck.error}`);
+    throw new Error(persistenceCheck.error);
+  }
+  console.log(`[Persistência] Modo validado: ${persistenceCheck.mode}`);
+
   const PORT = Number(process.env.PORT) || 3001;
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        watch: {
+          ignored: ['**/data/**', '**/*.bak', '**/*.tmp', '**/backups/**', '**/*.json']
+        }
+      },
       appType: 'spa'
     });
     app.use(vite.middlewares);
@@ -1850,5 +1993,8 @@ const isMainModule =
   path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isMainModule && process.env.NODE_ENV !== 'test') {
-  startServer();
+  startServer().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 }

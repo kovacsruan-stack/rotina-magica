@@ -106,8 +106,8 @@ export const api = {
     }
   },
 
-  async verifyPin(pin: string): Promise<{ ok: boolean }> {
-    return request<{ ok: boolean }>('/api/auth/verify-pin', {
+  async verifyPin(pin: string): Promise<{ ok: boolean; snapshot?: FamilySnapshot }> {
+    return request<{ ok: boolean; snapshot?: FamilySnapshot }>('/api/auth/verify-pin', {
       method: 'POST',
       body: JSON.stringify({ pin })
     });

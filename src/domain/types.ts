@@ -233,4 +233,5 @@ export interface DatabaseSchema {
   transactions: StarTransaction[];
   rewards: Reward[];
   redemptions: RewardRedemption[];
+  billingEvents?: Array<{ id: string; type: string; familyId?: string; handledAt: string }>;
 }

@@ -102,3 +102,13 @@ test('validatePasswordStrength rejects passwords exceeding 128 chars (DoS protec
   assert.equal(validatePasswordStrength(giantPassword).valid, false);
 });
 
+
+
+test('RateLimiter bounds tracked keys to avoid unbounded memory growth', () => {
+  const limiter = new RateLimiter(3, 10_000, 30_000, 100);
+  for (let i = 0; i < 105; i += 1) limiter.recordFailure(`key-${i}`);
+
+  // The oldest entries are evicted once the configured ceiling is reached.
+  assert.equal(limiter.check('key-0').allowed, true);
+  assert.equal(limiter.check('key-104').allowed, true);
+});

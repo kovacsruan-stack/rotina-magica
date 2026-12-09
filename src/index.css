@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
@@ -37,6 +41,94 @@
   animation: floatSlow 3.2s ease-in-out infinite;
 }
 
+@keyframes lumiBlink {
+  0%, 94%, 98%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.lumi-blink-eyes {
+  transform-origin: 50% 45%;
+  animation: lumiBlink 4.2s ease-in-out infinite;
+}
+
+@keyframes lumiTailSwish {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+.lumi-tail-animated {
+  transform-origin: 65px 78px;
+  animation: lumiTailSwish 2.6s ease-in-out infinite;
+}
+
+@keyframes lumiTalking {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.35) translateY(0.5px);
+  }
+}
+
+.lumi-talking-mouth {
+  transform-origin: 50px 58px;
+  animation: lumiTalking 360ms ease-in-out infinite;
+}
+
+@keyframes lumiHeadTilt {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-3.5deg);
+  }
+}
+
+.lumi-curious-tilt {
+  transform-origin: 50px 60px;
+  animation: lumiHeadTilt 2.8s ease-in-out infinite;
+}
+
+@keyframes lumiWave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  20%, 60% {
+    transform: rotate(-16deg) translateY(-2px);
+  }
+  40%, 80% {
+    transform: rotate(8deg) translateY(-1px);
+  }
+}
+
+.lumi-paw-wave {
+  transform-origin: 57px 84px;
+  animation: lumiWave 1.8s ease-in-out;
+}
+
+@keyframes lumi-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1deg); }
+}
+
+@keyframes star-pop {
+  0% { transform: scale(0.75) rotate(-8deg); opacity: 0; }
+  65% { transform: scale(1.06) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+.mission-celebration {
+  animation: star-pop 420ms cubic-bezier(.2,.8,.2,1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -44,7 +136,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .lumi-float {
+  .lumi-float,
+  .lumi-blink-eyes,
+  .lumi-tail-animated,
+  .lumi-talking-mouth,
+  .lumi-curious-tilt,
+  .lumi-paw-wave {
     animation: none !important;
   }
 }
@@ -57,6 +154,11 @@ html.reduce-motion *::after {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
-html.reduce-motion .lumi-float {
+html.reduce-motion .lumi-float,
+html.reduce-motion .lumi-blink-eyes,
+html.reduce-motion .lumi-tail-animated,
+html.reduce-motion .lumi-talking-mouth,
+html.reduce-motion .lumi-curious-tilt,
+html.reduce-motion .lumi-paw-wave {
   animation: none !important;
 }

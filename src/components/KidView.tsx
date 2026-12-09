@@ -9,20 +9,21 @@ import {
   Flame,
   Volume2,
   VolumeX,
-  MessageCircleHeart
+  MessageCircleHeart,
+  Lock
 } from 'lucide-react';
 import type {
   ChildProfile,
   FamilySnapshot,
   Mission,
-  Reward,
-  ThemeColor
+  Reward
 } from '../domain/types.ts';
 import { calculateChildStarBalance, hasDuplicateCompletionForDate } from '../domain/rules.ts';
 import { getLocalizedMission, getLocalizedReward, getLocalizedCategory } from '../domain/localization.ts';
 import { api } from '../api.ts';
 import { LumiMascot, LumiExpression } from './LumiMascot.tsx';
 import { speechManager } from '../utils/speech.ts';
+import { AudioDiagnosticBadge } from './AudioDiagnosticBadge.tsx';
 import { useI18n } from '../i18n/index.ts';
 
 interface KidViewProps {
@@ -32,20 +33,36 @@ interface KidViewProps {
   onRequestParentArea: () => void;
 }
 
-const THEME_GRADIENTS: Record<ThemeColor, string> = {
-  amber: 'from-amber-400 via-orange-400 to-amber-500 shadow-amber-200/50',
-  orange: 'from-orange-400 via-amber-500 to-orange-500 shadow-orange-200/50',
-  emerald: 'from-emerald-400 via-teal-500 to-emerald-600 shadow-emerald-200/50',
-  sky: 'from-sky-400 via-blue-500 to-indigo-500 shadow-sky-200/50',
-  rose: 'from-rose-400 via-pink-500 to-rose-500 shadow-rose-200/50',
-  violet: 'from-violet-400 via-purple-500 to-indigo-500 shadow-violet-200/50',
-  indigo: 'from-indigo-400 via-blue-500 to-violet-600 shadow-indigo-200/50'
+
+const getMissionArtwork = (mission: Mission) => {
+  const searchable = `${mission.category} ${mission.title}`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (/dente|escov|higiene|tooth|brush/.test(searchable)) {
+    return { src: '/images/reference/tooth.png', emoji: '🪥', background: 'bg-emerald-50' };
+  }
+  if (/cama|quarto|organiz|bed|room|arrumar/.test(searchable)) {
+    return { src: '/images/reference/bed.png', emoji: '🛏️', background: 'bg-amber-50' };
+  }
+  if (/livro|estud|ler|leitura|book|read/.test(searchable)) {
+    return { src: '/images/reference/book.png', emoji: '📚', background: 'bg-sky-50' };
+  }
+  if (/saude|saúde|health|agua|água|water|movimento|exercise/.test(searchable)) {
+    return { src: null, emoji: '💚', background: 'bg-emerald-50' };
+  }
+  if (/autonomia|independent|responsabilidade/.test(searchable)) {
+    return { src: null, emoji: '🌱', background: 'bg-lime-50' };
+  }
+  return { src: null, emoji: '✨', background: 'bg-violet-50' };
 };
 
 export const KidView: React.FC<KidViewProps> = ({
   snapshot,
   activeChild,
-  onRefresh
+  onRefresh,
+  onRequestParentArea
 }) => {
   const { lang, t } = useI18n();
 
@@ -125,11 +142,17 @@ export const KidView: React.FC<KidViewProps> = ({
     );
   });
 
+  const [lumiTapExpression, setLumiTapExpression] = useState<LumiExpression | null>(null);
+
   // Determine Lumi mascot expression and dialogue
   let lumiExpression: LumiExpression = 'happy';
   let defaultDialogue = `${t('hello')}, ${activeChild.name}! ${t('readyForMissions')}`;
 
-  if (playingAudioId) {
+  if (celebration) {
+    lumiExpression = 'celebrating';
+  } else if (lumiTapExpression) {
+    lumiExpression = lumiTapExpression;
+  } else if (playingAudioId) {
     lumiExpression = 'guiding';
   } else if (totalCount === 0) {
     lumiExpression = 'idle';
@@ -153,6 +176,11 @@ export const KidView: React.FC<KidViewProps> = ({
     : playingAudioId === 'lumi-cheer';
 
   const handleTapLumi = () => {
+    const tapExpressions: LumiExpression[] = ['curious', 'surprised', 'encouraging', 'happy'];
+    const nextExp = tapExpressions[lumiTipIndex % tapExpressions.length];
+    setLumiTapExpression(nextExp);
+    setTimeout(() => setLumiTapExpression(null), 3500);
+
     const tipsPt = [
       `Você já tem ${starBalance} estrelas no seu tesouro, ${activeChild.name}! Continue brilhando! ✨`,
       isAllDone
@@ -187,13 +215,23 @@ export const KidView: React.FC<KidViewProps> = ({
         missionTitle: loc.title,
         stars: mission.starsReward
       });
-      setLumiCustomBubble(
+      const cheerMsg =
         lang === 'en-US'
-          ? `Yay! You finished "${loc.title}"! So proud of you!`
-          : `Oba! Você concluiu "${loc.title}"! Estou muito orgulhosa de você!`
+          ? `Yay! You finished "${loc.title}" and earned ${mission.starsReward} magical stars! So proud of you!`
+          : `Oba! Você concluiu "${loc.title}" e ganhou ${mission.starsReward} estrelas mágicas! Parabéns!`;
+      setLumiCustomBubble(cheerMsg);
+      speechManager.speakCheer(
+        activeChild.name,
+        cheerMsg,
+        lang,
+        () => setPlayingAudioId('celebration-cheer'),
+        () => setPlayingAudioId(null),
+        () => setPlayingAudioId(null)
       );
-      setTimeout(() => setCelebration(null), 4000);
+      setTimeout(() => setCelebration(null), 4200);
     } catch (err) {
+      setLumiTapExpression('gentle-sad');
+      setTimeout(() => setLumiTapExpression(null), 3500);
       setActionError(err instanceof Error ? err.message : 'Não foi possível concluir a missão.');
     } finally {
       setLoadingMissionId(null);
@@ -320,24 +358,6 @@ export const KidView: React.FC<KidViewProps> = ({
     }
   };
 
-  const getAvatarEmoji = (avatarId: string) => {
-    switch (avatarId) {
-      case 'fox': return '🦊';
-      case 'bear': return '🐻';
-      case 'lion': return '🦁';
-      case 'rabbit': return '🐰';
-      case 'panda': return '🐼';
-      case 'cat': return '🐱';
-      case 'dog': return '🐶';
-      case 'star': return '⭐';
-      case 'rocket': return '🚀';
-      case 'unicorn': return '🦄';
-      default: return '🦊';
-    }
-  };
-
-  const heroGradient = THEME_GRADIENTS[activeChild.themeColor] || THEME_GRADIENTS.amber;
-
   // Filtra recompensas disponíveis e autorizadas para esta criança
   const visibleRewards = snapshot.rewards.filter(
     (r) =>
@@ -354,7 +374,7 @@ export const KidView: React.FC<KidViewProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 animate-in zoom-in-95 duration-200"
         >
-          <div className="relative w-full max-w-sm rounded-3xl bg-gradient-to-b from-amber-400 via-orange-400 to-amber-500 p-6 md:p-8 text-center text-white shadow-2xl border border-white/30">
+          <div className="mission-celebration relative w-full max-w-sm rounded-3xl bg-gradient-to-b from-amber-400 via-orange-400 to-amber-500 p-6 md:p-8 text-center text-white shadow-2xl border border-white/30">
             <div className="mx-auto mb-3 flex items-center justify-center">
               <LumiMascot expression="celebrating" size="xl" lang={lang} />
             </div>
@@ -384,109 +404,92 @@ export const KidView: React.FC<KidViewProps> = ({
         </div>
       )}
 
-      {/* Hero Kid Card with Lumi Mascot & Personalized Theme Color */}
-      <div className={`relative overflow-hidden rounded-3xl bg-gradient-to-r ${heroGradient} p-5 md:p-7 text-white shadow-xl`}>
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6">
-          {/* Child Identity & Photo */}
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left w-full lg:w-auto">
-            {activeChild.photoUrl ? (
-              <img
-                src={activeChild.photoUrl}
-                alt={activeChild.name}
-                className="h-20 w-20 md:h-22 md:w-22 shrink-0 rounded-3xl object-cover shadow-lg border-3 border-white/60"
-              />
-            ) : (
-              <div className="flex h-20 w-20 md:h-22 md:w-22 shrink-0 items-center justify-center rounded-3xl bg-white/25 backdrop-blur-sm text-4xl shadow-inner border-2 border-white/40">
-                {getAvatarEmoji(activeChild.avatarId)}
-              </div>
-            )}
+      {/* Hero — Lumi protagonista alinhada com o cartão e progresso diário integrado */}
+      <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-[#FFF9EE] via-[#FFF4DB] to-[#FFEAB8] shadow-lg shadow-amber-200/50 border border-amber-100">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-yellow-200/25 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-20 left-1/4 h-52 w-52 rounded-full bg-orange-300/30 blur-3xl pointer-events-none" />
+          <Sparkles className="absolute left-[48%] top-8 h-5 w-5 text-yellow-100/70 pointer-events-none" />
+          <Sparkles className="absolute right-8 top-1/3 h-4 w-4 text-yellow-100/60 pointer-events-none" />
+        </div>
 
-            <div className="flex-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-0.5 text-xs font-semibold backdrop-blur-md uppercase tracking-wider">
-                <Sparkles className="h-3.5 w-3.5" />
-                {t('kidMode')} {activeChild.age ? `• ${activeChild.age} ${t('childAgeSuffix')}` : ''}
-              </div>
-              <h2 className="text-xl sm:text-2xl md:text-3xl font-black mt-1 font-heading leading-tight break-words text-balance">
-                {t('hello')}, {activeChild.name}! ✨
-              </h2>
-              <p className="text-xs md:text-sm text-white/90 font-medium max-w-md mt-0.5 text-pretty">
-                {activeDialogue}
-              </p>
-            </div>
-          </div>
-
-          {/* Lumi Mascot Interactive Card & Big Star Balance */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full lg:w-auto">
-            <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md px-4 py-2.5 rounded-3xl border border-white/30 shadow-md">
+        <div className="relative grid items-center gap-3 px-4 pt-3 sm:px-6 sm:pt-5 lg:grid-cols-[0.95fr_1.05fr] lg:gap-6 lg:px-8 lg:pt-5">
+          {/* Mascote 2D vetorial da Lumi: alinhamento equilibrado sem espaço vazio excessivo */}
+          <div className="relative flex min-h-[190px] items-center justify-center sm:min-h-[230px] lg:min-h-[280px] p-1">
+            <div aria-hidden="true" className="absolute bottom-2 h-3/4 w-3/4 rounded-full bg-yellow-200/30 blur-2xl pointer-events-none" />
+            <div className="relative z-10 flex items-center justify-center">
               <LumiMascot
                 expression={lumiExpression}
-                size="md"
+                size="hero"
                 lang={lang}
                 interactive
                 onClick={handleTapLumi}
+                className="drop-shadow-[0_12px_18px_rgba(124,45,18,0.15)]"
               />
-              <div className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  onClick={handlePlayNextMission}
-                  className={`min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 rounded-2xl text-xs font-black shadow-xs transition active:scale-95 ${
-                    isPlayingNextTask
-                      ? 'bg-amber-300 text-amber-950 animate-pulse'
-                      : 'bg-white text-amber-900 hover:bg-amber-50'
-                  }`}
-                >
-                  {isPlayingNextTask ? (
-                    <>
-                      <VolumeX className="h-4 w-4 shrink-0" />
-                      <span>{t('listeningToLumi')}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="h-4 w-4 text-amber-600 shrink-0" />
-                      <span>{t('askLumiNextMission')}</span>
-                    </>
-                  )}
-                </button>
-                <span className="text-[10px] text-white/80 text-center font-medium">
+            </div>
+            {/* Sombra de contato sutil aos pés da Lumi */}
+            <div aria-hidden="true" className="absolute bottom-1 h-4 w-40 sm:w-52 lg:w-60 rounded-[50%] bg-amber-950/15 blur-sm pointer-events-none" />
+          </div>
+
+          {/* Cartão de boas-vindas */}
+          <div className="relative z-10 pb-3 sm:pb-4 lg:py-3">
+            <div className="rounded-[1.75rem] border border-white/70 bg-white/95 p-4 shadow-md shadow-orange-900/10 sm:p-6">
+              <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-amber-800">
+                <Sparkles className="h-3.5 w-3.5" />
+                {t('kidMode')}
+              </div>
+              <h2 className="font-heading text-2xl font-black leading-tight tracking-tight text-orange-800 sm:text-3xl">
+                {t('hello')}, {activeChild.name}! <span aria-hidden="true">✨</span>
+              </h2>
+              <p aria-live="polite" className="mt-2.5 break-words text-sm font-medium leading-relaxed text-slate-700 sm:text-base">
+                {activeDialogue}
+              </p>
+
+              <button
+                type="button"
+                onClick={handlePlayNextMission}
+                className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold transition active:scale-[0.98] ${
+                  isPlayingNextTask
+                    ? 'bg-amber-200 text-amber-950'
+                    : 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-md shadow-amber-200 hover:from-amber-500 hover:to-orange-600'
+                }`}
+              >
+                {isPlayingNextTask ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+                <span>{isPlayingNextTask ? t('listeningToLumi') : t('askLumiNextMission')}</span>
+              </button>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <button type="button" onClick={handleTapLumi} className="font-semibold text-orange-700 underline-offset-4 hover:underline">
                   {t('lumiTapHint')}
-                </span>
-              </div>
-            </div>
-
-            {/* Big Star Balance Counter */}
-            <div className="flex items-center gap-3.5 bg-white/20 backdrop-blur-md px-5 py-3.5 rounded-3xl border border-white/30 shadow-lg shrink-0">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-300 text-amber-900 shadow-md">
-                <Star className="h-7 w-7 fill-amber-500 text-amber-500" />
-              </div>
-              <div>
-                <div className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-                  {t('yourTreasure')}
-                </div>
-                <div className="text-2xl md:text-3xl font-black text-white font-mono-numbers tracking-tight">
-                  {starBalance} <span className="text-base font-bold">{t('stars')}</span>
-                </div>
+                </button>
+                <AudioDiagnosticBadge />
               </div>
             </div>
           </div>
         </div>
 
-        {/* Daily progress bar */}
-        <div className="mt-5 pt-4 border-t border-white/20">
-          <div className="flex items-center justify-between text-xs font-bold mb-2">
-            <span className="flex items-center gap-1.5">
-              <Flame className="h-4 w-4 text-yellow-200" />
-              {t('dayProgress')}: {completedCount} / {totalCount} {t('missionsDone')}
+        {/* Progresso diário integrado ao rodapé do card da hero */}
+        <div className="relative z-10 mx-3 mb-3 rounded-2xl border border-amber-100 bg-amber-50/95 p-3.5 shadow-xs sm:mx-6 sm:mb-4 sm:p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-amber-900 sm:text-sm">
+            <span className="flex items-center gap-2">
+              <Flame className="h-4 w-4 text-orange-500" />
+              {t('dayProgress')}
             </span>
-            <span className="font-mono-numbers">{progressPercent}%</span>
+            <span>{completedCount} / {totalCount} {t('missionsDone')}</span>
+            <span className="ml-auto font-mono-numbers">{progressPercent}%</span>
           </div>
-          <div className="h-3 w-full rounded-full bg-white/20 overflow-hidden p-0.5">
-            <div
-              className="h-full rounded-full bg-white transition-all duration-500 shadow-sm"
-              style={{ width: `${progressPercent}%` }}
-            />
+          <div
+            className="h-3 overflow-hidden rounded-full bg-amber-200/80 p-0.5"
+            role="progressbar"
+            aria-label={t('dayProgress')}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progressPercent}
+          >
+            <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-green-500 transition-all duration-500" style={{ width: `${progressPercent}%` }} />
           </div>
         </div>
-      </div>
+      </section>
 
       {actionError && (
         <div
@@ -549,7 +552,7 @@ export const KidView: React.FC<KidViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-3 sm:gap-4">
             {filteredMissions.map((mission) => {
               // Busca registros de hoje para esta missão, priorizando conclusões ativas (aprovadas/pendentes) sobre recusadas anteriores
               const missionTodayRecords = snapshot.completions.filter(
@@ -568,21 +571,29 @@ export const KidView: React.FC<KidViewProps> = ({
               const isPending = Boolean(activeRecord && activeRecord.status === 'pending_approval');
               const isSpeaking = playingAudioId === mission.id;
               const localized = getLocalizedMission(mission, lang);
+              const artwork = getMissionArtwork(mission);
 
               return (
                 <div
                   key={mission.id}
-                  className={`relative flex flex-col justify-between rounded-3xl border p-4 sm:p-5 transition-all duration-200 ${
+                  className={`relative grid grid-cols-1 items-stretch gap-4 rounded-3xl border p-4 sm:grid-cols-[96px_minmax(0,1fr)] sm:p-5 lg:grid-cols-[124px_minmax(0,1fr)_210px] lg:items-center transition-all duration-200 ${
                     isSpeaking
                       ? 'ring-2 ring-amber-400 border-amber-300 bg-amber-50/40 shadow-md'
                       : isCompleted
                       ? 'bg-emerald-50/70 border-emerald-200'
                       : isPending
                       ? 'bg-amber-50/70 border-amber-200'
-                      : 'bg-white border-slate-200 hover:border-amber-300 hover:shadow-md'
+                      : 'bg-white border-amber-100 shadow-sm hover:border-amber-300 hover:shadow-md'
                   }`}
                 >
-                  <div>
+                  <div className={`flex h-24 w-full items-center justify-center overflow-hidden rounded-2xl sm:h-24 sm:w-24 lg:h-28 lg:w-28 ${artwork.background}`}>
+                    {artwork.src ? (
+                      <img src={artwork.src} alt="" aria-hidden="true" className="h-full w-full object-contain" loading="lazy" />
+                    ) : (
+                      <span aria-hidden="true" className="text-5xl">{artwork.emoji}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
                     {/* Top Row: Category, Time, Audio Read Button */}
                     <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mb-2.5">
                       <span className="inline-flex items-center rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600">
@@ -646,7 +657,7 @@ export const KidView: React.FC<KidViewProps> = ({
                   </div>
 
                   {/* Bottom Row: Stars & Completion Action */}
-                  <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2.5">
+                  <div className="mt-4 flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3.5 sm:col-start-2 lg:col-start-3 lg:row-start-1 lg:h-full lg:flex-col lg:items-stretch lg:justify-center lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
                     <div className="flex items-center gap-1.5 text-amber-500 font-black text-sm font-mono-numbers shrink-0">
                       <Star className="h-4 w-4 fill-amber-500" />
                       <span>+{mission.starsReward}</span>
@@ -859,6 +870,18 @@ export const KidView: React.FC<KidViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Acesso direto à Área dos Pais pelo rodapé */}
+      <div className="mt-8 pt-4 pb-8 flex items-center justify-center">
+        <button
+          type="button"
+          onClick={onRequestParentArea}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white hover:bg-amber-50 text-slate-600 hover:text-amber-800 border border-slate-200/80 font-bold text-xs transition active:scale-95 shadow-2xs"
+        >
+          <Lock className="h-3.5 w-3.5 text-amber-600" />
+          <span>{t('guardianMode')}</span>
+        </button>
+      </div>
     </div>
   );
 };

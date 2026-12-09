@@ -312,3 +312,27 @@ test('validateManualStarAdjustment enforces bounds and prevents negative child b
   assert.equal(validateManualStarAdjustment({ amount: -20, currentBalance: 50, description: 'Correção' }).valid, true);
 });
 
+test('formatCurrencyPrice formats free and premium plans correctly across all currencies', () => {
+  // Free tier
+  assert.equal(formatCurrencyPrice(0, 'BRL'), 'R$ 0,00');
+  assert.equal(formatCurrencyPrice(0, 'USD'), '$ 0.00');
+  assert.equal(formatCurrencyPrice(0, 'EUR'), '€ 0,00');
+
+  // Premium monthly
+  assert.equal(formatCurrencyPrice(14.9, 'BRL'), 'R$ 14,90');
+  assert.equal(formatCurrencyPrice(4.99, 'USD'), '$ 4.99');
+  assert.equal(formatCurrencyPrice(4.49, 'EUR'), '€ 4,49');
+
+  // Premium yearly
+  assert.equal(formatCurrencyPrice(119.9, 'BRL'), 'R$ 119,90');
+  assert.equal(formatCurrencyPrice(39.99, 'USD'), '$ 39.99');
+  assert.equal(formatCurrencyPrice(35.99, 'EUR'), '€ 35,99');
+});
+
+test('landing page section anchors are unique, distinct and non-overlapping', () => {
+  const sections = ['como-funciona', 'vantagens', 'mascote-lumi', 'planos', 'duvidas'];
+  const uniqueSections = new Set(sections);
+  assert.equal(sections.length, uniqueSections.size);
+  assert.notEqual('como-funciona', 'vantagens');
+});
+

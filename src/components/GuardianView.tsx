@@ -56,7 +56,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   onAccountDeleted
 }) => {
   const { lang, t } = useI18n();
-  const { currency, setCurrency } = useCurrency();
+  const { currency } = useCurrency();
   const { reducedMotion, setReducedMotion } = useAccessibility();
 
   const [activeTab, setActiveTab] = useState<
@@ -2436,29 +2436,11 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h4 className="text-base font-bold text-slate-800 font-heading">
-                  Planos e Moedas Regionais Suportadas
+                  Planos e Moedas Regionais
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Preços claros nas moedas oficiais suportadas para famílias no Brasil e no exterior.
+                  Preços oficiais ajustados automaticamente para a sua região comercial.
                 </p>
-              </div>
-
-              {/* Currency Selector */}
-              <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
-                {(['BRL', 'USD', 'EUR'] as SupportedCurrency[]).map((cur) => (
-                  <button
-                    key={cur}
-                    type="button"
-                    onClick={() => setCurrency(cur)}
-                    className={`py-1.5 px-3 rounded-lg text-xs font-bold transition ${
-                      currency === cur
-                        ? 'bg-white text-slate-800 shadow-xs'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    {cur}
-                  </button>
-                ))}
               </div>
             </div>
 

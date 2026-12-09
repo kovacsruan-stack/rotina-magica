@@ -4,8 +4,9 @@ import type { SupportedCurrency } from '../domain/types.ts';
 export type Language = 'pt-BR' | 'en-US';
 
 const LANG_KEY = 'rotina_magica_lang';
+const USER_EXPLICIT_LANG_KEY = 'rotina_magica_user_language';
 const CURRENCY_KEY = 'rotina_magica_currency';
-const CURRENCY_USER_SET_KEY = 'rotina_magica_currency_user_set';
+const REGION_CACHE_KEY = 'rotina_magica_region_cache';
 const REDUCED_MOTION_KEY = 'rotina_magica_reduced_motion';
 
 export const translations = {
@@ -595,10 +596,62 @@ const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
 const CURRENCY_CHANGE_EVENT = 'rotina_magica_currency_changed';
 const MOTION_CHANGE_EVENT = 'rotina_magica_motion_changed';
 
+export interface RegionalConfig {
+  country?: string;
+  commercialRegion?: 'BR' | 'US' | 'EU' | 'GLOBAL';
+  currency?: SupportedCurrency;
+  locale?: string;
+  recommendedLanguage?: Language;
+  source?: string;
+}
+
+let regionPromise: Promise<RegionalConfig | null> | null = null;
+
+export function fetchRegionalConfig(): Promise<RegionalConfig | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (!regionPromise) {
+    regionPromise = fetch('/api/region')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: RegionalConfig | null) => {
+        if (data) {
+          try {
+            localStorage.setItem(REGION_CACHE_KEY, JSON.stringify(data));
+          } catch {}
+        }
+        return data;
+      })
+      .catch(() => null);
+  }
+  return regionPromise;
+}
+
+export function getCachedRegionConfig(): RegionalConfig | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(REGION_CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getStoredLanguage(): Language {
   if (typeof window === 'undefined') return 'pt-BR';
+  // 1. Explicit user choice has highest priority
+  const explicit = localStorage.getItem(USER_EXPLICIT_LANG_KEY);
+  if (explicit === 'en-US' || explicit === 'pt-BR') return explicit;
+
+  // 2. Fallback to cached region recommended language
+  const cachedRegion = getCachedRegionConfig();
+  if (cachedRegion?.recommendedLanguage === 'en-US' || cachedRegion?.recommendedLanguage === 'pt-BR') {
+    return cachedRegion.recommendedLanguage;
+  }
+
+  // 3. Fallback to legacy stored lang
   const saved = localStorage.getItem(LANG_KEY);
   if (saved === 'en-US' || saved === 'pt-BR') return saved;
+
+  // 4. Fallback to browser language
   const browserLang = navigator.language || '';
   if (browserLang.startsWith('en')) return 'en-US';
   return 'pt-BR';
@@ -607,11 +660,17 @@ export function getStoredLanguage(): Language {
 export function setStoredLanguage(lang: Language): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(LANG_KEY, lang);
+  localStorage.setItem(USER_EXPLICIT_LANG_KEY, lang);
 }
 
 export function detectDeviceCurrency(): SupportedCurrency {
   if (typeof window === 'undefined') return 'BRL';
   try {
+    const cachedRegion = getCachedRegionConfig();
+    if (cachedRegion?.currency === 'BRL' || cachedRegion?.currency === 'USD' || cachedRegion?.currency === 'EUR') {
+      return cachedRegion.currency;
+    }
+
     const saved = localStorage.getItem(CURRENCY_KEY);
     if (saved === 'BRL' || saved === 'USD' || saved === 'EUR') {
       return saved;
@@ -667,23 +726,13 @@ export function useCurrency() {
     window.addEventListener(CURRENCY_CHANGE_EVENT, handleSync);
     window.addEventListener('storage', handleSync);
 
-    // Se o usuário ainda não escolheu manualmente uma moeda, consulta sugestão regional
-    const userExplicitlySet = localStorage.getItem(CURRENCY_USER_SET_KEY) === 'true';
-    if (!userExplicitlySet) {
-      fetch('/api/geo-currency')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (
-            data &&
-            (data.currency === 'BRL' || data.currency === 'USD' || data.currency === 'EUR') &&
-            localStorage.getItem(CURRENCY_USER_SET_KEY) !== 'true'
-          ) {
-            localStorage.setItem(CURRENCY_KEY, data.currency);
-            setCurrencyState(data.currency);
-          }
-        })
-        .catch(() => {});
-    }
+    // Automatic regional currency resolution from backend IP service
+    fetchRegionalConfig().then((region) => {
+      if (region && (region.currency === 'BRL' || region.currency === 'USD' || region.currency === 'EUR')) {
+        localStorage.setItem(CURRENCY_KEY, region.currency);
+        setCurrencyState(region.currency);
+      }
+    });
 
     return () => {
       window.removeEventListener(CURRENCY_CHANGE_EVENT, handleSync);
@@ -694,7 +743,6 @@ export function useCurrency() {
   const changeCurrency = (next: SupportedCurrency) => {
     if (typeof window !== 'undefined') {
       localStorage.setItem(CURRENCY_KEY, next);
-      localStorage.setItem(CURRENCY_USER_SET_KEY, 'true');
       window.dispatchEvent(new CustomEvent(CURRENCY_CHANGE_EVENT, { detail: next }));
     }
     setCurrencyState(next);
@@ -746,6 +794,24 @@ export function useAccessibility() {
 
 export function useI18n() {
   const [lang, setLang] = useState<Language>(getStoredLanguage);
+
+  useEffect(() => {
+    // If the user has not explicitly set a language preference, adopt recommended region language
+    const explicitUserLang = typeof window !== 'undefined' ? localStorage.getItem(USER_EXPLICIT_LANG_KEY) : null;
+    if (!explicitUserLang) {
+      fetchRegionalConfig().then((region) => {
+        if (region && (region.recommendedLanguage === 'pt-BR' || region.recommendedLanguage === 'en-US')) {
+          const stillNoExplicit = localStorage.getItem(USER_EXPLICIT_LANG_KEY);
+          if (!stillNoExplicit) {
+            setLang(region.recommendedLanguage);
+            if (typeof document !== 'undefined') {
+              document.documentElement.lang = region.recommendedLanguage;
+            }
+          }
+        }
+      });
+    }
+  }, []);
 
   useEffect(() => {
     const handleSync = (e: Event) => {
