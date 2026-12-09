@@ -130,3 +130,7 @@ O teste abre Chromium em desktop (1440 px) e mobile (390 px), confirma que a pá
 ## Índice da documentação
 
 Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura do projeto, desenvolvimento local, testes, Kokoro TTS, limites operacionais e orientações de privacidade.
+
+## Instruções de desenvolvimento
+
+Antes de contribuir, leia o [AGENTS.md](AGENTS.md) e o [índice da documentação](docs/README.md). As instruções registram comandos de validação, limites de segurança e critérios para reorganizar arquivos sem quebrar o projeto.
