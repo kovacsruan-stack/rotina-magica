@@ -18,7 +18,7 @@ A web application that helps families organize children's routines through playf
 - React 19, TypeScript, Tailwind CSS v4, and Vite.
 - Node.js/Express API.
 - Optional Python/FastAPI voice service using Kokoro TTS.
-- Local transactional JSON persistence; the repository also documents a planned PostgreSQL/Supabase foundation.
+- Local JSON persistence for development/tests only, with an in-process write queue and atomic file replacement. PostgreSQL/Supabase is planned, but its adapter is not connected to the active store. The server refuses to start with `NODE_ENV=production`.
 
 ## Run locally
 

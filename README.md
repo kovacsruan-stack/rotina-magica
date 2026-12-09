@@ -34,13 +34,15 @@ Aplicação SaaS profissional para organização lúdica, autônoma e positiva d
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4, Lucide Icons, Vite.
 - **Backend / API**: Servidor Express modularizado em `server.ts` na porta **3001** (mantendo Kovian isolado na porta 3000) com proteção CSRF, rate limiters por chave composta (`IP + E-mail`) e endpoint proxy de TTS.
 - **Síntese Neural Local (Kokoro TTS)**: Microsserviço Python FastAPI em `tts-kokoro/` escutando em `127.0.0.1:8765`, executando o modelo Kokoro 82M com o perfil Lumi personalizado para português brasileiro e inglês.
-- **Persistência Concorrente Segura**: `JsonDbStore` em `server/store.ts` com substituição atômica (`.tmp` -> `.json`), backup rotativo de recuperação (`.bak`), transações sequenciais em fila e rollback in-memory via `structuredClone`.
+- **Persistência local de protótipo**: `JsonDbStore` grava em arquivo JSON com fila de escrita e substituição atômica. É adequado apenas para desenvolvimento/testes em uma única instância; não oferece persistência distribuída, isolamento multi-instância nem é o backend de produção.
 - **Criptografia**: Hashes de senha e PIN derivados via `scrypt` com salts individuais criptograficamente seguros de 16 bytes.
 - **PWA Ready**: Manifesto web com ícones vetoriais da mascote Lumi e suporte offline básico via Service Worker.
 
 ---
 
 ## 3. Comandos de Inicialização e Desenvolvimento
+
+> **Status de produção:** o servidor recusa iniciar com `NODE_ENV=production` porque o adaptador Supabase ainda não está conectado ao armazenamento ativo. Configure o JSON store apenas em desenvolvimento/testes. Não utilize dados reais de crianças/famílias nem publique como serviço de produção até implementar e testar persistência durável, autorização por família e recuperação de backup.
 
 ### Inicialização Integrada (Recomendado)
 Inicia o **Rotina Mágica** (porta 3001) e o **Kokoro TTS** (porta 8765) de forma conjunta e automática em um único comando no terminal:
@@ -112,7 +114,7 @@ npm run lint
 # Compilação e empacotamento para produção
 npm run build
 
-# Execução do servidor em produção (Porta 3001)
+# Execução local do servidor (Porta 3001)
 npm start
 ```
 

@@ -18,7 +18,7 @@ Aplicação web para apoiar famílias na organização lúdica de rotinas infant
 - React 19, TypeScript, Tailwind CSS v4 e Vite.
 - API Node.js/Express.
 - Serviço opcional de voz em Python/FastAPI com Kokoro TTS.
-- Persistência local transacional em JSON; o repositório também documenta uma base PostgreSQL/Supabase planejada.
+- Persistência local em JSON para desenvolvimento/testes, com fila de gravação e substituição atômica em uma única instância. PostgreSQL/Supabase está planejado, mas o adaptador ainda não está conectado ao armazenamento ativo. O servidor bloqueia inicialização em `NODE_ENV=production`.
 
 ## Executar localmente
 
