@@ -69,3 +69,4 @@ The browser smoke test requires Chromium/Playwright. The Kokoro service has its 
 ## Contributor and agent instructions
 
 Read the repository-specific [AGENTS.md](../AGENTS.md) before changing code, documentation, or infrastructure. It defines the project scope, validation commands, security boundaries, generated-file policy, and safe structural-change criteria.
+- [Repository structure map](REPOSITORY_MAP.md) — directory responsibilities and maintenance guidance.
