@@ -45,3 +45,7 @@ Este projeto é desenvolvido com Vibecoding, uma abordagem de desenvolvimento as
 
 - [English](README.en.md)
 - [Português (Brasil)](README.pt-BR.md)
+
+## Índice da documentação
+
+Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura do projeto, desenvolvimento local, testes, Kokoro TTS, limites operacionais e orientações de privacidade.
