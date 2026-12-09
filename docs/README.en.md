@@ -65,3 +65,7 @@ The browser smoke test requires Chromium/Playwright. The Kokoro service has its 
 3. Do not move `server.ts`, migrations, schemas, or runtime directories without dependency analysis.
 4. Distinguish implemented functionality, experiments, plans, and unvalidated integrations.
 5. Keep Vibecoding transparent: AI may assist implementation and documentation, while review, decisions, testing, and technical accountability remain human responsibilities.
+
+## Contributor and agent instructions
+
+Read the repository-specific [AGENTS.md](../AGENTS.md) before changing code, documentation, or infrastructure. It defines the project scope, validation commands, security boundaries, generated-file policy, and safe structural-change criteria.
