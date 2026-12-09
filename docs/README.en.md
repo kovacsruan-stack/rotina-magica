@@ -70,3 +70,9 @@ The browser smoke test requires Chromium/Playwright. The Kokoro service has its 
 
 Read the repository-specific [AGENTS.md](../AGENTS.md) before changing code, documentation, or infrastructure. It defines the project scope, validation commands, security boundaries, generated-file policy, and safe structural-change criteria.
 - [Repository structure map](REPOSITORY_MAP.md) — directory responsibilities and maintenance guidance.
+
+## Repository structure
+
+- [Directory map](REPOSITORY_MAP.md) — overview of the application, backend, and voice service.
+- [Directory guide](REPOSITORY_DIRECTORY_GUIDE.md) — folder purposes and service/data boundaries.
+- [Root file catalog](ROOT_FILE_CATALOG.md) — purpose of root configuration and entry-point files.
