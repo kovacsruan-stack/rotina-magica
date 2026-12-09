@@ -3,6 +3,10 @@ import { Capacitor } from '@capacitor/core';
 import { TextToSpeech } from '@capacitor-community/text-to-speech';
 import { getLocalizedMission, getLocalizedReward } from '../domain/localization.ts';
 
+// Em APKs de teste standalone, aponta a síntese para a API remota configurada no build.
+// Na web hospedada, string vazia mantém o endpoint same-origin.
+const TTS_API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 export type SpeechEngine = 'kokoro' | 'native' | null;
 export type PlaybackState = 'idle' | 'loading' | 'playing' | 'completed' | 'error';
 
@@ -475,22 +479,10 @@ export class SpeechManager {
       return false;
     }
 
-    // 1. Desbloqueia o áudio de forma síncrona dentro do evento de clique do usuário
-    // Android APK: use o TTS do sistema como caminho principal. O Kokoro remoto est?
-    // indispon?vel no Render e a tentativa de rede s? atrasa a fala. Na vers?o web,
-    // mantemos Kokoro como principal e usamos a voz do navegador como fallback.
-    if (Capacitor.isNativePlatform()) {
-      this.requestGeneration++;
-      this.currentAbortController?.abort();
-      this.currentAbortController = null;
-      try { this.currentBufferSource?.stop(); } catch { /* ?udio j? encerrado */ }
-      this.currentBufferSource = null;
-      this.currentUtterance = null;
-      this.activeId = id;
-      this.executeNativeFallback(id, text, lang, 'TTS nativo do Android como voz principal', onStart, onEnd, onError);
-      return true;
-    }
-
+    // APK e web usam primeiro a voz neural remota. O endpoint de síntese foi
+    // validado em produção; depender primeiro do TTS do dispositivo pode deixar
+    // a Lumi muda se o mecanismo Android ainda não inicializou ou não tem pt-BR.
+    // Se a síntese/reprodução remota falhar, executeNativeFallback tenta o TTS local.
     const audioCtx = this.unlockAudio();
     const generation = ++this.requestGeneration;
     this.activeId = id;
@@ -529,7 +521,7 @@ export class SpeechManager {
             `[Lumi Speech] Áudio recuperado do cache do cliente em ${Date.now() - startTime}ms (${arrayBuffer.byteLength} bytes)`
           );
         } else {
-          const response = await fetch('/api/tts/synthesize', {
+          const response = await fetch(`${TTS_API_BASE_URL}/api/tts/synthesize`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text, lang }),

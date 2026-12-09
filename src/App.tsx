@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { api, getStoredToken, GUARDIAN_PIN_REQUIRED_EVENT } from './api.ts';
 import type { FamilySnapshot } from './domain/types.ts';
 import { AuthModal } from './components/AuthModal.tsx';
 import { LandingPage } from './components/LandingPage.tsx';
 import { Navbar } from './components/Navbar.tsx';
-import { KidView } from './components/KidView.tsx';
-import { GuardianView } from './components/GuardianView.tsx';
+const KidView = lazy(() => import('./components/KidView.tsx').then((module) => ({ default: module.KidView })));
+const GuardianView = lazy(() => import('./components/GuardianView.tsx').then((module) => ({ default: module.GuardianView })));
 import { PinModal } from './components/PinModal.tsx';
 import { UpgradeModal } from './components/UpgradeModal.tsx';
 import { useI18n, useAccessibility } from './i18n/index.ts';
@@ -169,6 +169,7 @@ export const App: React.FC = () => {
       />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 pt-6">
+        <Suspense fallback={<div className="min-h-48 flex items-center justify-center text-sm font-semibold text-slate-500" role="status">{t('loadingApp')}</div>}>
         {mode === 'kid' && activeChild ? (
           <KidView
             snapshot={snapshot}
@@ -205,6 +206,7 @@ export const App: React.FC = () => {
             </button>
           </div>
         )}
+        </Suspense>
       </main>
 
       <PinModal

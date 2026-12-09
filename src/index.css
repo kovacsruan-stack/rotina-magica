@@ -191,8 +191,12 @@ html {
 body {
   min-height: 100vh;
   min-height: 100dvh;
+  /* Android edge-to-edge and notched devices: keep controls clear of system bars. */
+  padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 #root {

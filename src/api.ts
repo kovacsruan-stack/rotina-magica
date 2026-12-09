@@ -17,7 +17,7 @@ import type {
 
 const TOKEN_KEY = 'rotina_magica_token';
 const DEFAULT_TIMEOUT_MS = 15_000;
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 export const GUARDIAN_PIN_REQUIRED_EVENT = 'rotina_magica_pin_required';
 
 export function getStoredToken(): string | null {
@@ -158,7 +158,7 @@ export const api = {
 
   async exportData(): Promise<Blob> {
     const token = getStoredToken();
-    const res = await fetch('/api/family/export', {
+    const res = await fetch(`${API_BASE_URL}/api/family/export`, {
       headers: {
         Authorization: `Bearer ${token}`
       }

@@ -6,12 +6,21 @@ function findChromium() {
   const expected = chromium.executablePath();
   if (fs.existsSync(expected)) return expected;
   const root = path.join(process.env.LOCALAPPDATA || '', 'ms-playwright');
-  if (!fs.existsSync(root)) return undefined;
-  const candidates = fs.readdirSync(root)
-    .filter((name) => /^chromium-\d+$/.test(name))
-    .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)))
-    .map((name) => path.join(root, name, 'chrome-win64', 'chrome.exe'));
-  return candidates.find((candidate) => fs.existsSync(candidate));
+  if (fs.existsSync(root)) {
+    const candidates = fs.readdirSync(root)
+      .filter((name) => /^chromium-\d+$/.test(name))
+      .sort((a, b) => Number(b.slice(9)) - Number(a.slice(9)))
+      .map((name) => path.join(root, name, 'chrome-win64', 'chrome.exe'));
+    const cached = candidates.find((candidate) => fs.existsSync(candidate));
+    if (cached) return cached;
+  }
+  const installed = [
+    path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Microsoft', 'Edge', 'Application', 'msedge.exe')
+  ];
+  return installed.find((candidate) => fs.existsSync(candidate));
 }
 
 async function main() {
@@ -33,11 +42,12 @@ async function main() {
         if (message.type() === 'error') errors.push(message.text());
       });
       const response = await page.goto(process.env.SMOKE_BASE_URL || 'http://127.0.0.1:3001/', {
-        waitUntil: 'networkidle', timeout: 20000
+        waitUntil: 'domcontentloaded', timeout: 20000
       });
       if (!response || response.status() >= 400) {
         throw new Error(viewport.name + ': a página inicial não respondeu com sucesso.');
       }
+      await page.waitForSelector('h1', { timeout: 10000 });
       const info = await page.evaluate(() => ({
         title: document.title,
         h1: [...document.querySelectorAll('h1')].map((element) => element.innerText.trim()).filter(Boolean),
@@ -49,7 +59,22 @@ async function main() {
       if (info.horizontalOverflow) {
         throw new Error(viewport.name + ': overflow horizontal (' + info.documentWidth + 'px > ' + info.viewportWidth + 'px).');
       }
-      results.push({ viewport: viewport.name, status: response.status(), ...info, browserErrors: errors });
+      // Exercise the primary authentication entry point on both viewport sizes.
+      const signIn = page.getByRole('button', { name: /^(Entrar|Sign In)$/ }).first();
+      await signIn.click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor({ state: 'visible', timeout: 5000 });
+      const authInfo = await page.evaluate(() => ({
+        visibleInputs: [...document.querySelectorAll('[role="dialog"] input')].filter((input) => {
+          const rect = input.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }).length,
+        viewportWidth: window.innerWidth,
+        documentWidth: document.documentElement.scrollWidth
+      }));
+      if (authInfo.visibleInputs < 2) throw new Error(viewport.name + ': authentication dialog did not expose the expected inputs.');
+      if (authInfo.documentWidth > authInfo.viewportWidth) throw new Error(viewport.name + ': authentication dialog caused horizontal overflow.');
+      results.push({ viewport: viewport.name, status: response.status(), ...info, authDialog: authInfo, browserErrors: errors });
       await page.close();
     }
   } finally {

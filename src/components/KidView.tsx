@@ -29,6 +29,7 @@ import { speechManager } from '../utils/speech.ts';
 import { sfx } from '../utils/sfx.ts';
 import { AudioDiagnosticBadge } from './AudioDiagnosticBadge.tsx';
 import { useI18n } from '../i18n/index.ts';
+import { calculateChildStreak, calculateWeeklyActivity, evaluateChildBadges } from '../domain/insights.ts';
 
 interface KidViewProps {
   snapshot: FamilySnapshot;
@@ -136,6 +137,10 @@ export const KidView: React.FC<KidViewProps> = ({
   ).length;
   const totalCount = childMissions.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+  const childStreak = calculateChildStreak(activeChild.id, snapshot.completions, today);
+  const weeklyActivity = calculateWeeklyActivity(activeChild.id, snapshot.missions, snapshot.completions, lang, today);
+  const childBadges = evaluateChildBadges(activeChild, snapshot, today);
+  const unlockedBadges = childBadges.filter((badge) => badge.unlocked);
   const isAllDone = totalCount > 0 && completedCount >= totalCount;
 
   // Primeira missão pendente do dia para a Lumi anunciar
@@ -627,6 +632,56 @@ export const KidView: React.FC<KidViewProps> = ({
           </button>
         </div>
       )}
+
+      {/* PROGRESSO SEMANAL E CONQUISTAS: usa o histórico real do perfil ativo */}
+      <section aria-labelledby="weekly-progress-title" className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="rounded-3xl border border-sky-100 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h3 id="weekly-progress-title" className="flex items-center gap-2 text-lg font-extrabold text-slate-800">
+                <Flame className="h-5 w-5 text-orange-500" />
+                {lang === 'en-US' ? 'Your week' : 'Sua semana'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">{lang === 'en-US' ? 'Every small step counts. Keep your own pace!' : 'Cada pequeno passo conta. Continue no seu ritmo!'}</p>
+            </div>
+            <div className="shrink-0 rounded-2xl bg-orange-50 px-3 py-2 text-center">
+              <div className="flex items-center justify-center gap-1 text-xl font-black text-orange-600"><Flame className="h-4 w-4" /> {childStreak.currentStreakDays}</div>
+              <div className="text-[10px] font-bold text-orange-700">{lang === 'en-US' ? 'day streak' : 'dias seguidos'}</div>
+            </div>
+          </div>
+          <div className="grid grid-cols-7 gap-2" role="list" aria-label={lang === 'en-US' ? 'Weekly routine activity' : 'Atividade da rotina na semana'}>
+            {weeklyActivity.map((day) => (
+              <div key={day.dateKey} role="listitem" className="min-w-0 text-center">
+                <div className="mb-2 text-[10px] font-bold text-slate-500">{day.dayLabel}</div>
+                <div className="mx-auto flex h-12 w-full max-w-10 items-end overflow-hidden rounded-xl bg-slate-100 p-1" title={lang === 'en-US' ? `${day.completedCount} of ${day.totalMissions} tasks` : `${day.completedCount} de ${day.totalMissions} tarefas`}>
+                  <div className={`w-full rounded-lg transition-all ${day.ratePercentage >= 100 && day.totalMissions > 0 ? 'bg-emerald-500' : 'bg-sky-400'}`} style={{ height: `${day.ratePercentage}%`, minHeight: day.completedCount > 0 ? '4px' : '0px' }} />
+                </div>
+                <div className="mt-1 text-[10px] font-extrabold text-slate-600">{day.completedCount}/{day.totalMissions}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-[11px] text-slate-400">{lang === 'en-US' ? 'Based on approved tasks in your history.' : 'Calculado com base nas tarefas aprovadas do seu histórico.'}</p>
+        </div>
+        <div className="rounded-3xl border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-5 shadow-sm sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-2">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-800"><Award className="h-5 w-5 text-amber-500" />{lang === 'en-US' ? 'Your achievements' : 'Suas conquistas'}</h3>
+              <p className="mt-1 text-xs text-slate-500">{lang === 'en-US' ? 'Celebrate effort, one step at a time.' : 'Comemore cada passo que você conquista.'}</p>
+            </div>
+            <span className="rounded-xl bg-amber-100 px-2.5 py-1.5 text-xs font-black text-amber-800">{unlockedBadges.length}/{childBadges.length}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {childBadges.slice(0, 6).map((badge) => (
+              <div key={badge.id} className={`min-w-0 rounded-2xl border p-2.5 text-center ${badge.unlocked ? 'border-amber-200 bg-white' : 'border-slate-200 bg-slate-50/80 opacity-75'}`} title={lang === 'en-US' ? badge.descriptionEn : badge.description}>
+                <div className="text-2xl" aria-hidden="true">{badge.icon}</div>
+                <div className="mt-1 line-clamp-2 text-[10px] font-extrabold leading-tight text-slate-700">{lang === 'en-US' ? badge.titleEn : badge.title}</div>
+                {!badge.unlocked && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={lang === 'en-US' ? badge.titleEn : badge.title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={badge.progress}><div className="h-full rounded-full bg-amber-400" style={{ width: `${badge.progress}%` }} /></div>}
+                {badge.unlocked && <div className="mt-1 text-[9px] font-bold text-emerald-700">{lang === 'en-US' ? 'Unlocked!' : 'Conquistada!'}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* MISSIONS SECTION */}
       <div>

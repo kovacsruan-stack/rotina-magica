@@ -1,7 +1,7 @@
 // ============================================================================
 // ROTINA MÁGICA — SUPABASE ADAPTER & PRODUCTION GATEWAY
-// Projeto: lfpydxnxlwkwhdjucgoo
-// Schema dedicado: rotina_magica
+// A persistência atual usa a tabela public.rotina_magica_app_state.
+// O schema configurado abaixo continua disponível para outras chamadas REST.
 // ============================================================================
 
 export interface SupabaseConfig {
@@ -62,7 +62,7 @@ export function validatePersistenceEnvironment(): { valid: boolean; mode: 'supab
 
 /**
  * Interface REST leve com fetch nativo para operar diretamente contra o PostgREST
- * do Supabase com service_role e schema rotina_magica, sem adicionar dependências pesadas.
+ * do Supabase com service_role, sem adicionar dependências pesadas.
  */
 export class SupabaseRestClient {
   private config: SupabaseConfig;
@@ -112,6 +112,27 @@ export class SupabaseRestClient {
               'Prefer': 'return=representation'
             },
             body: JSON.stringify(records)
+          });
+          if (!res.ok) {
+            const errBody = await res.text();
+            return { data: null, error: `Supabase HTTP ${res.status}: ${errBody}` };
+          }
+          const data = await res.json();
+          return { data, error: null };
+        } catch (err: any) {
+          return { data: null, error: err?.message || 'Erro de conexão com Supabase' };
+        }
+      },
+
+      update: async (record: any, filters: string): Promise<{ data: any[] | null; error: string | null }> => {
+        try {
+          const res = await fetch(`${baseUrl}?${filters}`, {
+            method: 'PATCH',
+            headers: {
+              ...headers,
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(record)
           });
           if (!res.ok) {
             const errBody = await res.text();

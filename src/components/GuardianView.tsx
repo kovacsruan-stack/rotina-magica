@@ -61,7 +61,7 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
   const { reducedMotion, setReducedMotion } = useAccessibility();
 
   const [activeTab, setActiveTab] = useState<
-    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'plans' | 'settings'
+    'approvals' | 'children' | 'missions' | 'rewards' | 'ledger' | 'reports' | 'plans' | 'settings'
   >('approvals');
   const [pointsChildFilter, setPointsChildFilter] = useState<string>('all');
 
@@ -172,6 +172,56 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
     (c) => c.dateKey === todayDateKey && c.status === 'approved'
   ).length;
 
+  // Weekly report uses the local calendar week (Monday through Sunday).
+  const reportWeekStart = new Date();
+  reportWeekStart.setHours(0, 0, 0, 0);
+  reportWeekStart.setDate(reportWeekStart.getDate() - ((reportWeekStart.getDay() + 6) % 7));
+  const reportDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(reportWeekStart); date.setDate(reportWeekStart.getDate() + index);
+    const dateKey = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+    const approved = snapshot.completions.filter((c) => c.dateKey === dateKey && c.status === 'approved');
+    const pending = snapshot.completions.filter((c) => c.dateKey === dateKey && c.status === 'pending_approval');
+    return { date, dateKey, label: date.toLocaleDateString(lang === 'pt-BR' ? 'pt-BR' : 'en-US', { weekday: 'short', day: '2-digit' }), approved: approved.length, pending: pending.length, stars: approved.reduce((sum, c) => sum + c.starsAwarded, 0) };
+  });
+  const reportApprovedTotal = reportDays.reduce((sum, day) => sum + day.approved, 0);
+  const reportPendingTotal = reportDays.reduce((sum, day) => sum + day.pending, 0);
+  const reportStarsTotal = reportDays.reduce((sum, day) => sum + day.stars, 0);
+  const previousWeekKeys = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(reportWeekStart);
+    date.setDate(reportWeekStart.getDate() - 7 + index);
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  });
+  const previousWeekApproved = snapshot.completions.filter((c) => previousWeekKeys.includes(c.dateKey) && c.status === 'approved').length;
+  const weeklyChange = reportApprovedTotal - previousWeekApproved;
+  const reportChildRows = snapshot.children.map((child) => {
+    const records = snapshot.completions.filter((c) => c.childId === child.id && reportDays.some((day) => day.dateKey === c.dateKey));
+    const approved = records.filter((c) => c.status === 'approved');
+    return { child, approved: approved.length, pending: records.filter((c) => c.status === 'pending_approval').length, rejected: records.filter((c) => c.status === 'rejected').length, stars: approved.reduce((sum, c) => sum + c.starsAwarded, 0) };
+  });
+  const handlePrintWeeklyReport = () => {
+    const popup = window.open('', '_blank', 'noopener,noreferrer,width=900,height=700');
+    if (!popup) {
+      setError(lang === 'pt-BR' ? 'Permita pop-ups para gerar o relatório em PDF.' : 'Allow pop-ups to generate the PDF report.');
+      return;
+    }
+    const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' })[char] || char);
+    const childRows = reportChildRows.map((row) => `<tr><td>${escapeHtml(row.child.name)}</td><td>${row.approved}</td><td>${row.pending}</td><td>${row.rejected}</td><td>${row.stars}</td></tr>`).join('');
+    const dayRows = reportDays.map((day) => `<tr><td>${escapeHtml(day.label)}</td><td>${day.dateKey}</td><td>${day.approved}</td><td>${day.pending}</td><td>${day.stars}</td></tr>`).join('');
+    popup.document.write(`<!doctype html><html lang="${lang === 'pt-BR' ? 'pt-BR' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(snapshot.family.familyName)} - ${lang === 'pt-BR' ? 'Relatório semanal' : 'Weekly report'}</title><style>body{font:14px/1.5 Arial,sans-serif;color:#172033;max-width:900px;margin:32px auto;padding:0 24px}h1{font-size:24px;margin-bottom:4px}h2{font-size:17px;margin:28px 0 8px}.muted{color:#64748b}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}.metric{border:1px solid #cbd5e1;border-radius:10px;padding:14px}.metric strong{display:block;font-size:25px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;border-bottom:1px solid #e2e8f0;padding:9px 8px}th{background:#f1f5f9;font-size:12px}@media print{body{margin:0;max-width:none}.no-print{display:none}.metric{break-inside:avoid}h2{break-after:avoid}}</style></head><body><h1>${escapeHtml(snapshot.family.familyName)}</h1><div class="muted">${lang === 'pt-BR' ? 'Relatório semanal da família' : 'Family weekly report'} · ${reportDays[0].dateKey} — ${reportDays[6].dateKey}</div><div class="metrics"><div class="metric">${lang === 'pt-BR' ? 'Tarefas aprovadas' : 'Approved tasks'}<strong>${reportApprovedTotal}</strong></div><div class="metric">${lang === 'pt-BR' ? 'Pendentes' : 'Pending'}<strong>${reportPendingTotal}</strong></div><div class="metric">${lang === 'pt-BR' ? 'Estrelas conquistadas' : 'Stars earned'}<strong>${reportStarsTotal}</strong></div></div><h2>${lang === 'pt-BR' ? 'Resumo por criança' : 'Summary by child'}</h2><table><thead><tr><th>${lang === 'pt-BR' ? 'Criança' : 'Child'}</th><th>${lang === 'pt-BR' ? 'Aprovadas' : 'Approved'}</th><th>${lang === 'pt-BR' ? 'Pendentes' : 'Pending'}</th><th>${lang === 'pt-BR' ? 'Recusadas' : 'Rejected'}</th><th>${lang === 'pt-BR' ? 'Estrelas' : 'Stars'}</th></tr></thead><tbody>${childRows || `<tr><td colspan="5">${lang === 'pt-BR' ? 'Nenhuma criança cadastrada.' : 'No children registered.'}</td></tr>`}</tbody></table><h2>${lang === 'pt-BR' ? 'Atividade por dia' : 'Daily activity'}</h2><table><thead><tr><th>${lang === 'pt-BR' ? 'Dia' : 'Day'}</th><th>${lang === 'pt-BR' ? 'Data' : 'Date'}</th><th>${lang === 'pt-BR' ? 'Aprovadas' : 'Approved'}</th><th>${lang === 'pt-BR' ? 'Pendentes' : 'Pending'}</th><th>${lang === 'pt-BR' ? 'Estrelas' : 'Stars'}</th></tr></thead><tbody>${dayRows}</tbody></table><p class="muted">${lang === 'pt-BR' ? 'Gerado pelo Rotina Mágica. Use Imprimir → Salvar como PDF no navegador.' : 'Generated by Rotina Mágica. Use Print → Save as PDF in your browser.'}</p><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));</script></body></html>`);
+    popup.document.close();
+  };
+
+  const handleExportWeeklyReport = () => {
+    const rows = [['Relatório semanal', snapshot.family.familyName], ['Período', reportDays[0].dateKey + ' a ' + reportDays[6].dateKey], [], ['Criança', 'Aprovadas', 'Pendentes', 'Recusadas', 'Estrelas'], ...reportChildRows.map((r) => [r.child.name, String(r.approved), String(r.pending), String(r.rejected), String(r.stars)]), [], ['Dia', 'Data', 'Aprovadas', 'Pendentes', 'Estrelas'], ...reportDays.map((d) => [d.label, d.dateKey, String(d.approved), String(d.pending), String(d.stars)])];
+    const csv = '\uFEFF' + rows.map((row) => row.map((cell) => {
+      const value = String(cell ?? '');
+      const safe = /^[=+@\-\t\r]/.test(value) ? "'" + value : value;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    }).join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a'); link.href = url; link.download = 'rotina-magica-relatorio-' + reportDays[0].dateKey + '.csv';
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  };
   // Days of week metadata
   const daysOfWeekLabels = [
     { day: 0 as DayOfWeek, label: 'Dom' },
@@ -863,7 +913,11 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
           <span>{t('tabLedger')}</span>
         </button>
 
-        <button
+                <button type="button" onClick={() => setActiveTab('reports')} className={'w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ' + (activeTab === 'reports' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}>
+          <History className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+          <span>{lang === 'pt-BR' ? 'Relatórios' : 'Reports'}</span>
+        </button>
+<button
           type="button"
           onClick={() => setActiveTab('plans')}
           className={`w-full min-h-[44px] py-2 px-2.5 rounded-xl font-bold transition flex items-center justify-center gap-1.5 text-center ${
@@ -2370,7 +2424,11 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
                 <span>Lançar Bônus ou Ajuste Manual de Estrelas</span>
               </h4>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div><p className="text-xs font-semibold text-indigo-700">{lang === 'pt-BR' ? 'Comparação com a semana anterior' : 'Compared with previous week'}</p><p className="mt-1 text-sm text-indigo-900">{lang === 'pt-BR' ? 'Tarefas aprovadas na semana passada: ' : 'Approved tasks last week: '}{previousWeekApproved}</p></div>
+            <span className={'inline-flex self-start sm:self-center rounded-full px-3 py-1 text-xs font-black ' + (weeklyChange > 0 ? 'bg-emerald-100 text-emerald-800' : weeklyChange < 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700')}>{weeklyChange > 0 ? '+' : ''}{weeklyChange} {lang === 'pt-BR' ? 'tarefas' : 'tasks'}</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 mb-1">
                     Criança
@@ -2486,6 +2544,15 @@ export const GuardianView: React.FC<GuardianViewProps> = ({
         </div>
       )}
 
+      {/* WEEKLY FAMILY REPORTS */}
+      {activeTab === 'reports' && (
+        <div className="space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><div><h3 className="text-lg font-bold text-slate-800 font-heading">{lang === 'pt-BR' ? 'Relatório semanal da família' : 'Family weekly report'}</h3><p className="text-xs text-slate-500">{reportDays[0].date.toLocaleDateString(lang === 'pt-BR' ? 'pt-BR' : 'en-US')} - {reportDays[6].date.toLocaleDateString(lang === 'pt-BR' ? 'pt-BR' : 'en-US')}</p></div><div className="flex flex-col sm:flex-row gap-2"><button type="button" onClick={handlePrintWeeklyReport} className="min-h-[44px] px-4 py-2 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center gap-2">{lang === 'pt-BR' ? 'Imprimir / Salvar PDF' : 'Print / Save PDF'}</button><button type="button" onClick={handleExportWeeklyReport} className="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2"><Download className="h-4 w-4" />{lang === 'pt-BR' ? 'Exportar relatório CSV' : 'Export CSV report'}</button></div></div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-700">{lang === 'pt-BR' ? 'Tarefas aprovadas' : 'Approved tasks'}</p><p className="mt-1 text-3xl font-black text-emerald-800">{reportApprovedTotal}</p></div><div className="rounded-2xl border border-amber-100 bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-700">{lang === 'pt-BR' ? 'Aguardando aprovação' : 'Awaiting approval'}</p><p className="mt-1 text-3xl font-black text-amber-800">{reportPendingTotal}</p></div><div className="rounded-2xl border border-sky-100 bg-sky-50 p-4"><p className="text-xs font-semibold text-sky-700">{lang === 'pt-BR' ? 'Estrelas conquistadas' : 'Stars earned'}</p><p className="mt-1 text-3xl font-black text-sky-800">{reportStarsTotal}</p></div></div>
+          <section className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4"><div><h4 className="font-bold text-slate-800">{lang === 'pt-BR' ? 'Atividade por dia' : 'Daily activity'}</h4><p className="text-xs text-slate-500">{lang === 'pt-BR' ? 'Conclusões aprovadas e pendentes na semana atual.' : 'Approved and pending completions for the current week.'}</p><div className="flex gap-3 mt-2 text-[10px] text-slate-500"><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-emerald-400" />{lang === 'pt-BR' ? 'Aprovadas' : 'Approved'}</span><span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-amber-400" />{lang === 'pt-BR' ? 'Pendentes' : 'Pending'}</span></div></div><div className="grid grid-cols-7 gap-2 items-end">{reportDays.map((day) => { const maxCount = Math.max(1, ...reportDays.map((item) => item.approved + item.pending)); const height = Math.max(6, ((day.approved + day.pending) / maxCount) * 100); return <div key={day.dateKey} className="min-w-0 flex flex-col items-center gap-2"><span className="text-[10px] font-bold text-slate-500">{day.approved + day.pending}</span><div className="w-full h-24 rounded-lg bg-slate-100 flex items-end overflow-hidden"><div className="w-full flex flex-col justify-end" style={{ height: height + '%' }}><div className="w-full bg-emerald-400" style={{ height: (day.approved / Math.max(1, day.approved + day.pending)) * 100 + '%' }} /><div className="w-full bg-amber-400" style={{ height: (day.pending / Math.max(1, day.approved + day.pending)) * 100 + '%' }} /></div></div><span className="text-[10px] text-slate-500 capitalize">{day.label}</span></div>; })}</div></section>
+          <section className="rounded-3xl border border-slate-200 bg-white overflow-hidden"><div className="p-4 border-b border-slate-100"><h4 className="font-bold text-slate-800">{lang === 'pt-BR' ? 'Resumo por criança' : 'Summary by child'}</h4></div>{reportChildRows.length === 0 ? <p className="p-6 text-sm text-slate-500">{lang === 'pt-BR' ? 'Ainda não há perfis infantis para exibir.' : 'No child profiles to show yet.'}</p> : <div className="overflow-x-auto"><table className="w-full text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr><th className="p-3 font-bold">{lang === 'pt-BR' ? 'Criança' : 'Child'}</th><th className="p-3 font-bold">{lang === 'pt-BR' ? 'Aprovadas' : 'Approved'}</th><th className="p-3 font-bold">{lang === 'pt-BR' ? 'Pendentes' : 'Pending'}</th><th className="p-3 font-bold">{lang === 'pt-BR' ? 'Recusadas' : 'Rejected'}</th><th className="p-3 font-bold">{lang === 'pt-BR' ? 'Estrelas' : 'Stars'}</th></tr></thead><tbody className="divide-y divide-slate-100">{reportChildRows.map((row) => <tr key={row.child.id}><td className="p-3 font-bold text-slate-800">{row.child.name}</td><td className="p-3 text-emerald-700 font-semibold">{row.approved}</td><td className="p-3 text-amber-700 font-semibold">{row.pending}</td><td className="p-3 text-rose-700 font-semibold">{row.rejected}</td><td className="p-3 text-sky-700 font-bold">{row.stars}</td></tr>)}</tbody></table></div>}</section>
+        </div>
+      )}
       {/* 6. PLANS & MULTI-CURRENCY TAB */}
       {activeTab === 'plans' && (
         <div className="space-y-6">

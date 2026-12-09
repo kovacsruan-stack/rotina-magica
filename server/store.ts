@@ -175,7 +175,9 @@ export class SupabaseSnapshotStore extends JsonDbStore {
       if (!row.data || typeof row.data !== 'object') {
         throw new Error('Supabase app_state row has invalid data.');
       }
-      this.memoryDb = row.data as DatabaseSchema;
+      // Keep snapshots written by older app versions compatible with the current schema.
+      // Missing collections are initialized as empty arrays before request handlers use them.
+      this.memoryDb = normalizeSchema(row.data);
       this.revision = Number(row.revision) || 0;
     } else {
       const seed = createInitialDatabase();
@@ -198,18 +200,33 @@ export class SupabaseSnapshotStore extends JsonDbStore {
       try {
         const result = await fn(this.memoryDb);
         const table = await this.client.from('rotina_magica_app_state');
-        const saved = await table.upsert({
-          id: 1,
+        // Optimistic concurrency control: only commit if the persisted revision is unchanged.
+        // This prevents one application instance from silently overwriting another instance's update.
+        const saved = await table.update({
           revision: revisionBefore + 1,
           data: this.memoryDb,
           updated_at: new Date().toISOString()
-        }, 'id');
+        }, `id=eq.1&revision=eq.${revisionBefore}`);
         if (saved.error) throw new Error(`Supabase write failed: ${saved.error}`);
+        if (!saved.data || saved.data.length === 0) {
+          // Refresh this instance so subsequent requests do not remain stuck on a stale revision.
+          const current = await table.select('*');
+          const currentRow = current.data?.[0];
+          if (!current.error && currentRow?.data && typeof currentRow.data === 'object') {
+            this.memoryDb = normalizeSchema(currentRow.data);
+            this.revision = Number(currentRow.revision) || 0;
+          }
+          throw new Error('Supabase revision conflict: state changed in another process; current snapshot refreshed when available. Retry the operation.');
+        }
         this.revision = revisionBefore + 1;
         return result;
       } catch (err) {
-        this.memoryDb = snapshotBefore;
-        this.revision = revisionBefore;
+        // On a detected revision conflict, keep the refreshed remote snapshot if available.
+        const isRevisionConflict = err instanceof Error && err.message.startsWith('Supabase revision conflict:');
+        if (!isRevisionConflict) {
+          this.memoryDb = snapshotBefore;
+          this.revision = revisionBefore;
+        }
         throw err;
       }
     });

@@ -593,6 +593,7 @@ export const translations = {
 };
 
 const LANG_CHANGE_EVENT = 'rotina_magica_lang_changed';
+const REGION_API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const CURRENCY_CHANGE_EVENT = 'rotina_magica_currency_changed';
 const MOTION_CHANGE_EVENT = 'rotina_magica_motion_changed';
 
@@ -610,7 +611,7 @@ let regionPromise: Promise<RegionalConfig | null> | null = null;
 export function fetchRegionalConfig(): Promise<RegionalConfig | null> {
   if (typeof window === 'undefined') return Promise.resolve(null);
   if (!regionPromise) {
-    regionPromise = fetch('/api/region')
+    regionPromise = fetch(`${REGION_API_BASE_URL}/api/region`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data: RegionalConfig | null) => {
         if (data) {
