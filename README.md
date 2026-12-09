@@ -126,3 +126,7 @@ Com o servidor web iniciado em http://127.0.0.1:3001, execute:
     npm run test:browser-smoke
 
 O teste abre Chromium em desktop (1440 px) e mobile (390 px), confirma que a página inicial responde, verifica título/H1, detecta overflow horizontal e falhas de console/JavaScript. Se o Chromium não estiver instalado, execute npx playwright install chromium. Para testar outra URL, defina a variável de ambiente SMOKE_BASE_URL.
+
+## Índice da documentação
+
+Consulte o [índice em português](docs/README.md) ou o [índice em inglês](docs/README.en.md) para navegar pela estrutura do projeto, desenvolvimento local, testes, Kokoro TTS, limites operacionais e orientações de privacidade.
