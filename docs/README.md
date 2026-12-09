@@ -65,3 +65,7 @@ O smoke test depende do Chromium/Playwright instalado. O serviço Kokoro possui 
 3. Não mova `server.ts`, migrations, schemas ou diretórios de runtime sem mapear dependências.
 4. Diferencie funcionalidade implementada, experimento, plano e integração não homologada.
 5. Mantenha Vibecoding transparente: IA pode apoiar implementação e documentação, mas revisão, decisões, testes e responsabilidade técnica permanecem humanas.
+
+## Instruções para agentes e colaboradores
+
+Antes de alterar código, documentação ou infraestrutura, leia as [instruções do repositório](../AGENTS.md). Elas definem comandos de referência, limites de segurança, regras para arquivos gerados, critérios de validação e cuidados para mudanças estruturais.
