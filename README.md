@@ -1,3 +1,5 @@
+> Languages / Idiomas: [Português (Brasil)](README.pt-BR.md) · [English](README.en.md)
+
 # Rotina Mágica ✨
 
 Aplicação SaaS profissional para organização lúdica, autônoma e positiva de rotinas infantis com missões diárias, estrelas auditáveis, recompensas combinadas e monitoramento seguro pelos responsáveis.
